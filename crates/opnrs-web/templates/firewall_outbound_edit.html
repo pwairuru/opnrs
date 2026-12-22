@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Edit Outbound NAT{% endblock %}
+{% block content %}
+<form method="post" action="/firewall/nat/outbound/{{ id }}/edit" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Edit Outbound NAT Rule</h2></div>
+  <div class="panel-body">
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="interface">Interface</label>
+        <select class="form-control mono" id="interface" name="interface" required>
+          <option value="">Select interface</option>
+          {% for d in interface_options %}<option value="{{ d.name }}"{% if d.selected %} selected{% endif %}>{{ d.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="family">Address family</label>
+        <select class="form-control" id="family" name="family">
+          <option value="any"{% if family.as_str() == "any" %} selected{% endif %}>Any</option>
+          <option value="inet"{% if family.as_str() == "inet" %} selected{% endif %}>IPv4 (inet)</option>
+          <option value="inet6"{% if family.as_str() == "inet6" %} selected{% endif %}>IPv6 (inet6)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="protocol">Protocol</label>
+        <select class="form-control" id="protocol" name="protocol">
+          <option value="any"{% if protocol.as_str() == "any" %} selected{% endif %}>Any</option>
+          <option value="tcp"{% if protocol.as_str() == "tcp" %} selected{% endif %}>TCP</option>
+          <option value="udp"{% if protocol.as_str() == "udp" %} selected{% endif %}>UDP</option>
+          <option value="tcp_udp"{% if protocol.as_str() == "tcp_udp" %} selected{% endif %}>TCP/UDP</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="description">Description</label>
+        <input class="form-control" type="text" id="description" name="description" value="{{ description }}" maxlength="128">
+      </div>
+    </div>
+    <div class="form-grid">
+      {% include "partials/endpoint_src.html" %}
+      {% include "partials/endpoint_dst.html" %}
+    </div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="target_type">Translate to</label>
+        <select class="form-control" id="target_type" name="target_type">
+          <option value="interface_address"{% if target_type.as_str() == "interface_address" %} selected{% endif %}>Interface address</option>
+          <option value="address"{% if target_type.as_str() == "address" %} selected{% endif %}>Address</option>
+          <option value="alias"{% if target_type.as_str() == "alias" %} selected{% endif %}>Alias</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="target_value">Target value</label>
+        <input class="form-control mono" id="target_value" name="target_value" value="{{ target_value }}" required>
+      </div>
+    </div>
+    <div class="form-check-row">
+      <label class="form-check"><input type="checkbox" name="static_port" value="1"{% if static_port %} checked{% endif %}><span>Static port</span></label>
+      <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enabled</span></label>
+    </div>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save changes</button>
+    <a class="btn btn-default" href="/firewall/nat/outbound">Cancel</a>
+  </div>
+</form>
+{% endblock %}

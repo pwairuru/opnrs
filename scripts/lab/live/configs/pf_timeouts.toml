@@ -1,0 +1,41 @@
+# pf global tuning: optimization profile, per-protocol timeouts and
+# loginterface. These are exercised by test_pf_timeouts.sh against the kernel.
+[[firewall.rules]]
+id = "live-ssh"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em0"
+family = "inet"
+protocol = "tcp"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "port", value = 22 } }
+state = "keep"
+log = true
+quick = true
+label = "live-ssh"
+description = "keep lab SSH reachable"
+
+[[firewall.rules]]
+id = "live-out"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "em0"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "live-out"
+description = "allow lab outbound traffic"
+
+[firewall.settings]
+optimization = "aggressive"
+log_interface = "em0"
+
+[firewall.settings.timeouts]
+"tcp.established" = 7200
+"tcp.closing" = 300
+"udp.first" = 30

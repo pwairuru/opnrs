@@ -1,0 +1,47 @@
+#!/bin/ksh
+# OPNrs post-install script, run inside the freshly installed target chroot.
+# The normal OpenBSD installer has already asked for hostname, DNS domain,
+# root password, network, disk, sets and timezone.  This script prepares the
+# OPNrs directories, installs the first-boot hook and removes the installer's
+# automatic network update actions.  OPNrs configuration is created on first
+# boot by the interactive /usr/local/libexec/opnrs-firstboot wizard, outside
+# the installer chroot.
+
+set -eu
+
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+umask 077
+
+install -d -m 0700 /etc/opnrs /var/db/opnrs /var/log/opnrs /etc/ssl/opnrs
+chmod 0755 /etc/rc.local /usr/local/libexec/opnrs-firstboot
+chmod 0644 /etc/opnrs/banner
+
+# The pruned base set has no library relink data and no sound userland.
+# Disable library reordering and sndiod in the unmanaged rc.conf so the boot
+# sequence does not attempt either.  OPNrs rewrites rc.conf.local on apply.
+if ! grep -q '^library_aslr=NO' /etc/rc.conf; then
+	printf '\n# OPNrs appliance defaults\nlibrary_aslr=NO\n' >> /etc/rc.conf
+fi
+if ! grep -q '^sndiod_flags=NO' /etc/rc.conf; then
+	printf 'sndiod_flags=NO\n' >> /etc/rc.conf
+fi
+chmod 644 /etc/rc.conf
+
+# Replace the installer's automatic first-boot network actions (fw_update and
+# the syspatch check) so the OPNrs setup wizard runs first.  fw_update remains
+# installed in the base set for explicit manual firmware updates; syspatch is
+# not used with the custom OPNRS kernel.
+cat > /etc/rc.firsttime <<'EOF'
+#!/bin/sh
+# OPNrs first boot.  Run the interactive setup wizard, then let opnrsd start.
+/usr/local/libexec/opnrs-firstboot
+EOF
+chmod 755 /etc/rc.firsttime
+
+echo ""
+echo "================================================================================"
+echo "  OPNrs files installed."
+echo "  On first boot, the console starts the OPNrs setup wizard to create the"
+echo "  web administrator password and web UI settings."
+echo "================================================================================"
+exit 0

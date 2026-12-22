@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block title %}Unwind Resolver{% endblock %}
+{% block content %}
+<form method="post" action="/services/unwind/settings" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Unwind Resolver Settings</h2></div>
+  <div class="panel-body">
+    <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enable OpenBSD unwind(8) validating resolver</span></label>
+    <label class="form-check"><input type="checkbox" name="log_blocked" value="1"{% if log_blocked %} checked{% endif %}><span>Log blocked queries</span></label>
+    <div class="form-group">
+      <label class="form-label" for="unwind-blocklist">Blocklist domains (one per line; prefix with . for subdomains)</label>
+      <textarea class="form-control mono" id="unwind-blocklist" name="blocklist" rows="4" placeholder="ads.example.test">{{ blocklist }}</textarea>
+    </div>
+    <p class="form-help">unwind listens on localhost and forwards queries to the configured forwarders or recursive resolution.</p>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save settings</button>
+  </div>
+</form>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Forwarders</h2></div>
+  <div class="panel-body flush">
+    {% if forwarders.len() == 0 %}
+    <div class="empty-state">No explicit forwarders configured (recursive resolution).</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Address</th><th>Port</th><th>Mode</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for f in forwarders %}
+      <tr>
+        <td class="mono">{{ f.address }}</td>
+        <td class="mono">{{ f.port }}</td>
+        <td>{{ f.mode }}</td>
+        <td class="table-actions">
+          <form method="post" action="/services/unwind/forwarders/{{ f.index }}/delete" class="inline-form js-confirm" data-confirm="Delete forwarder {{ f.address }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  <div class="panel-body">
+    <h3 class="sub-title">Add forwarder</h3>
+    <form method="post" action="/services/unwind/forwarders" class="form-grid">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <div class="form-group">
+        <label class="form-label" for="unwind-address">Forwarder address</label>
+        <input class="form-control mono" id="unwind-address" name="address" required placeholder="127.0.0.1">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="unwind-port">Port (optional)</label>
+        <input class="form-control mono" id="unwind-port" name="port" type="number" min="1" max="65535" placeholder="53">
+      </div>
+      <div class="form-group" data-show-when="tls:checked" data-disable-when-hidden>
+        <label class="form-label" for="unwind-auth">DoT authentication name (optional)</label>
+        <input class="form-control mono" id="unwind-auth" name="auth_name" placeholder="dns.example.test">
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-check"><input type="checkbox" name="tls" value="1"><span>Use DNS over TLS (DoT)</span></label>
+      </div>
+      <div class="form-group form-group-full"><button type="submit" class="btn btn-default">Add forwarder</button></div>
+    </form>
+  </div>
+</div>
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Forced Resolver Rules</h2></div>
+  <div class="panel-body flush">
+    {% if forces.len() == 0 %}
+    <div class="empty-state">No forced resolver rules configured.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Resolver</th><th>Domains</th><th>Validation</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for f in forces %}
+      <tr>
+        <td class="mono">{{ f.resolver }}</td>
+        <td class="mono">{{ f.domains }}</td>
+        <td>{{ f.mode }}</td>
+        <td class="table-actions">
+          <form method="post" action="/services/unwind/forces/{{ f.index }}/delete" class="inline-form js-confirm" data-confirm="Delete force rule {{ f.resolver }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  <div class="panel-body">
+    <h3 class="sub-title">Add force rule</h3>
+    <form method="post" action="/services/unwind/forces" class="form-grid">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <div class="form-group">
+        <label class="form-label" for="unwind-force-resolver">Resolver type</label>
+        <select class="form-control" id="unwind-force-resolver" name="resolver">
+          <option value="forwarder">forwarder</option>
+          <option value="recursor">recursor</option>
+          <option value="stub">stub</option>
+          <option value="autoconf">autoconf</option>
+          <option value="DoT">DoT</option>
+          <option value="oDoT-forwarder">oDoT-forwarder</option>
+          <option value="oDoT-autoconf">oDoT-autoconf</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="unwind-force-domains">Domains (one per line)</label>
+        <textarea class="form-control mono" id="unwind-force-domains" name="domains" rows="2" placeholder="home.arpa"></textarea>
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-check"><input type="checkbox" name="accept_bogus" value="1"><span>Accept bogus (disable DNSSEC validation for these domains)</span></label>
+      </div>
+      <div class="form-group form-group-full"><button type="submit" class="btn btn-default">Add force rule</button></div>
+    </form>
+  </div>
+</div>
+{% endblock %}

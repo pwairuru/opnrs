@@ -1,0 +1,87 @@
+# Multi-VM live lab fixture: CARP virtual IP on LAN em1 with pfsync for
+# observing real MASTER/BACKUP failover against a client VM second CARP node.
+
+[[firewall.rules]]
+id = "multi-ssh"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em0"
+family = "inet"
+protocol = "tcp"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "port", value = 22 } }
+state = "keep"
+log = true
+quick = true
+label = "multi-ssh"
+description = "keep lab management SSH reachable"
+
+[[firewall.rules]]
+id = "multi-out"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "em0"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "multi-out"
+description = "allow gateway outbound management traffic"
+
+[[network.interfaces]]
+name = "em0"
+enabled = false
+ipv4 = { mode = "static", address = "192.168.100.144", subnet_bits = 24 }
+ipv6 = { mode = "none" }
+
+[[network.interfaces]]
+name = "em1"
+enabled = true
+ipv4 = { mode = "static", address = "10.10.0.1", subnet_bits = 24 }
+ipv6 = { mode = "none" }
+
+[[network.interfaces]]
+name = "em2"
+enabled = true
+ipv4 = { mode = "static", address = "10.20.0.1", subnet_bits = 24 }
+ipv6 = { mode = "none" }
+
+[[network.interfaces]]
+name = "em3"
+enabled = true
+ipv4 = { mode = "static", address = "10.30.0.1", subnet_bits = 24 }
+ipv6 = { mode = "none" }
+
+[ha]
+enabled = true
+preempt = true
+
+[ha.pfsync]
+enabled = true
+device = "pfsync0"
+syncdev = "em1"
+defer = false
+
+[ha.config_sync]
+enabled = false
+peer_url = ""
+auto_push = false
+verify_tls = true
+timeout_secs = 10
+
+[[ha.carp]]
+id = "carp-failover"
+device = "carp0"
+parent = "em1"
+address = "10.10.0.60"
+prefix_len = 24
+vhid = 43
+advbase = 1
+advskew = 0
+pass = "multi-carp-failover"
+description = "multi failover CARP VIP on LAN"
+enabled = true

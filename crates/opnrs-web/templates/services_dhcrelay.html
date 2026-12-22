@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}DHCP Relay{% endblock %}
+{% block content %}
+<form method="post" action="/services/dhcrelay/settings" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">DHCP Relay Settings</h2></div>
+  <div class="panel-body">
+    <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enable DHCP relay daemons</span></label>
+    <p class="form-help">Configures OpenBSD dhcrelay(8) and dhcrelay6(8) via rc.d flags in <span class="mono">/etc/rc.conf.local</span>.</p>
+  </div>
+
+  <div class="panel-heading"><h2 class="panel-title">DHCPv4 Relay</h2></div>
+  <div class="panel-body">
+    <label class="form-check"><input type="checkbox" name="ipv4_enabled" value="1"{% if v4_enabled %} checked{% endif %}><span>Enable DHCPv4 relay</span></label>
+    <div class="form-grid" data-show-when="ipv4_enabled:checked">
+      <div class="form-group">
+        <label class="form-label" for="relay-v4-iface">Listen interface</label>
+        <select class="form-control mono" id="relay-v4-iface" name="v4_interface">
+          <option value=""{% if v4_interface.is_empty() %} selected{% endif %}>Select interface</option>
+          {% for d in v4_interface_options %}<option value="{{ d.name }}"{% if d.selected %} selected{% endif %}>{{ d.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="relay-v4-servers">DHCP servers (one IPv4 per line)</label>
+        <textarea class="form-control mono" id="relay-v4-servers" name="v4_servers" rows="2" placeholder="192.0.2.10">{{ v4_servers }}</textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="relay-circuit">Circuit ID (optional)</label>
+        <input class="form-control mono" id="relay-circuit" name="circuit_id" value="{{ circuit_id }}">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="relay-v4-remote">Remote ID (optional)</label>
+        <input class="form-control mono" id="relay-v4-remote" name="v4_remote_id" value="{{ v4_remote_id }}">
+      </div>
+      <div class="form-group form-group-full">
+        <div class="form-check-row">
+          <label class="form-check"><input type="checkbox" name="add_agent_info" value="1"{% if add_agent_info %} checked{% endif %}><span>Add relay agent information option</span></label>
+          <label class="form-check"><input type="checkbox" name="replace_agent_info" value="1"{% if replace_agent_info %} checked{% endif %}><span>Replace incoming agent information</span></label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel-heading"><h2 class="panel-title">DHCPv6 Relay</h2></div>
+  <div class="panel-body">
+    <label class="form-check"><input type="checkbox" name="ipv6_enabled" value="1"{% if v6_enabled %} checked{% endif %}><span>Enable DHCPv6 relay</span></label>
+    <div class="form-grid" data-show-when="ipv6_enabled:checked">
+      <div class="form-group">
+        <label class="form-label" for="relay-v6-iface">Listen interface</label>
+        <select class="form-control mono" id="relay-v6-iface" name="v6_interface">
+          <option value=""{% if v6_interface.is_empty() %} selected{% endif %}>Select interface</option>
+          {% for d in v6_interface_options %}<option value="{{ d.name }}"{% if d.selected %} selected{% endif %}>{{ d.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="relay-v6-dest">Destinations (one per line: IPv6[%iface] or iface)</label>
+        <textarea class="form-control mono" id="relay-v6-dest" name="v6_destinations" rows="2" placeholder="2001:db8::10%em0">{{ v6_destinations }}</textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="relay-ifid">Interface ID (optional)</label>
+        <input class="form-control mono" id="relay-ifid" name="interface_id" value="{{ interface_id }}">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="relay-v6-remote">Remote ID (optional)</label>
+        <input class="form-control mono" id="relay-v6-remote" name="v6_remote_id" value="{{ v6_remote_id }}">
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-check"><input type="checkbox" name="lightweight" value="1"{% if lightweight %} checked{% endif %}><span>Lightweight DHCPv6 relay mode (layer 2)</span></label>
+      </div>
+    </div>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save settings</button>
+  </div>
+</form>
+{% endblock %}

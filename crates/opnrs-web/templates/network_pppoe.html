@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}PPPoE Interfaces{% endblock %}
+{% block content %}
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">PPPoE Client Interfaces</h2></div>
+  <div class="panel-body flush">
+    {% if rows.len() == 0 %}
+    <div class="empty-state">No PPPoE interfaces configured.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Device</th><th>Parent</th><th>Auth</th><th>Auth name</th><th>Auth key</th><th>Peer auth</th><th>Peer key</th><th>Options</th><th>Service / AC</th><th>MTU</th><th>Rdomain</th><th>Description</th><th>Status</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+      <tr>
+        <td class="mono"><strong>{{ r.device }}</strong></td>
+        <td class="mono">{{ r.parent }}</td>
+        <td class="mono">{{ r.auth_proto }}</td>
+        <td class="mono">{{ r.auth_name }}</td>
+        <td>{% if r.auth_key_set %}<span class="badge badge-info">stored</span>{% else %}<span class="badge badge-muted">none</span>{% endif %}</td>
+        <td class="mono">{% if !r.peer_proto.is_empty() %}{{ r.peer_proto }}{% if !r.peer_name.is_empty() %} ({{ r.peer_name }}){% endif %}{% else %}<span class="badge badge-muted">none</span>{% endif %}</td>
+        <td>{% if r.peer_key_set %}<span class="badge badge-info">stored</span>{% else %}<span class="badge badge-muted">none</span>{% endif %}</td>
+        <td>{% if !r.peer_flags.is_empty() %}<span class="badge badge-muted">{{ r.peer_flags }}</span>{% endif %}{% if r.dial_on_demand %}<span class="badge badge-info">link1</span>{% endif %}{% if r.ipv6_eui64 %}<span class="badge badge-muted">ipv6 eui64</span>{% endif %}{% if r.add_default_route %}<span class="badge badge-info">default route</span>{% endif %}{% if r.add_ipv6_default_route %}<span class="badge badge-info">ipv6 default route</span>{% endif %}</td>
+        <td class="mono">{{ r.service }}{% if !r.service.is_empty() && !r.ac.is_empty() %} / {% endif %}{{ r.ac }}</td>
+        <td class="mono">{{ r.mtu }}</td>
+        <td class="mono">{{ r.rdomain }}</td>
+        <td>{{ r.description }}</td>
+        <td>{% if r.enabled %}<span class="badge badge-success">enabled</span>{% else %}<span class="badge badge-muted">disabled</span>{% endif %}</td>
+        <td class="table-actions">
+          <form method="post" action="/interfaces/pppoe/{{ r.id }}/delete" class="inline-form js-confirm" data-confirm="Delete PPPoE interface {{ r.device }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+</div>
+
+<form method="post" action="/interfaces/pppoe" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Add PPPoE Interface</h2></div>
+  <div class="panel-body">
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="pppoe_device">Device</label>
+        <input class="form-control mono" type="text" id="pppoe_device" name="device" required maxlength="15" pattern="pppoe[0-9]+" placeholder="pppoe0">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="pppoe_parent">Parent interface</label>
+        <select class="form-control mono" id="pppoe_parent" name="parent" required>
+          {% for p in parents %}<option value="{{ p }}">{{ p }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="pppoe_auth_proto">Authentication protocol</label>
+        <select class="form-control" id="pppoe_auth_proto" name="auth_proto">
+          <option value="pap" selected>PAP</option>
+          <option value="chap">CHAP</option>
+          <option value="none">None</option>
+        </select>
+        <div class="form-help">Local authentication protocol sent to the access concentrator.</div>
+      </div>
+      <div class="form-group" data-show-when="!auth_proto:none" data-disable-when-hidden>
+        <label class="form-label" for="pppoe_auth_name">Authentication name</label>
+        <input class="form-control" type="text" id="pppoe_auth_name" name="auth_name" maxlength="255" autocomplete="off">
+      </div>
+      <div class="form-group" data-show-when="!auth_proto:none" data-disable-when-hidden>
+        <label class="form-label" for="pppoe_auth_key">Authentication key</label>
+        <input class="form-control" type="password" id="pppoe_auth_key" name="auth_key" maxlength="255" autocomplete="new-password" placeholder="Required for PAP and CHAP; never displayed">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="pppoe_peer_proto">Peer authentication protocol (optional)</label>
+        <select class="form-control" id="pppoe_peer_proto" name="peer_proto">
+          <option value="" selected>None</option>
+          <option value="pap">PAP</option>
+          <option value="chap">CHAP</option>
+          <option value="none">none (explicit)</option>
+        </select>
+        <div class="form-help">Require the peer to authenticate with PAP or CHAP. Peer name and peer key are required when selected.</div>
+      </div>
+      <div class="form-group" data-show-when="peer_proto:pap,chap" data-disable-when-hidden>
+        <label class="form-label" for="pppoe_peer_name">Peer authentication name (optional)</label>
+        <input class="form-control" type="text" id="pppoe_peer_name" name="peer_name" maxlength="255" autocomplete="off">
+      </div>
+      <div class="form-group" data-show-when="peer_proto:pap,chap" data-disable-when-hidden>
+        <label class="form-label" for="pppoe_peer_key">Peer authentication key (optional)</label>
+        <input class="form-control" type="password" id="pppoe_peer_key" name="peer_key" maxlength="255" autocomplete="new-password" placeholder="Write-only; never displayed">
+        <div class="form-help">Stored as a secret. The table only shows whether a peer key is stored.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="pppoe_rdomain">Routing domain (optional)</label>
+        <select class="form-control" id="pppoe_rdomain" name="rdomain">
+          <option value="" selected>Default routing domain</option>
+          {% for r in rdomains %}<option value="{{ r.id }}">{{ r.label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="pppoe_service">Service (optional)</label>
+        <input class="form-control" type="text" id="pppoe_service" name="service" maxlength="128">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="pppoe_ac">Access concentrator (optional)</label>
+        <input class="form-control" type="text" id="pppoe_ac" name="ac" maxlength="128">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="pppoe_mtu">MTU (optional)</label>
+        <input class="form-control mono" type="number" id="pppoe_mtu" name="mtu" min="576" max="9000" placeholder="1492">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="pppoe_description">Description</label>
+        <input class="form-control" type="text" id="pppoe_description" name="description" maxlength="128">
+      </div>
+    </div>
+    <div class="form-check-row">
+      <label class="form-check"><input type="checkbox" name="peer_flag_callin" value="1"><span>Peer flag callin</span></label>
+      <label class="form-check"><input type="checkbox" name="peer_flag_norechallenge" value="1"><span>Peer flag norechallenge</span></label>
+      <label class="form-check"><input type="checkbox" name="dial_on_demand" value="1"><span>Dial on demand (link1)</span></label>
+      <label class="form-check"><input type="checkbox" name="ipv6_eui64" value="1"><span>IPv6 EUI-64 interface identifier</span></label>
+      <label class="form-check"><input type="checkbox" name="add_default_route" value="1"><span>Add default route</span></label>
+      <label class="form-check"><input type="checkbox" name="add_ipv6_default_route" value="1"><span>Add IPv6 default route</span></label>
+      <label class="form-check"><input type="checkbox" name="enabled" value="1" checked><span>Enabled</span></label>
+    </div>
+    <p class="form-help">Peer flags map to <span class="mono">peerflag</span>. Dial on demand sets <span class="mono">link1</span> so the interface only dials when traffic needs it. The IPv6 default route uses the negotiated link-local address. Routing domains must be defined in network.rdomains.</p>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Add PPPoE interface</button>
+  </div>
+</form>
+{% endblock %}

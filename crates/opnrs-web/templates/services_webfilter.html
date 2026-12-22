@@ -1,0 +1,411 @@
+{% extends "base.html" %}
+{% block title %}Web Filter{% endblock %}
+{% block content %}
+<div class="alert alert-info" role="note">
+  <strong>Filtering limits:</strong> Without SSL bump Squid can only filter HTTPS by domain/SNI; URL paths and keywords inside encrypted requests are not visible. Category source sync updates the saved configuration and requires Apply changes before it takes effect. Block pages substitute escaped values and reject unsafe markup.
+</div>
+
+<form method="post" action="/services/webfilter/settings" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Web Filter Settings</h2></div>
+  <div class="panel-body">
+    <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enable web filter</span></label>
+    <p class="form-help">Web filtering is enforced through the Squid proxy. Enabling it requires the Squid plugin and a running Squid proxy to take effect.</p>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="webfilter_default_action">Default action</label>
+        <select class="form-control" id="webfilter_default_action" name="default_action">
+          <option value="allow"{% if default_action == "allow" %} selected{% endif %}>Allow</option>
+          <option value="deny"{% if default_action == "deny" %} selected{% endif %}>Deny</option>
+        </select>
+        <div class="form-help">Action for requests that match no policy.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="webfilter_description">Description</label>
+        <input class="form-control" type="text" id="webfilter_description" name="description" value="{{ description }}" maxlength="128">
+      </div>
+      <div class="form-group form-group-full form-check-row">
+        <label class="form-check"><input type="checkbox" name="require_authentication" value="1"{% if require_authentication %} checked{% endif %}><span>Require proxy authentication</span></label>
+        <label class="form-check"><input type="checkbox" name="log_matches" value="1"{% if log_matches %} checked{% endif %}><span>Log policy matches</span></label>
+      </div>
+    </div>
+    <p class="form-help">Authentication-required filtering needs at least one proxy user in Squid. User and group policy subjects also refer to Squid proxy users.</p>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save settings</button>
+  </div>
+</form>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Policy Tester</h2></div>
+  <div class="panel-body">
+    <p class="form-help">Evaluate a request against the saved policies using the same engine and specificity rules as Squid rendering. Schedule matching uses the current local time, and category domains include cached enabled sources.</p>
+    <form method="post" action="/services/webfilter/test" class="form-grid">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <div class="form-group">
+        <label class="form-label" for="tester_user">User (optional)</label>
+        <input class="form-control mono" id="tester_user" name="user" value="{{ test_user }}" placeholder="alice">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="tester_groups">Groups (optional, comma or newline separated)</label>
+        <input class="form-control mono" id="tester_groups" name="groups" value="{{ test_groups }}" placeholder="staff, guests">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="tester_ip">Client IP (optional)</label>
+        <input class="form-control mono" id="tester_ip" name="ip" value="{{ test_ip }}" placeholder="192.0.2.10">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="tester_device">Device MAC (optional)</label>
+        <input class="form-control mono" id="tester_device" name="device" value="{{ test_device }}" placeholder="02:00:00:00:00:01">
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="tester_url">URL</label>
+        <input class="form-control mono" id="tester_url" name="url" value="{{ test_url }}" required placeholder="https://example.com/path">
+      </div>
+      <div class="form-group form-group-full">
+        <button type="submit" class="btn btn-default">Test policy</button>
+      </div>
+    </form>
+  </div>
+  {% if let Some(r) = test_result %}
+  <div class="panel-body">
+    <h3 class="sub-title">Test Result</h3>
+    <div class="alert {% if r.allowed %}alert-success{% else %}alert-danger{% endif %}" role="status">
+      Decision: <strong>{{ r.action }}</strong>{% if r.allowed %} (allowed){% else %} (blocked){% endif %}
+    </div>
+    <table class="table table-striped">
+      <tbody>
+        <tr><th>Action</th><td><span class="badge {% if r.allowed %}badge-success{% else %}badge-danger{% endif %}">{{ r.action }}</span></td></tr>
+        <tr><th>Reason</th><td>{{ r.reason }}</td></tr>
+        <tr><th>Matched policy</th><td>{% if r.matched_policy.is_empty() %}<span class="muted">default action</span>{% else %}<span class="mono">{{ r.matched_policy }}</span>{% endif %}</td></tr>
+        <tr><th>Block page</th><td>{% if r.block_page.is_empty() %}<span class="muted">default</span>{% else %}<span class="mono">{{ r.block_page }}</span>{% endif %}</td></tr>
+        <tr><th>Antivirus scan</th><td>{% if r.scan_antivirus %}requested{% else %}not requested{% endif %}</td></tr>
+        <tr><th>Specificity</th><td class="mono">{{ r.specificity }}</td></tr>
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</div>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Policies</h2></div>
+  <div class="panel-body flush">
+    {% if policies.len() == 0 %}
+    <div class="empty-state">No web filter policies configured.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Name</th><th>Priority</th><th>Subject</th><th>Action</th><th>Categories</th><th>Domains</th><th>Paths</th><th>Keywords</th><th>Schedule</th><th>Block page</th><th>Scan AV</th><th>Log</th><th>Description</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for p in policies %}
+      <tr>
+        <td>
+          <span class="mono">{{ p.name }}</span>
+          {% if p.enabled %}<span class="badge badge-success">enabled</span>{% else %}<span class="badge badge-muted">disabled</span>{% endif %}
+        </td>
+        <td class="mono">{{ p.priority }}</td>
+        <td>{{ p.subject }}</td>
+        <td><span class="badge {% if p.action == "deny" %}badge-danger{% else %}badge-success{% endif %}">{{ p.action }}</span></td>
+        <td class="mono">{{ p.categories }}</td>
+        <td class="mono">{{ p.domains }}</td>
+        <td class="mono">{{ p.paths }}</td>
+        <td>{{ p.keywords }}</td>
+        <td class="mono">{{ p.schedule }}</td>
+        <td class="mono">{{ p.block_page }}</td>
+        <td>{% if p.scan_antivirus %}yes{% else %}no{% endif %}</td>
+        <td>{% if p.log %}yes{% else %}no{% endif %}</td>
+        <td>{{ p.description }}</td>
+        <td class="table-actions">
+          <form method="post" action="/services/webfilter/policies/{{ p.name }}/delete" class="inline-form js-confirm" data-confirm="Delete web filter policy {{ p.name }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  <div class="panel-body">
+    <h3 class="sub-title">Add or update policy</h3>
+    <p class="form-help">Matching a policy requires at least one category, domain, path or keyword. Categories must be declared below or provided by an enabled category source. Among matching policies the highest specificity wins; on equal specificity Allow beats Deny, then lower priority and lexicographic name. Saving an existing policy name updates it in place.</p>
+    <form method="post" action="/services/webfilter/policies" class="form-grid">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <div class="form-group">
+        <label class="form-label" for="policy_name">Name</label>
+        <input class="form-control mono" id="policy_name" name="name" required maxlength="64" placeholder="block-ads">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="policy_priority">Priority</label>
+        <input class="form-control mono" type="number" id="policy_priority" name="priority" value="0" min="0" placeholder="0">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="policy_subject_type">Subject type</label>
+        <select class="form-control" id="policy_subject_type" name="subject_type">
+          <option value="any">Any</option>
+          <option value="user">User</option>
+          <option value="group">Group</option>
+          <option value="network">Network (CIDR)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="policy_subject_value">Subject value</label>
+        <input class="form-control mono" id="policy_subject_value" name="subject_value" placeholder="alice, staff or 192.0.2.0/24">
+        <div class="form-help">Device MAC subjects are not enforceable with OpenBSD Squid; use a network subject or a captive portal bypass entry.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="policy_action">Action</label>
+        <select class="form-control" id="policy_action" name="action">
+          <option value="allow">Allow</option>
+          <option value="deny">Deny</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="policy_schedule">Schedule (optional)</label>
+        <select class="form-control" id="policy_schedule" name="schedule">
+          <option value="">Always</option>
+          {% for s in schedules %}<option value="{{ s }}">{{ s }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="policy_block_page">Block page (optional)</label>
+        <select class="form-control" id="policy_block_page" name="block_page">
+          <option value="">Default block page</option>
+          {% for b in block_page_names %}<option value="{{ b }}">{{ b }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="policy_description">Description</label>
+        <input class="form-control" id="policy_description" name="description" maxlength="128">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="policy_categories">Categories (one per line)</label>
+        <textarea class="form-control mono" id="policy_categories" name="categories" rows="2" placeholder="ads"></textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="policy_domains">Domains (one per line; prefix with . for subdomains)</label>
+        <textarea class="form-control mono" id="policy_domains" name="domains" rows="2" placeholder=".example.com"></textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="policy_paths">URL path prefixes (one per line, starting with /)</label>
+        <textarea class="form-control mono" id="policy_paths" name="paths" rows="2" placeholder="/stream"></textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="policy_keywords">Keywords (one per line)</label>
+        <textarea class="form-control mono" id="policy_keywords" name="keywords" rows="2" placeholder="malware"></textarea>
+      </div>
+      <div class="form-group form-group-full">
+        <div class="form-check-row">
+          <label class="form-check"><input type="checkbox" name="enabled" value="1" checked><span>Enabled</span></label>
+          <label class="form-check"><input type="checkbox" name="log" value="1" checked><span>Log matches</span></label>
+          <label class="form-check"><input type="checkbox" name="scan_antivirus" value="1"><span>Scan matching traffic with antivirus</span></label>
+        </div>
+      </div>
+      <div class="form-group form-group-full">
+        <button type="submit" class="btn btn-default">Save policy</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Categories</h2></div>
+  <div class="panel-body flush">
+    {% if categories.len() == 0 %}
+    <div class="empty-state">No local categories configured.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Name</th><th>Domains</th><th>Description</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for c in categories %}
+      <tr>
+        <td class="mono">{{ c.name }}</td>
+        <td class="mono">{{ c.count }}</td>
+        <td>{{ c.description }}</td>
+        <td class="table-actions">
+          <form method="post" action="/services/webfilter/categories/{{ c.name }}/delete" class="inline-form js-confirm" data-confirm="Delete web filter category {{ c.name }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  <div class="panel-body">
+    <h3 class="sub-title">Add or update category</h3>
+    <form method="post" action="/services/webfilter/categories" class="form-grid">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <div class="form-group">
+        <label class="form-label" for="category_name">Name</label>
+        <input class="form-control mono" id="category_name" name="name" required maxlength="64" placeholder="ads">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="category_description">Description</label>
+        <input class="form-control" id="category_description" name="description" maxlength="128">
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="category_domains">Domains (one per line, optional leading dot)</label>
+        <textarea class="form-control mono" id="category_domains" name="domains" rows="4" placeholder="ads.example&#10;.tracker.example"></textarea>
+      </div>
+      <div class="form-group form-group-full">
+        <button type="submit" class="btn btn-default">Save category</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Category Sources</h2></div>
+  <div class="panel-body">
+    <p class="form-help">Category sources fetch remote domain lists and cache the parsed domains. Syncing updates the saved configuration and requires Apply changes. Checksum is an optional SHA-256 hex digest of the raw response body. A source sanity check rejects sudden drops or spikes before cached domains are replaced.</p>
+    <form method="post" action="/services/webfilter/sync" class="inline-form">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <button type="submit" class="btn btn-default">Sync all due</button>
+    </form>
+  </div>
+  <div class="panel-body flush">
+    {% if sources.len() == 0 %}
+    <div class="empty-state">No category sources configured.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Name</th><th>Category</th><th>URL</th><th>Format</th><th>Interval</th><th>Status</th><th>Domains</th><th>Last update</th><th>Description</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for s in sources %}
+      <tr>
+        <td>
+          <span class="mono">{{ s.name }}</span>
+          {% if s.enabled %}<span class="badge badge-success">enabled</span>{% else %}<span class="badge badge-muted">disabled</span>{% endif %}
+        </td>
+        <td class="mono">{{ s.category }}</td>
+        <td class="mono">{{ s.url }}</td>
+        <td>{{ s.format }}</td>
+        <td class="mono">{{ s.update_interval_secs }}s</td>
+        <td>{{ s.last_status }}</td>
+        <td class="mono">{{ s.last_count }}</td>
+        <td class="mono">{{ s.last_updated }}</td>
+        <td>{{ s.description }}</td>
+        <td class="table-actions">
+          <form method="post" action="/services/webfilter/sources/{{ s.name }}/sync" class="inline-form">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-default btn-xs">Sync now</button>
+          </form>
+          <form method="post" action="/services/webfilter/sources/{{ s.name }}/delete" class="inline-form js-confirm" data-confirm="Delete category source {{ s.name }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  <div class="panel-body">
+    <h3 class="sub-title">Add or update category source</h3>
+    <form method="post" action="/services/webfilter/sources" class="form-grid">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <div class="form-group">
+        <label class="form-label" for="source_name">Name</label>
+        <input class="form-control mono" id="source_name" name="name" required maxlength="64" placeholder="ads-feed">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="source_category">Category</label>
+        <input class="form-control mono" id="source_category" name="category" required maxlength="64" placeholder="ads">
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="source_url">URL</label>
+        <input class="form-control mono" type="url" id="source_url" name="url" required maxlength="512" placeholder="https://feeds.example.test/domains.txt">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="source_format">Format</label>
+        <select class="form-control" id="source_format" name="format">
+          <option value="domain_list">Domain list</option>
+          <option value="hosts_file">Hosts file</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="source_interval">Update interval (seconds)</label>
+        <input class="form-control mono" type="number" id="source_interval" name="update_interval_secs" value="86400" min="60" max="2592000" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="source_sha256">SHA-256 checksum (optional, 64 hex characters)</label>
+        <input class="form-control mono" id="source_sha256" name="sha256" maxlength="64">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="source_description">Description</label>
+        <input class="form-control" id="source_description" name="description" maxlength="128">
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-check"><input type="checkbox" name="enabled" value="1" checked><span>Enabled</span></label>
+      </div>
+      <div class="form-group form-group-full">
+        <button type="submit" class="btn btn-default">Save category source</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Block Pages</h2></div>
+  <div class="panel-body">
+    <p class="form-help">Block page bodies are rendered with escaped placeholders <span class="mono">&#123;&#123;title&#125;&#125;</span>, <span class="mono">&#123;&#123;reason&#125;&#125;</span>, <span class="mono">&#123;&#123;url&#125;&#125;</span>, <span class="mono">&#123;&#123;user&#125;&#125;</span>, <span class="mono">&#123;&#123;category&#125;&#125;</span> and <span class="mono">&#123;&#123;policy&#125;&#125;</span>. Unsafe markup such as scripts, iframes and event handlers is rejected. An optional redirect URL must be http or https.</p>
+  </div>
+  <div class="panel-body flush">
+    {% if block_pages.len() == 0 %}
+    <div class="empty-state">No custom block pages configured. The built-in default page is used.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Name</th><th>Title</th><th>Redirect URL</th><th>Description</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for p in block_pages %}
+      <tr>
+        <td class="mono">{{ p.name }}</td>
+        <td>{{ p.title }}</td>
+        <td class="mono">{{ p.redirect_url }}</td>
+        <td>{{ p.description }}</td>
+        <td class="table-actions">
+          <form method="post" action="/services/webfilter/block-pages/{{ p.name }}/delete" class="inline-form js-confirm" data-confirm="Delete block page {{ p.name }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  <div class="panel-body">
+    <h3 class="sub-title">Add or update block page</h3>
+    <form method="post" action="/services/webfilter/block-pages" class="form-grid">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <div class="form-group">
+        <label class="form-label" for="block_page_name">Name</label>
+        <input class="form-control mono" id="block_page_name" name="name" required maxlength="64" placeholder="deny-page">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="block_page_title">Title</label>
+        <input class="form-control" id="block_page_title" name="title" maxlength="128" value="Web Filter Blocked">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="block_page_redirect">Redirect URL (optional)</label>
+        <input class="form-control mono" id="block_page_redirect" name="redirect_url" placeholder="https://example.test/blocked">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="block_page_description">Description</label>
+        <input class="form-control" id="block_page_description" name="description" maxlength="128">
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="block_page_body">Body HTML (optional)</label>
+        <textarea class="form-control mono" id="block_page_body" name="body_html" rows="4" placeholder="&lt;h1&gt;&#123;&#123;title&#125;&#125;&lt;/h1&gt;&#10;&lt;p&gt;&#123;&#123;reason&#125;&#125;&lt;/p&gt;"></textarea>
+      </div>
+      <div class="form-group form-group-full">
+        <button type="submit" class="btn btn-default">Save block page</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

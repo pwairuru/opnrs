@@ -1,0 +1,20 @@
+[test_bgp_live] copying /run/media/wairuru/filos/projects/opnrs/scripts/lab/multi-vpn to /tmp/opnrs-multi-vpn.a5bd72ff17ef7476 on gateway and peer
+[multi-vpn:gw] backup snapshot saved in /tmp/opnrs-multi-vpn-state/backup
+[multi-vpn:peer] backup snapshot saved in /tmp/opnrs-multi-vpn-peer-state/backup
+[multi-vpn:gw] opnrsd apply (bgp.toml) succeeded
+[multi-vpn:peer] created interface vether0
+bgpd(ok)
+[multi-vpn:peer] started service bgpd with flags '-f /tmp/opnrs-multi-vpn-peer/bgpd.conf'
+PASS: test_bgp_live: gateway service bgpd is running
+PASS: test_bgp_live: peer service bgpd is running
+PASS: test_bgp_live: gateway BGP IPv4 session to 10.30.0.2 is Established
+PASS: test_bgp_live: gateway BGP IPv6 session to fd10:30::2 is Established
+PASS: test_bgp_live: gateway kernel route table learned 10.32.0.0/24 via 10.30.0.2
+PASS: test_bgp_live: gateway kernel route table learned fd10:32::/48 via fd10:30::2
+PASS: test_bgp_live: peer kernel route table learned 10.31.0.0/24 via 10.30.0.1
+PASS: test_bgp_live: peer kernel route table learned fd10:31::/64 via fd10:30::1
+PASS: test_bgp_live: gateway rendered bgpd.conf announces prefix-set
+PASS: test_bgp_live: peer BGP RIB contains gateway network
+PASS: test_bgp_live: BGP live adjacency and route exchange complete
+[multi-vpn:peer] original system state restored
+[multi-vpn:gw] original system state restored

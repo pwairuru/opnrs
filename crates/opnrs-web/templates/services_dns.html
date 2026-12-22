@@ -1,0 +1,307 @@
+{% extends "base.html" %}
+{% block title %}Unbound DNS{% endblock %}
+{% block content %}
+<form method="post" action="/services/dns/settings" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Unbound DNS Resolver</h2></div>
+  <div class="panel-body">
+    <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enable Unbound DNS resolver</span></label>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="port">Port</label>
+        <input class="form-control mono" type="number" id="port" name="port" value="{{ port }}" min="1" max="65535" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="num_threads">Threads</label>
+        <input class="form-control mono" type="number" id="num_threads" name="num_threads" value="{{ num_threads }}" min="1" max="32">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="msg_cache_size">Message cache size (bytes)</label>
+        <input class="form-control mono" id="msg_cache_size" name="msg_cache_size" value="{{ msg_cache_size }}">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="rrset_cache_size">RRset cache size (bytes)</label>
+        <input class="form-control mono" id="rrset_cache_size" name="rrset_cache_size" value="{{ rrset_cache_size }}">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="cache_min_ttl">Cache minimum TTL</label>
+        <input class="form-control mono" type="number" id="cache_min_ttl" name="cache_min_ttl" value="{{ cache_min_ttl }}" min="0">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="cache_max_ttl">Cache maximum TTL</label>
+        <input class="form-control mono" type="number" id="cache_max_ttl" name="cache_max_ttl" value="{{ cache_max_ttl }}" min="0">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="interfaces">Listen interfaces (IPs, one per line)</label>
+        <textarea class="form-control mono" id="interfaces" name="interfaces" rows="2" placeholder="127.0.0.1&#10;192.168.1.1">{{ interfaces }}</textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="access_control">Access control networks (CIDR, one per line, allow)</label>
+        <textarea class="form-control mono" id="access_control" name="access_control" rows="2" placeholder="192.168.1.0/24">{{ access_control }}</textarea>
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="forwarders">Forwarders (optional, one per line: ip or ip@port)</label>
+        <textarea class="form-control mono" id="forwarders" name="forwarders" rows="2" placeholder="9.9.9.9">{{ forwarders }}</textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="dns64_prefix">DNS64 prefix (optional IPv6 CIDR, e.g. 64:ff9b::/96)</label>
+        <input class="form-control mono" id="dns64_prefix" name="dns64_prefix" value="{{ dns64_prefix }}" placeholder="64:ff9b::/96">
+      </div>
+    </div>
+    <h3 class="sub-title">DNS Security</h3>
+    <p class="form-help">DNSSEC validation, resolver hardening and response policy controls protect clients from spoofed or malicious answers. Remote blocklist subscriptions below extend the resolver blocklist with cached threat feed domains.</p>
+    <div class="form-check-row">
+      <label class="form-check"><input type="checkbox" name="dnssec" value="1"{% if dnssec %} checked{% endif %}><span>DNSSEC validation</span></label>
+      <label class="form-check"><input type="checkbox" name="harden" value="1"{% if harden %} checked{% endif %}><span>Hardening options</span></label>
+      <label class="form-check"><input type="checkbox" name="hide_identity" value="1"{% if hide_identity %} checked{% endif %}><span>Hide identity</span></label>
+      <label class="form-check"><input type="checkbox" name="hide_version" value="1"{% if hide_version %} checked{% endif %}><span>Hide version</span></label>
+      <label class="form-check"><input type="checkbox" name="prefetch" value="1"{% if prefetch %} checked{% endif %}><span>Prefetch</span></label>
+      <label class="form-check"><input type="checkbox" name="qname_minimisation" value="1"{% if qname_minimisation %} checked{% endif %}><span>QNAME minimisation</span></label>
+      <label class="form-check"><input type="checkbox" name="tls_upstream" value="1"{% if tls_upstream %} checked{% endif %}><span>DNS-over-TLS upstream (port 853 default)</span></label>
+      <label class="form-check"><input type="checkbox" name="register_dhcp_leases" value="1"{% if register_dhcp_leases %} checked{% endif %}><span>Register DHCP leases in DNS</span></label>
+    </div>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save settings</button>
+  </div>
+</form>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Host Overrides</h2></div>
+  <div class="panel-body flush">
+    {% if host_overrides.len() == 0 %}
+    <div class="empty-state">No host overrides configured.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Host</th><th>Domain</th><th>Type</th><th>Value</th><th>Description</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for h in host_overrides %}
+      <tr>
+        <td class="mono">{{ h.hostname }}</td>
+        <td class="mono">{{ h.domain }}</td>
+        <td>{{ h.record_type }}</td>
+        <td class="mono">{{ h.value }}</td>
+        <td>{{ h.description }}</td>
+        <td class="table-actions">
+          <form method="post" action="/services/dns/overrides/host/{{ h.id }}/delete" class="inline-form js-confirm" data-confirm="Delete host override {{ h.hostname }}.{{ h.domain }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  <div class="panel-body">
+    <h3 class="sub-title">Add host override</h3>
+    <form method="post" action="/services/dns/overrides/host" class="form-grid">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <div class="form-group"><label class="form-label">Hostname</label><input class="form-control mono" name="hostname" required placeholder="printer"></div>
+      <div class="form-group"><label class="form-label">Domain</label><input class="form-control mono" name="domain" required placeholder="home.arpa"></div>
+      <div class="form-group"><label class="form-label">Type</label><select class="form-control" name="record_type"><option value="a">A</option><option value="aaaa">AAAA</option></select></div>
+      <div class="form-group"><label class="form-label">Value</label><input class="form-control mono" name="value" required placeholder="192.168.1.10"></div>
+      <div class="form-group"><label class="form-label">Description</label><input class="form-control" name="description"></div>
+      <div class="form-group form-group-full"><button type="submit" class="btn btn-default">Add host override</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Domain Overrides (Stub Zones)</h2></div>
+  <div class="panel-body flush">
+    {% if domain_overrides.len() == 0 %}
+    <div class="empty-state">No domain overrides configured.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Domain</th><th>Authoritative servers</th><th>Description</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for d in domain_overrides %}
+      <tr>
+        <td class="mono">{{ d.domain }}</td>
+        <td class="mono">{{ d.servers }}</td>
+        <td>{{ d.description }}</td>
+        <td class="table-actions">
+          <form method="post" action="/services/dns/overrides/domain/{{ d.id }}/delete" class="inline-form js-confirm" data-confirm="Delete domain override {{ d.domain }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  <div class="panel-body">
+    <h3 class="sub-title">Add domain override</h3>
+    <form method="post" action="/services/dns/overrides/domain" class="form-grid">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <div class="form-group"><label class="form-label">Domain</label><input class="form-control mono" name="domain" required placeholder="corp.example"></div>
+      <div class="form-group"><label class="form-label">Servers (one per line)</label><textarea class="form-control mono" name="servers" rows="2" required placeholder="10.99.0.53"></textarea></div>
+      <div class="form-group"><label class="form-label">Description</label><input class="form-control" name="description"></div>
+      <div class="form-group form-group-full"><button type="submit" class="btn btn-default">Add domain override</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">DNS Blocklists</h2></div>
+  <div class="panel-body flush">
+    {% if blocklists.len() == 0 %}
+    <div class="empty-state">No DNS blocklists configured.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Name</th><th>Status</th><th>Blocked domains</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for b in blocklists %}
+      <tr>
+        <td class="mono">{{ b.name }}</td>
+        <td>{% if b.enabled %}<span class="badge badge-success">enabled</span>{% else %}<span class="badge badge-muted">disabled</span>{% endif %}</td>
+        <td class="mono">{{ b.domains }}</td>
+        <td class="table-actions">
+          <form method="post" action="/services/dns/blocklists/{{ b.id }}/delete" class="inline-form js-confirm" data-confirm="Delete DNS blocklist {{ b.name }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  <div class="panel-body">
+    <h3 class="sub-title">Add blocklist</h3>
+    <form method="post" action="/services/dns/blocklists" class="form-grid">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <div class="form-group">
+        <label class="form-label" for="blocklist_name">Name</label>
+        <input class="form-control mono" id="blocklist_name" name="name" required placeholder="ads">
+      </div>
+      <div class="form-group">
+        <label class="form-label">&nbsp;</label>
+        <label class="form-check"><input type="checkbox" name="enabled" value="1" checked><span>Enabled</span></label>
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="blocklist_domains">Blocked domains (one per line)</label>
+        <textarea class="form-control mono" id="blocklist_domains" name="domains" rows="3" placeholder="ads.example.test&#10;tracking.example.test"></textarea>
+      </div>
+      <div class="form-group form-group-full">
+        <button type="submit" class="btn btn-default">Add blocklist</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">DNS Security Subscriptions</h2></div>
+  <div class="panel-body">
+    <p class="form-help">Fetch remote hosts, domain, Adblock or auto-detected threat feeds. Synced domains are cached in the configuration and added to the Unbound blocklist for enabled subscriptions.</p>
+    <form method="post" action="/services/dns/subscriptions/sync" class="inline-form">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <button type="submit" class="btn btn-default">Sync all due</button>
+    </form>
+  </div>
+  <div class="panel-body flush">
+    {% if subscriptions.len() == 0 %}
+    <div class="empty-state">No DNS blocklist subscriptions configured.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Name</th><th>URL</th><th>Format</th><th>Status</th><th>Domains</th><th>Last sync</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for s in subscriptions %}
+      <tr>
+        <td>
+          <span class="mono">{{ s.name }}</span>
+          {% if s.enabled %}<span class="badge badge-success">enabled</span>{% else %}<span class="badge badge-muted">disabled</span>{% endif %}
+          {% if s.description.len() > 0 %}<div class="muted">{{ s.description }}</div>{% endif %}
+        </td>
+        <td class="mono">{{ s.url }}</td>
+        <td>{{ s.format }}<div class="muted">every {{ s.refresh_interval_secs }}s</div></td>
+        <td>{{ s.status }}</td>
+        <td class="mono">{{ s.last_count }}</td>
+        <td class="mono">{{ s.last_synced }}</td>
+        <td class="table-actions">
+          <form method="post" action="/services/dns/subscriptions/{{ s.id }}/sync" class="inline-form">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-default btn-xs">Sync now</button>
+          </form>
+          <form method="post" action="/services/dns/subscriptions/{{ s.id }}/delete" class="inline-form js-confirm" data-confirm="Delete DNS blocklist subscription {{ s.name }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  <div class="panel-body">
+    <h3 class="sub-title">Add blocklist subscription</h3>
+    <form method="post" action="/services/dns/subscriptions" class="form-grid">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <div class="form-group">
+        <label class="form-label" for="subscription_name">Name</label>
+        <input class="form-control mono" id="subscription_name" name="name" required placeholder="threat-feed">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="subscription_format">Format</label>
+        <select class="form-control" id="subscription_format" name="format">
+          <option value="auto">Auto-detect</option>
+          <option value="hosts">Hosts</option>
+          <option value="domains">Domains</option>
+          <option value="adblock">Adblock</option>
+        </select>
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="subscription_url">URL</label>
+        <input class="form-control mono" type="url" id="subscription_url" name="url" required placeholder="https://example.test/hosts.txt">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="subscription_refresh">Refresh interval (seconds)</label>
+        <input class="form-control mono" type="number" id="subscription_refresh" name="refresh_interval_secs" value="86400" min="300" max="604800" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="subscription_description">Description</label>
+        <input class="form-control" id="subscription_description" name="description">
+      </div>
+      <div class="form-group">
+        <label class="form-label">&nbsp;</label>
+        <label class="form-check"><input type="checkbox" name="enabled" value="1" checked><span>Enabled</span></label>
+      </div>
+      <div class="form-group form-group-full">
+        <button type="submit" class="btn btn-default">Add subscription</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% if register_dhcp_leases %}
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">DHCP Leases Registered in DNS</h2></div>
+  <div class="panel-body flush">
+    {% if leases.len() == 0 %}
+    <div class="empty-state">No active DHCP leases found in <span class="mono">/var/db/dhcpd.leases</span>.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>IP address</th><th>MAC address</th><th>Hostname</th><th>State</th><th>Ends</th></tr></thead>
+      <tbody>
+      {% for l in leases %}
+      <tr>
+        <td class="mono">{{ l.ip }}</td>
+        <td class="mono">{{ l.mac }}</td>
+        <td>{{ l.hostname }}</td>
+        <td>{{ l.state }}</td>
+        <td class="mono">{{ l.ends }}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

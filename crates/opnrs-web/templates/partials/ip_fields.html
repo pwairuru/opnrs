@@ -1,0 +1,36 @@
+<div class="form-group">
+  <label class="form-label" for="ipv4_mode">IPv4 configuration</label>
+  <select class="form-control" id="ipv4_mode" name="ipv4_mode">
+    <option value="none"{% if ipv4_mode.as_str() == "none" %} selected{% endif %}>None</option>
+    <option value="dhcp"{% if ipv4_mode.as_str() == "dhcp" %} selected{% endif %}>DHCP</option>
+    <option value="static"{% if ipv4_mode.as_str() == "static" %} selected{% endif %}>Static</option>
+  </select>
+</div>
+<div class="form-group" data-show-when="ipv4_mode:static" data-disable-when-hidden>
+  <label class="form-label" for="ipv4_address">IPv4 address</label>
+  <input class="form-control mono" type="text" id="ipv4_address" name="ipv4_address" value="{{ ipv4_address }}" placeholder="192.168.1.1">
+</div>
+<div class="form-group" data-show-when="ipv4_mode:static" data-disable-when-hidden>
+  <label class="form-label" for="ipv4_subnet_bits">IPv4 prefix length</label>
+  <input class="form-control mono" type="number" id="ipv4_subnet_bits" name="ipv4_subnet_bits" value="{{ ipv4_bits }}" min="1" max="32">
+</div>
+<div class="form-group">
+  <label class="form-label" for="ipv6_mode">IPv6 configuration</label>
+  <select class="form-control" id="ipv6_mode" name="ipv6_mode">
+    <option value="none"{% if ipv6_mode.as_str() == "none" %} selected{% endif %}>None</option>
+    <option value="autoconf"{% if ipv6_mode.as_str() == "autoconf" %} selected{% endif %}>SLAAC (autoconf)</option>
+    <option value="static"{% if ipv6_mode.as_str() == "static" %} selected{% endif %}>Static</option>
+  </select>
+</div>
+<div class="form-group" data-show-when="ipv6_mode:static" data-disable-when-hidden>
+  <label class="form-label" for="ipv6_address">IPv6 address</label>
+  <input class="form-control mono" type="text" id="ipv6_address" name="ipv6_address" value="{{ ipv6_address }}" placeholder="2001:db8::1">
+</div>
+<div class="form-group" data-show-when="ipv6_mode:static" data-disable-when-hidden>
+  <label class="form-label" for="ipv6_prefix_len">IPv6 prefix length</label>
+  <input class="form-control mono" type="number" id="ipv6_prefix_len" name="ipv6_prefix_len" value="{{ ipv6_prefix }}" min="1" max="128">
+</div>
+<div class="form-group">
+  <label class="form-label" for="mtu">MTU (optional)</label>
+  <input class="form-control mono" type="number" id="mtu" name="mtu" value="{{ mtu }}" min="576" max="9000" placeholder="1500">
+</div>

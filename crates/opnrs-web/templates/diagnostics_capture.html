@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Packet Capture{% endblock %}
+{% block content %}
+<form method="post" action="/diagnostics/capture" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Packet Capture</h2></div>
+  <div class="panel-body">
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="interface">Interface</label>
+        <select class="form-control mono" id="interface" name="interface" required>
+          {% for d in interface_options %}<option value="{{ d.name }}"{% if d.selected %} selected{% endif %}>{{ d.name }}</option>{% endfor %}
+          {% if interface_options.len() == 0 %}<option value="{{ interface }}" selected>{{ interface }}</option>{% endif %}
+        </select>
+        {% if devices.len() == 0 %}<div class="form-help">No interfaces are configured yet.</div>{% endif %}
+      </div>
+      <div class="form-group"><label class="form-label" for="count">Packet count (1&ndash;500)</label><input class="form-control mono" type="number" id="count" name="count" min="1" max="500" value="{{ count }}"></div>
+      <div class="form-group"><label class="form-label" for="snaplen">Snaplen (optional)</label><input class="form-control mono" id="snaplen" name="snaplen" value="{{ snaplen }}" placeholder="128"></div>
+      <div class="form-group"><label class="form-label" for="filter">BPF filter (optional)</label><input class="form-control mono" id="filter" name="filter" value="{{ filter }}" placeholder="tcp port 443"></div>
+    </div>
+  </div>
+  <div class="panel-footer form-actions"><button type="submit" class="btn btn-primary">Start capture</button></div>
+</form>
+{% if ran %}
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Capture Output</h2><span class="badge {% if ok %}badge-success{% else %}badge-danger{% endif %}">{% if ok %}ok{% else %}error{% endif %}</span></div>
+  <div class="panel-body">
+    <p class="form-help mono">{{ command }}</p>
+    {% if !stderr.is_empty() %}<div class="alert alert-warning" role="alert">{{ stderr }}</div>{% endif %}
+    <pre class="code-output">{{ output }}</pre>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

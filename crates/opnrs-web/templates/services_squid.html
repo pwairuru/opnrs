@@ -1,0 +1,238 @@
+{% extends "base.html" %}
+{% block title %}Squid Proxy{% endblock %}
+{% block content %}
+<form method="post" action="/services/squid/settings" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Squid Proxy Settings</h2></div>
+  <div class="panel-body">
+    <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enable Squid proxy</span></label>
+    <p class="form-help">Squid is an optional OpenBSD package. Enabling the Squid plugin from System &gt; Plugins installs the package automatically.</p>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="squid_listen_port">Listen port</label>
+        <input class="form-control mono" type="number" id="squid_listen_port" name="listen_port" value="{{ listen_port }}" min="1" max="65535" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="squid_listen_address">Listen address</label>
+        <input class="form-control mono" id="squid_listen_address" name="listen_address" value="{{ listen_address }}" placeholder="127.0.0.1" required>
+        <div class="form-help">Specific local address to bind; defaults to loopback. Set a LAN address for explicit proxy clients.</div>
+      </div>
+      <div class="form-group" data-show-when="cache_enabled:checked">
+        <label class="form-label" for="squid_cache_mem_mb">Cache memory (MB)</label>
+        <input class="form-control mono" type="number" id="squid_cache_mem_mb" name="cache_mem_mb" value="{{ cache_mem_mb }}" min="1" max="65536" required>
+      </div>
+      <div class="form-group" data-show-when="cache_enabled:checked">
+        <label class="form-label" for="squid_cache_dir_mb">Cache disk (MB)</label>
+        <input class="form-control mono" type="number" id="squid_cache_dir_mb" name="cache_dir_mb" value="{{ cache_dir_mb }}" min="16" max="1048576" required>
+      </div>
+      <div class="form-group" data-show-when="cache_enabled:checked">
+        <label class="form-label" for="squid_max_object_mb">Maximum object size (MB)</label>
+        <input class="form-control mono" type="number" id="squid_max_object_mb" name="max_object_mb" value="{{ max_object_mb }}" min="1" max="4096" required>
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-check"><input type="checkbox" name="cache_enabled" value="1"{% if cache_enabled %} checked{% endif %}><span>Enable disk cache</span></label>
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="squid_allowed_networks">Allowed client networks (one CIDR per line)</label>
+        <textarea class="form-control mono" id="squid_allowed_networks" name="allowed_networks" rows="4" placeholder="192.168.0.0/16&#10;10.0.0.0/8">{{ allowed_networks }}</textarea>
+        <div class="form-help">At least one allowed client network is required when Squid is enabled.</div>
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="squid_blocked_domains">Blocked domains (one domain per line)</label>
+        <textarea class="form-control mono" id="squid_blocked_domains" name="blocked_domains" rows="4" placeholder="example.com">{{ blocked_domains }}</textarea>
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="squid_transparent_interfaces">Transparent redirect interfaces</label>
+        <select class="form-control mono" id="squid_transparent_interfaces" name="transparent_interfaces" multiple size="4">
+          {% for d in interface_options %}<option value="{{ d.name }}"{% if d.selected %} selected{% endif %}>{{ d.name }}</option>{% endfor %}
+        </select>
+        <div class="form-help">Interfaces on which port 80 traffic is intercepted and redirected to the proxy. Ctrl/Cmd-click to select multiple.</div>
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="squid_dns_nameservers">DNS nameservers (one IP address per line, optional)</label>
+        <textarea class="form-control mono" id="squid_dns_nameservers" name="dns_nameservers" rows="3" placeholder="192.0.2.53">{{ dns_nameservers }}</textarea>
+      </div>
+      <div class="form-group form-group-full">
+        <h3 class="sub-title">Proxy Authentication</h3>
+        <div class="form-help">Local proxy users are stored as APR1-MD5 crypt hashes in <span class="mono">/etc/opnrs/squid_users</span> and checked by <span class="mono">basic_ncsa_auth</span>.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="squid_auth_realm">Authentication realm</label>
+        <input class="form-control" type="text" id="squid_auth_realm" name="auth_realm" value="{{ auth_realm }}" maxlength="128" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="squid_auth_children">Authentication helper children</label>
+        <input class="form-control mono" type="number" id="squid_auth_children" name="auth_children" value="{{ auth_children }}" min="1" max="64" required>
+      </div>
+      <div class="form-group form-group-full">
+        <h3 class="sub-title">SSL Bump (HTTPS Interception)</h3>
+        <div class="alert alert-warning" role="alert">SSL bump decrypts TLS connections in a man-in-the-middle proxy. Intercepting encrypted traffic can violate privacy laws and user expectations; obtain authorization, inform users, and distribute the generated CA certificate to clients that must trust it. Leave disabled unless HTTPS inspection is explicitly required. Disabled by default.</div>
+        <label class="form-check"><input type="checkbox" name="ssl_bump_enabled" value="1"{% if ssl_bump_enabled %} checked{% endif %}><span>Enable SSL bump</span></label>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="squid_ssl_bump_port">SSL bump port</label>
+        <input class="form-control mono" type="number" id="squid_ssl_bump_port" name="ssl_bump_port" value="{{ ssl_bump_port }}" min="1" max="65535" required>
+        <div class="form-help">Must differ from the main proxy listen port.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="squid_ssl_bump_ca_cert_path">CA certificate path</label>
+        <input class="form-control mono" id="squid_ssl_bump_ca_cert_path" name="ssl_bump_ca_cert_path" value="{{ ssl_bump_ca_cert_path }}" placeholder="/etc/ssl/opnrs/squid-ca.crt">
+        <div class="form-help">Absolute path to the CA certificate used to sign intercepted sessions.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="squid_ssl_bump_ca_key_path">CA private key path</label>
+        <input class="form-control mono" id="squid_ssl_bump_ca_key_path" name="ssl_bump_ca_key_path" value="{{ ssl_bump_ca_key_path }}" placeholder="/etc/ssl/opnrs/squid-ca.key">
+        <div class="form-help">Absolute path to the CA private key. Protect this file on disk.</div>
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="squid_ssl_bump_no_bump_domains">No-bump domains (one domain per line)</label>
+        <textarea class="form-control mono" id="squid_ssl_bump_no_bump_domains" name="ssl_bump_no_bump_domains" rows="3" placeholder="bank.example">{{ ssl_bump_no_bump_domains }}</textarea>
+        <div class="form-help">Domains that are spliced without decryption even when SSL bump is enabled.</div>
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="squid_transparent_https_interfaces">Transparent HTTPS interfaces</label>
+        <select class="form-control mono" id="squid_transparent_https_interfaces" name="transparent_https_interfaces" multiple size="4">
+          {% for d in transparent_https_options %}<option value="{{ d.name }}"{% if d.selected %} selected{% endif %}>{{ d.name }}</option>{% endfor %}
+        </select>
+        <div class="form-help">Interfaces on which port 443 traffic is redirected to the SSL bump port. Requires SSL bump to be enabled. Ctrl/Cmd-click to select multiple.</div>
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="squid_description">Description</label>
+        <input class="form-control" type="text" id="squid_description" name="description" value="{{ description }}" maxlength="128">
+      </div>
+    </div>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save settings</button>
+  </div>
+</form>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Proxy Authentication Users</h2></div>
+  <div class="panel-body">
+    <p class="form-help">Proxy users authenticate to Squid with HTTP Basic credentials. Passwords are hashed with APR1-MD5 crypt before storage and hashes are never shown. Updating an existing username with a blank password keeps the current password.</p>
+  </div>
+  <div class="panel-body flush">
+    {% if proxy_users.len() == 0 %}
+    <div class="empty-state">No proxy users configured.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Username</th><th>Groups</th><th>Password</th><th>Description</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for u in proxy_users %}
+      <tr>
+        <td class="mono">{{ u.username }}</td>
+        <td>{{ u.groups }}</td>
+        <td>{% if u.has_hash %}<span class="badge badge-success">set</span>{% else %}<span class="badge badge-muted">unset</span>{% endif %}</td>
+        <td>{{ u.description }}</td>
+        <td class="table-actions">
+          <form method="post" action="/services/squid/proxy-users/{{ u.username }}/delete" class="inline-form js-confirm" data-confirm="Delete proxy user {{ u.username }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  <div class="panel-body">
+    <h3 class="sub-title">Add or update proxy user</h3>
+    <form method="post" action="/services/squid/proxy-users" class="form-grid">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <div class="form-group">
+        <label class="form-label" for="proxy_user_username">Username</label>
+        <input class="form-control mono" id="proxy_user_username" name="username" required maxlength="32" placeholder="alice">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="proxy_user_password">Password</label>
+        <input class="form-control" type="password" id="proxy_user_password" name="password" autocomplete="new-password">
+        <div class="form-help">Required for a new user. Leave blank when updating an existing user to keep the current password.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="proxy_user_groups">Groups (comma or newline separated)</label>
+        <textarea class="form-control mono" id="proxy_user_groups" name="groups" rows="2" placeholder="staff, guests"></textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="proxy_user_description">Description</label>
+        <input class="form-control" id="proxy_user_description" name="description" maxlength="128">
+      </div>
+      <div class="form-group form-group-full">
+        <button type="submit" class="btn btn-default">Save proxy user</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Delay Pools</h2></div>
+  <div class="panel-body">
+    <p class="form-help">Delay pools throttle bandwidth. A pool without per-user buckets uses a class 1 aggregate limit shared by matching requests. Per-user pools use class 4 buckets per authenticated user and, like authenticated scope pools, require at least one proxy user. Rates are in kbit/s and the restore rate must not exceed the maximum rate.</p>
+  </div>
+  <div class="panel-body flush">
+    {% if delay_pools.len() == 0 %}
+    <div class="empty-state">No delay pools configured.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Name</th><th>Scope</th><th>Per user</th><th>Max kbit/s</th><th>Restore kbit/s</th><th>Status</th><th>Description</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for p in delay_pools %}
+      <tr>
+        <td class="mono">{{ p.name }}</td>
+        <td>{{ p.scope }}</td>
+        <td>{% if p.per_user %}<span class="badge badge-info">per-user (class 4)</span>{% else %}<span class="badge badge-muted">aggregate (class 1)</span>{% endif %}</td>
+        <td class="mono">{{ p.max_kbit }}</td>
+        <td class="mono">{{ p.restore_kbit }}</td>
+        <td>{% if p.enabled %}<span class="badge badge-success">enabled</span>{% else %}<span class="badge badge-muted">disabled</span>{% endif %}</td>
+        <td>{{ p.description }}</td>
+        <td class="table-actions">
+          <form method="post" action="/services/squid/delay-pools/{{ p.name }}/delete" class="inline-form js-confirm" data-confirm="Delete delay pool {{ p.name }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  <div class="panel-body">
+    <h3 class="sub-title">Add or update delay pool</h3>
+    <form method="post" action="/services/squid/delay-pools" class="form-grid">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <div class="form-group">
+        <label class="form-label" for="delay_pool_name">Name</label>
+        <input class="form-control mono" id="delay_pool_name" name="name" required maxlength="32" placeholder="slow-lane">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="delay_pool_scope">Scope</label>
+        <select class="form-control" id="delay_pool_scope" name="scope">
+          <option value="all">All requests</option>
+          <option value="authenticated">Authenticated users</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="delay_pool_max_kbit">Maximum rate (kbit/s)</label>
+        <input class="form-control mono" type="number" id="delay_pool_max_kbit" name="max_kbit" value="1000" min="1" max="10000000" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="delay_pool_restore_kbit">Restore rate (kbit/s)</label>
+        <input class="form-control mono" type="number" id="delay_pool_restore_kbit" name="restore_kbit" value="1000" min="1" max="10000000" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="delay_pool_description">Description</label>
+        <input class="form-control" id="delay_pool_description" name="description" maxlength="128">
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-check"><input type="checkbox" name="per_user" value="1"><span>Per-user buckets (class 4, requires proxy authentication)</span></label>
+        <label class="form-check"><input type="checkbox" name="enabled" value="1" checked><span>Enabled</span></label>
+      </div>
+      <div class="form-group form-group-full">
+        <button type="submit" class="btn btn-default">Save delay pool</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,194 @@
+# Multi-VM live lab fixture: gateway groups, pf route-to/reply-to rules,
+# CARP virtual IP on LAN em1, pfsync on em1 and CARP preemption.  The em0
+# interface entry is disabled so apply never reconfigures management/WAN em0.
+
+[[firewall.rules]]
+id = "multi-ssh"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em0"
+family = "inet"
+protocol = "tcp"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "port", value = 22 } }
+state = "keep"
+log = true
+quick = true
+label = "multi-ssh"
+description = "keep lab management SSH reachable"
+
+[[firewall.rules]]
+id = "multi-out"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "em0"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "multi-out"
+description = "allow gateway outbound management traffic"
+
+[[firewall.rules]]
+id = "multi-route-failover"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em1"
+family = "inet"
+protocol = "tcp"
+source = { address = { type = "network", value = "10.10.0.0/24" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "port", value = 18087 } }
+state = "keep"
+quick = true
+gateway = "WAN_FAILOVER"
+label = "multi-route-failover"
+description = "policy route matching the failover gateway group"
+
+[[firewall.rules]]
+id = "multi-route-lb"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em1"
+family = "inet"
+protocol = "tcp"
+source = { address = { type = "network", value = "10.10.0.0/24" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "port", value = 18088 } }
+state = "keep"
+quick = true
+gateway = "WAN_LB"
+label = "multi-route-lb"
+description = "policy route matching the weighted load-balance group"
+
+[[firewall.rules]]
+id = "multi-reply-edge"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em1"
+family = "inet"
+protocol = "tcp"
+source = { address = { type = "network", value = "10.10.0.0/24" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "port", value = 18089 } }
+state = "keep"
+quick = true
+reply_to = "WAN_FAILOVER"
+label = "multi-reply-edge"
+description = "reply-to rule matching the failover gateway group"
+
+[[network.interfaces]]
+name = "em0"
+enabled = false
+ipv4 = { mode = "static", address = "192.168.100.144", subnet_bits = 24 }
+ipv6 = { mode = "none" }
+
+[[network.interfaces]]
+name = "em1"
+enabled = true
+ipv4 = { mode = "static", address = "10.10.0.1", subnet_bits = 24 }
+ipv6 = { mode = "none" }
+
+[[network.interfaces]]
+name = "em2"
+enabled = true
+ipv4 = { mode = "static", address = "10.20.0.1", subnet_bits = 24 }
+ipv6 = { mode = "none" }
+
+[[network.interfaces]]
+name = "em3"
+enabled = true
+ipv4 = { mode = "static", address = "10.30.0.1", subnet_bits = 24 }
+ipv6 = { mode = "none" }
+
+[[network.gateways]]
+id = "gw-wan1"
+name = "WAN1"
+interface = "em0"
+family = "inet"
+address = "192.168.100.1"
+default_gateway = false
+enabled = true
+description = "primary lab WAN gateway"
+
+[[network.gateways]]
+id = "gw-wan2"
+name = "WAN2"
+interface = "em3"
+family = "inet"
+address = "10.30.0.2"
+default_gateway = false
+enabled = true
+description = "backup WAN gateway via transit peer"
+
+[[network.gateway_groups]]
+id = "grp-failover"
+name = "WAN_FAILOVER"
+mode = "failover"
+check_targets = ["192.168.100.1", "10.30.0.2"]
+check_interval_secs = 5
+check_timeout_ms = 1000
+failures_threshold = 3
+successes_threshold = 2
+enabled = true
+description = "primary/backup failover group"
+
+[[network.gateway_groups.members]]
+gateway = "WAN1"
+
+[[network.gateway_groups.members]]
+gateway = "WAN2"
+
+[[network.gateway_groups]]
+id = "grp-lb"
+name = "WAN_LB"
+mode = "load_balance"
+check_interval_secs = 5
+check_timeout_ms = 1000
+failures_threshold = 3
+successes_threshold = 2
+enabled = true
+description = "weighted load-balance group"
+
+[[network.gateway_groups.members]]
+gateway = "WAN1"
+weight = 2
+
+[[network.gateway_groups.members]]
+gateway = "WAN2"
+weight = 1
+
+[ha]
+enabled = true
+preempt = true
+
+[ha.pfsync]
+enabled = true
+device = "pfsync0"
+syncdev = "em1"
+defer = false
+description = "multi lab pfsync over LAN"
+
+[ha.config_sync]
+enabled = false
+peer_url = ""
+auto_push = false
+verify_tls = true
+timeout_secs = 10
+
+[[ha.carp]]
+id = "carp-lan"
+device = "carp0"
+parent = "em1"
+address = "10.10.0.50"
+prefix_len = 24
+vhid = 42
+advbase = 1
+advskew = 0
+pass = "multi-carp-secret"
+description = "multi lab CARP VIP on LAN"
+enabled = true

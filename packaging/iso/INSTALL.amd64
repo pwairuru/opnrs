@@ -1,0 +1,17 @@
+
+OPNrs appliance installation media (OpenBSD 8.0 amd64)
+
+This media uses the normal interactive OpenBSD installer.  Boot the ISO and
+answer the installer prompts with your own hostname, DNS domain, root
+password, network settings, disk layout, timezone, console and optional user
+accounts.  The OPNrs site set (site80.tgz) is selected by default; keep it
+selected.
+
+After the installation completes and the machine reboots, a one-time OPNrs
+first-boot wizard runs on the console.  It asks for the OPNrs web
+administrator username and password, the web UI listen address and whether to
+generate a self-signed TLS certificate.  The wizard writes
+/etc/opnrs/config.toml, enables opnrsd in /etc/rc.conf.local and starts the
+service.
+
+OPNrs documentation is installed in /usr/local/share/doc/opnrs/.

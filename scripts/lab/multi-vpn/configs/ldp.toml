@@ -1,0 +1,87 @@
+# Gateway LDP IPv4 + IPv6 peer test fixture (opnrs-gw transit 10.30.0.1).
+[[firewall.rules]]
+id = "live-ssh"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em0"
+family = "inet"
+protocol = "tcp"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "port", value = 22 } }
+state = "keep"
+log = true
+quick = true
+label = "live-ssh"
+description = "keep lab SSH reachable on em0"
+
+[[firewall.rules]]
+id = "live-out"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "em0"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "live-out"
+description = "allow outbound management traffic"
+
+[[firewall.rules]]
+id = "transit-in"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em3"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "transit-in"
+description = "allow peer transit traffic inbound on em3"
+
+[[firewall.rules]]
+id = "transit-out"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "em3"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "transit-out"
+description = "allow peer transit traffic outbound on em3"
+
+[[network.interfaces]]
+name = "em3"
+description = "Transit link to opnrs-peer (address managed by lab setup)"
+enabled = true
+ipv4 = { mode = "none" }
+ipv6 = { mode = "none" }
+
+[[network.interfaces]]
+name = "vether0"
+description = "Gateway loopback network for LDP label advertisement"
+enabled = true
+ipv4 = { mode = "static", address = "10.31.0.1", subnet_bits = 24 }
+ipv6 = { mode = "static", address = "fd10:31::1", prefix_len = 64 }
+
+[ldp]
+enabled = true
+router_id = "10.30.0.1"
+transport_preference = "ipv4"
+ipv4_enabled = true
+ipv4_interfaces = ["em3"]
+ipv4_targeted_neighbors = []
+ipv6_enabled = true
+ipv6_transport_address = "fd10:30::1"
+ipv6_interfaces = ["em3"]
+ipv6_targeted_neighbors = []

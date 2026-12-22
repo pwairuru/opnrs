@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Authentication (AAA){% endblock %}
+{% block content %}
+<form method="post" action="/system/aaa/save" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Authentication Backends</h2></div>
+  <div class="panel-body">
+    <div class="form-grid">
+      <div class="form-group"><label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}> <span>Enable LDAP/RADIUS administrator authentication</span></label></div>
+      <div class="form-group"><label class="form-check"><input type="checkbox" name="fallback_to_local" value="1"{% if fallback_to_local %} checked{% endif %}> <span>Fallback to local users</span></label></div>
+      <div class="form-group"><label class="form-label" for="aaa_default_role">Default external role</label><select class="form-control" id="aaa_default_role" name="default_role">{% for r in roles %}<option value="{{ r }}"{% if r.as_str() == default_role.as_str() %} selected{% endif %}>{{ r }}</option>{% endfor %}</select></div>
+    </div>
+  </div>
+  <div class="panel-heading"><h3 class="panel-title">LDAP</h3></div>
+  <div class="panel-body">
+    <div class="form-grid">
+      <div class="form-group"><label class="form-check"><input type="checkbox" name="ldap_enabled" value="1"{% if ldap_enabled %} checked{% endif %}> <span>Enable LDAP backend</span></label></div>
+    </div>
+    <div class="form-grid" data-show-when="ldap_enabled:checked">
+      <div class="form-group"><label class="form-label" for="ldap_url">Server URL</label><input class="form-control mono" id="ldap_url" name="ldap_url" value="{{ ldap_url }}" placeholder="ldaps://ldap.example.test:636 or ldap://127.0.0.1:389"></div>
+      <div class="form-group"><label class="form-label" for="ldap_bind_dn">Bind DN (optional)</label><input class="form-control mono" id="ldap_bind_dn" name="ldap_bind_dn" value="{{ ldap_bind_dn }}"></div>
+      <div class="form-group"><label class="form-label" for="ldap_bind_password">Bind password</label><input class="form-control" type="password" id="ldap_bind_password" name="ldap_bind_password" autocomplete="new-password" placeholder="{% if ldap_bind_password_set %}stored (leave blank to keep){% endif %}"></div>
+      <div class="form-group"><label class="form-check"><input type="checkbox" name="clear_ldap_bind_password" value="1"> <span>Clear bind password</span></label></div>
+      <div class="form-group"><label class="form-label" for="ldap_base_dn">Base DN</label><input class="form-control mono" id="ldap_base_dn" name="ldap_base_dn" value="{{ ldap_base_dn }}" placeholder="dc=example,dc=test"></div>
+      <div class="form-group"><label class="form-label" for="ldap_user_filter">User filter</label><input class="form-control mono" id="ldap_user_filter" name="ldap_user_filter" value="{{ ldap_user_filter }}" placeholder="(uid={username})"></div>
+      <div class="form-group"><label class="form-label" for="ldap_group_attribute">Group attribute</label><input class="form-control mono" id="ldap_group_attribute" name="ldap_group_attribute" value="{{ ldap_group_attribute }}"></div>
+      <div class="form-group"><label class="form-label" for="ldap_timeout_secs">Timeout (seconds)</label><input class="form-control mono" type="number" id="ldap_timeout_secs" name="ldap_timeout_secs" value="{{ ldap_timeout_secs }}" min="1" max="60"></div>
+      <div class="form-group"><label class="form-label" for="ldap_tls_ca_path">CA file (optional)</label><input class="form-control mono" id="ldap_tls_ca_path" name="ldap_tls_ca_path" value="{{ ldap_tls_ca_path }}" placeholder="/etc/ssl/cert.pem"></div>
+      <div class="form-group"><label class="form-check"><input type="checkbox" name="ldap_verify_tls" value="1"{% if ldap_verify_tls %} checked{% endif %}> <span>Verify TLS certificate</span></label></div>
+      <div class="form-group"><label class="form-label" for="ldap_description">Description</label><input class="form-control" id="ldap_description" name="ldap_description" value="{{ ldap_description }}"></div>
+    </div>
+  </div>
+  <div class="panel-heading"><h3 class="panel-title">RADIUS</h3></div>
+  <div class="panel-body">
+    <div class="form-grid">
+      <div class="form-group"><label class="form-check"><input type="checkbox" name="radius_enabled" value="1"{% if radius_enabled %} checked{% endif %}> <span>Enable RADIUS backend</span></label></div>
+    </div>
+    <div class="form-grid" data-show-when="radius_enabled:checked">
+      <div class="form-group"><label class="form-label" for="radius_server">Server</label><input class="form-control mono" id="radius_server" name="radius_server" value="{{ radius_server }}" placeholder="127.0.0.1"></div>
+      <div class="form-group"><label class="form-label" for="radius_port">Port</label><input class="form-control mono" type="number" id="radius_port" name="radius_port" value="{{ radius_port }}" min="1" max="65535"></div>
+      <div class="form-group"><label class="form-label" for="radius_secret">Shared secret</label><input class="form-control" type="password" id="radius_secret" name="radius_secret" autocomplete="new-password" placeholder="{% if radius_secret_set %}stored (leave blank to keep){% endif %}"></div>
+      <div class="form-group"><label class="form-check"><input type="checkbox" name="clear_radius_secret" value="1"> <span>Clear shared secret</span></label></div>
+      <div class="form-group"><label class="form-label" for="radius_nas_identifier">NAS identifier</label><input class="form-control mono" id="radius_nas_identifier" name="radius_nas_identifier" value="{{ radius_nas_identifier }}"></div>
+      <div class="form-group"><label class="form-label" for="radius_timeout_secs">Timeout (seconds)</label><input class="form-control mono" type="number" id="radius_timeout_secs" name="radius_timeout_secs" value="{{ radius_timeout_secs }}" min="1" max="60"></div>
+      <div class="form-group"><label class="form-label" for="radius_retries">Retries</label><input class="form-control mono" type="number" id="radius_retries" name="radius_retries" value="{{ radius_retries }}" min="0" max="5"></div>
+      <div class="form-group"><label class="form-label" for="radius_group_attribute">Group attribute type</label><input class="form-control mono" id="radius_group_attribute" name="radius_group_attribute" value="{{ radius_group_attribute }}" placeholder="25"></div>
+      <div class="form-group"><label class="form-check"><input type="checkbox" name="radius_accounting_enabled" value="1"{% if radius_accounting_enabled %} checked{% endif %}> <span>Send RADIUS accounting (RFC 2866)</span></label></div>
+      <div class="form-group" data-show-when="radius_accounting_enabled:checked"><label class="form-label" for="radius_accounting_port">Accounting port</label><input class="form-control mono" type="number" id="radius_accounting_port" name="radius_accounting_port" value="{{ radius_accounting_port }}" min="1" max="65535"></div>
+      <div class="form-group"><label class="form-label" for="radius_description">Description</label><input class="form-control" id="radius_description" name="radius_description" value="{{ radius_description }}"></div>
+    </div>
+  </div>
+  <div class="panel-body">
+    <div class="form-group">
+      <label class="form-label" for="aaa_mappings">Group to role mappings (one per line: <span class="mono">group-DN-or-CN = admin|operator|viewer</span>)</label>
+      <textarea class="form-control mono" id="aaa_mappings" name="mappings" rows="5">{{ mappings }}</textarea>
+    </div>
+  </div>
+  <div class="panel-footer form-actions"><button type="submit" class="btn btn-primary">Save settings</button></div>
+</form>
+<form method="post" action="/system/aaa/test" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Test Authentication</h2></div>
+  <div class="panel-body">
+    {% if !test_result.is_empty() %}<div class="alert alert-{% if test_ok %}success{% else %}danger{% endif %}" role="alert">{{ test_result }}</div>{% endif %}
+    <div class="form-grid">
+      <div class="form-group"><label class="form-label" for="test_username">Username</label><input class="form-control" id="test_username" name="test_username" value="{{ test_username }}" required autocomplete="off"></div>
+      <div class="form-group"><label class="form-label" for="test_password">Password</label><input class="form-control" type="password" id="test_password" name="test_password" required autocomplete="off"></div>
+    </div>
+  </div>
+  <div class="panel-footer form-actions"><button type="submit" class="btn btn-default">Test login</button></div>
+</form>
+{% endblock %}

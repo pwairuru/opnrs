@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}ARP / NDP Neighbors{% endblock %}
+{% block content %}
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">ARP / NDP Neighbor Tables</h2></div>
+  <div class="panel-body">{% if !error.is_empty() %}<div class="alert alert-warning" role="alert">{{ error }}</div>{% endif %}</div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Address</th><th>Link-layer</th><th>Interface</th><th>Expire</th><th>Flags</th></tr></thead>
+      <tbody>
+      {% for r in rows %}<tr><td class="mono">{{ r.address }}</td><td class="mono">{{ r.link_layer }}</td><td class="mono">{{ r.interface }}</td><td>{{ r.expire }}</td><td>{{ r.flags }}</td></tr>{% endfor %}
+      {% if rows.is_empty() %}<tr><td colspan="5">No neighbors found.</td></tr>{% endif %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

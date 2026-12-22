@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}MPLS{% endblock %}
+{% block page_actions %}
+<a class="btn btn-default" href="/interfaces/assignments">Interfaces</a>
+<a class="btn btn-default" href="/routing/ldp">LDP</a>
+{% endblock %}
+{% block content %}
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">MPLS Interfaces</h2></div>
+  <div class="panel-body">
+    <p>OpenBSD MPLS uses <span class="mono">mpe(4)</span> for L3 MPLS ingress/egress, <span class="mono">mpw(4)</span> for MPLS pseudowires and <span class="mono">mpip(4)</span> for IP-encapsulated pseudowires. Configure label distribution with LDPD and enable MPLS forwarding on the physical underlay interfaces with the MPLS checkbox on the <a href="/interfaces/assignments">Interfaces</a> page.</p>
+    <p><span class="mono">pwecw</span>, <span class="mono">pwefat</span> and <span class="mono">pweneighbor</span> apply to <span class="mono">mpw</span> and <span class="mono">mpip</span> interfaces only. A pseudowire neighbor requires both a label and a neighbor IP address.</p>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Configured MPLS Interfaces</h2></div>
+  <div class="panel-body flush">
+    {% if rows.len() == 0 %}
+    <div class="empty-state">No MPLS interfaces configured.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Device</th><th>Kind</th><th>MPLS label</th><th>Pseudowire</th><th>PWE options</th><th>Routing domains</th><th>Addresses</th><th>MTU</th><th>Status</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for m in rows %}
+      <tr>
+        <td class="mono"><strong>{{ m.device }}</strong>{% if !m.description.is_empty() %}<div class="form-help">{{ m.description }}</div>{% endif %}</td>
+        <td class="mono">{{ m.kind }}</td>
+        <td class="mono">{{ m.mplslabel }}</td>
+        <td class="mono">{{ m.pwe }}</td>
+        <td class="mono">{{ m.flags }}</td>
+        <td class="mono">{{ m.routing }}</td>
+        <td class="mono">{{ m.address }}</td>
+        <td class="mono">{{ m.mtu }}</td>
+        <td>{% if m.enabled %}<span class="badge badge-success">enabled</span>{% else %}<span class="badge badge-muted">disabled</span>{% endif %}</td>
+        <td class="table-actions">
+          <a class="btn btn-default btn-xs" href="{{ m.edit_url }}">Edit</a>
+          <form method="post" action="{{ m.delete_url }}" class="inline-form js-confirm" data-confirm="Delete MPLS interface {{ m.device }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+</div>
+
+<form method="post" action="{{ form_action }}" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">{{ form_title }}</h2></div>
+  <div class="panel-body">
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="mpls_kind">Interface kind</label>
+        <select class="form-control" id="mpls_kind" name="kind">
+          <option value="mpe"{% if kind.as_str() == "mpe" %} selected{% endif %}>mpe (MPLS L3 ingress/egress)</option>
+          <option value="mpw"{% if kind.as_str() == "mpw" %} selected{% endif %}>mpw (MPLS pseudowire)</option>
+          <option value="mpip"{% if kind.as_str() == "mpip" %} selected{% endif %}>mpip (IP-encapsulated pseudowire)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="mpls_device">Device</label>
+        <input class="form-control mono" type="text" id="mpls_device" name="device" value="{{ device }}" required placeholder="mpw0" maxlength="15" pattern="(mpe|mpw|mpip)[0-9]+">
+        <div class="form-help">Device prefix must match the kind: <span class="mono">mpeN</span>, <span class="mono">mpwN</span> or <span class="mono">mpipN</span>.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="mpls_description">Description</label>
+        <input class="form-control" type="text" id="mpls_description" name="description" value="{{ description }}" maxlength="128">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="mpls_label">MPLS label (optional, 16&ndash;1048575)</label>
+        <input class="form-control mono" type="number" id="mpls_label" name="mplslabel" min="16" max="1048575" value="{{ mplslabel }}" placeholder="100">
+      </div>
+      <div class="form-group" data-show-when="kind:mpw,mpip" data-disable-when-hidden>
+        <label class="form-label" for="mpls_pweneighbor_label">Pseudowire neighbor label (optional)</label>
+        <input class="form-control mono" type="number" id="mpls_pweneighbor_label" name="pweneighbor_label" min="16" max="1048575" value="{{ pweneighbor_label }}" placeholder="200">
+      </div>
+      <div class="form-group" data-show-when="kind:mpw,mpip" data-disable-when-hidden>
+        <label class="form-label" for="mpls_pweneighbor_neighbor">Pseudowire neighbor IP (optional)</label>
+        <input class="form-control mono" type="text" id="mpls_pweneighbor_neighbor" name="pweneighbor_neighbor" value="{{ pweneighbor_neighbor }}" placeholder="192.0.2.2">
+        <div class="form-help">Set both the neighbor label and IP address together, and only for mpw or mpip.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="mpls_rdomain">Routing domain</label>
+        <select class="form-control" id="mpls_rdomain" name="rdomain">
+          <option value=""{% if rdomain.is_empty() || rdomain.as_str() == "0" %} selected{% endif %}>Default routing domain (0)</option>
+          {% for r in rdomains %}<option value="{{ r.id }}"{% if r.selected %} selected{% endif %}>{{ r.id }} - {{ r.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group" data-show-when="kind:mpe,mpip" data-disable-when-hidden>
+        <label class="form-label" for="mpls_tunneldomain">Tunnel routing domain (optional)</label>
+        <select class="form-control" id="mpls_tunneldomain" name="tunneldomain">
+          <option value=""{% if tunneldomain.is_empty() || tunneldomain.as_str() == "0" %} selected{% endif %}>Default routing domain (0)</option>
+          {% for r in tunneldomains %}<option value="{{ r.id }}"{% if r.selected %} selected{% endif %}>{{ r.id }} - {{ r.name }}</option>{% endfor %}
+        </select>
+        <div class="form-help">Underlay routing domain used for encapsulated packets.</div>
+      </div>
+      <div class="form-group" data-show-when="kind:mpw,mpip" data-disable-when-hidden>
+        <label class="form-check"><input type="checkbox" id="mpls_pwecw" name="pwecw" value="1"{% if pwecw %} checked{% endif %}><span>Enable pseudowire control word (pwecw)</span></label>
+        <label class="form-check"><input type="checkbox" id="mpls_pwefat" name="pwefat" value="1"{% if pwefat %} checked{% endif %}><span>Enable pseudowire fat encapsulation (pwefat)</span></label>
+      </div>
+      <div class="form-group">
+        <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enabled</span></label>
+      </div>
+    </div>
+    <div class="form-grid">
+      {% include "partials/ip_fields.html" %}
+    </div>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">{% if is_edit %}Save changes{% else %}Add MPLS interface{% endif %}</button>
+    {% if is_edit %}<a class="btn btn-default" href="/interfaces/mpls">Cancel</a>{% endif %}
+  </div>
+</form>
+{% endblock %}

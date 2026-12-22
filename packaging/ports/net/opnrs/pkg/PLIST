@@ -1,0 +1,18 @@
+@bin sbin/opnrsd
+@rcscript ${RCDIR}/opnrsd
+share/doc/opnrs/ARCHITECTURE.md
+share/doc/opnrs/API.md
+share/doc/opnrs/CODE_REVIEW.md
+share/doc/opnrs/LAB.md
+share/doc/opnrs/LEGACY_SERVICES.md
+share/doc/opnrs/LOGGING.md
+share/doc/opnrs/MULTI_VM_LAB.md
+share/doc/opnrs/OPERATIONS.md
+share/doc/opnrs/PARITY.md
+share/doc/opnrs/PHYSICAL_TESTS.md
+share/doc/opnrs/PLUGIN_GUIDE.md
+share/doc/opnrs/README.md
+share/doc/opnrs/SECURITY.md
+share/doc/opnrs/UI.md
+share/doc/opnrs/WEB_FILTERING.md
+share/doc/pkg-readmes/${PKGSTEM}

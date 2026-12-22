@@ -1,0 +1,327 @@
+{% extends "base.html" %}
+{% block title %}LDP{% endblock %}
+{% block content %}
+<form method="post" action="/routing/ldp/settings" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">LDP Global Settings</h2></div>
+  <div class="panel-body">
+    <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enable LDP (ldpd)</span></label>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="router_id">Router ID (IPv4, required when enabled)</label>
+        <input class="form-control mono" id="router_id" name="router_id" value="{{ router_id }}" placeholder="192.0.2.1">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="transport_preference">Transport preference</label>
+        <select class="form-control" id="transport_preference" name="transport_preference">
+          <option value="ipv4"{% if transport_preference.as_str() == "ipv4" %} selected{% endif %}>IPv4</option>
+          <option value="ipv6"{% if transport_preference.as_str() == "ipv6" %} selected{% endif %}>IPv6</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ldp-rdomain">Routing domain (optional, 0-255)</label>
+        <input class="form-control mono" type="number" id="ldp-rdomain" name="rdomain" min="0" max="255" value="{{ rdomain }}" placeholder="0">
+        <div class="form-help">Renders <span class="mono">rdomain N</span> in ldpd.conf so LDP runs in routing domain N.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ldp-fib-update">Update kernel FIB (fib-update, optional)</label>
+        <select class="form-control" id="ldp-fib-update" name="fib_update">
+          <option value=""{% if fib_update.as_str() == "" %} selected{% endif %}>Default</option>
+          <option value="yes"{% if fib_update.as_str() == "yes" %} selected{% endif %}>yes</option>
+          <option value="no"{% if fib_update.as_str() == "no" %} selected{% endif %}>no</option>
+        </select>
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-check"><input type="checkbox" name="ds_cisco_interop" value="1"{% if ds_cisco_interop %} checked{% endif %}><span>Downstream on demand Cisco interoperability (ds-cisco-interop)</span></label>
+      </div>
+    </div>
+  </div>
+  <div class="panel-body">
+    <h3 class="sub-title">IPv4 address family</h3>
+    <label class="form-check"><input type="checkbox" name="ipv4_enabled" value="1"{% if ipv4_enabled %} checked{% endif %}><span>Enable IPv4 LDP</span></label>
+    <div class="form-grid" data-show-when="ipv4_enabled:checked" data-disable-when-hidden>
+      <div class="form-group">
+        <label class="form-label" for="ipv4_interfaces">IPv4 interfaces (one per line: <span class="mono">name</span> or <span class="mono">name holdtime=N interval=N</span>)</label>
+        <textarea class="form-control mono" id="ipv4_interfaces" name="ipv4_interfaces" rows="3" placeholder="em0&#10;em1 holdtime=180 interval=5">{{ ipv4_interfaces }}</textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ipv4_targeted_neighbors">IPv4 targeted neighbors (one per line: <span class="mono">address</span> or <span class="mono">address holdtime=N interval=N</span>)</label>
+        <textarea class="form-control mono" id="ipv4_targeted_neighbors" name="ipv4_targeted_neighbors" rows="3" placeholder="192.0.2.2&#10;192.0.2.3 holdtime=90 interval=10">{{ ipv4_targeted_neighbors }}</textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ipv4_transport_address">IPv4 transport address (optional)</label>
+        <input class="form-control mono" id="ipv4_transport_address" name="ipv4_transport_address" value="{{ ipv4_transport_address }}" placeholder="192.0.2.1">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ipv4_keepalive">IPv4 keepalive seconds (optional, 3-65535)</label>
+        <input class="form-control mono" type="number" id="ipv4_keepalive" name="ipv4_keepalive" min="3" max="65535" value="{{ ipv4_keepalive }}" placeholder="180">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ipv4_explicit_null">IPv4 explicit-null (optional)</label>
+        <select class="form-control" id="ipv4_explicit_null" name="ipv4_explicit_null">
+          <option value=""{% if ipv4_explicit_null.as_str() == "" %} selected{% endif %}>Default</option>
+          <option value="yes"{% if ipv4_explicit_null.as_str() == "yes" %} selected{% endif %}>yes</option>
+          <option value="no"{% if ipv4_explicit_null.as_str() == "no" %} selected{% endif %}>no</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ipv4_gtsm_enable">IPv4 gtsm-enable (optional)</label>
+        <select class="form-control" id="ipv4_gtsm_enable" name="ipv4_gtsm_enable">
+          <option value=""{% if ipv4_gtsm_enable.as_str() == "" %} selected{% endif %}>Default</option>
+          <option value="yes"{% if ipv4_gtsm_enable.as_str() == "yes" %} selected{% endif %}>yes</option>
+          <option value="no"{% if ipv4_gtsm_enable.as_str() == "no" %} selected{% endif %}>no</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ipv4_targeted_hello_accept">IPv4 targeted-hello-accept (optional)</label>
+        <select class="form-control" id="ipv4_targeted_hello_accept" name="ipv4_targeted_hello_accept">
+          <option value=""{% if ipv4_targeted_hello_accept.as_str() == "" %} selected{% endif %}>Default</option>
+          <option value="yes"{% if ipv4_targeted_hello_accept.as_str() == "yes" %} selected{% endif %}>yes</option>
+          <option value="no"{% if ipv4_targeted_hello_accept.as_str() == "no" %} selected{% endif %}>no</option>
+        </select>
+      </div>
+    </div>
+  </div>
+  <div class="panel-body">
+    <h3 class="sub-title">IPv6 address family</h3>
+    <label class="form-check"><input type="checkbox" name="ipv6_enabled" value="1"{% if ipv6_enabled %} checked{% endif %}><span>Enable IPv6 LDP</span></label>
+    <div class="form-grid" data-show-when="ipv6_enabled:checked" data-disable-when-hidden>
+      <div class="form-group">
+        <label class="form-label" for="ipv6_transport_address">IPv6 transport address (required when IPv6 enabled)</label>
+        <input class="form-control mono" id="ipv6_transport_address" name="ipv6_transport_address" value="{{ ipv6_transport_address }}" placeholder="2001:db8::1">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ipv6_keepalive">IPv6 keepalive seconds (optional, 3-65535)</label>
+        <input class="form-control mono" type="number" id="ipv6_keepalive" name="ipv6_keepalive" min="3" max="65535" value="{{ ipv6_keepalive }}" placeholder="180">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ipv6_explicit_null">IPv6 explicit-null (optional)</label>
+        <select class="form-control" id="ipv6_explicit_null" name="ipv6_explicit_null">
+          <option value=""{% if ipv6_explicit_null.as_str() == "" %} selected{% endif %}>Default</option>
+          <option value="yes"{% if ipv6_explicit_null.as_str() == "yes" %} selected{% endif %}>yes</option>
+          <option value="no"{% if ipv6_explicit_null.as_str() == "no" %} selected{% endif %}>no</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ipv6_gtsm_enable">IPv6 gtsm-enable (optional)</label>
+        <select class="form-control" id="ipv6_gtsm_enable" name="ipv6_gtsm_enable">
+          <option value=""{% if ipv6_gtsm_enable.as_str() == "" %} selected{% endif %}>Default</option>
+          <option value="yes"{% if ipv6_gtsm_enable.as_str() == "yes" %} selected{% endif %}>yes</option>
+          <option value="no"{% if ipv6_gtsm_enable.as_str() == "no" %} selected{% endif %}>no</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ipv6_targeted_hello_accept">IPv6 targeted-hello-accept (optional)</label>
+        <select class="form-control" id="ipv6_targeted_hello_accept" name="ipv6_targeted_hello_accept">
+          <option value=""{% if ipv6_targeted_hello_accept.as_str() == "" %} selected{% endif %}>Default</option>
+          <option value="yes"{% if ipv6_targeted_hello_accept.as_str() == "yes" %} selected{% endif %}>yes</option>
+          <option value="no"{% if ipv6_targeted_hello_accept.as_str() == "no" %} selected{% endif %}>no</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ipv6_interfaces">IPv6 interfaces (one per line: <span class="mono">name</span> or <span class="mono">name holdtime=N interval=N</span>)</label>
+        <textarea class="form-control mono" id="ipv6_interfaces" name="ipv6_interfaces" rows="3" placeholder="em1">{{ ipv6_interfaces }}</textarea>
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="ipv6_targeted_neighbors">IPv6 targeted neighbors (one per line: <span class="mono">address</span> or <span class="mono">address holdtime=N interval=N</span>)</label>
+        <textarea class="form-control mono" id="ipv6_targeted_neighbors" name="ipv6_targeted_neighbors" rows="3" placeholder="2001:db8::2">{{ ipv6_targeted_neighbors }}</textarea>
+      </div>
+    </div>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save settings</button>
+  </div>
+</form>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Global TCP MD5 Signatures</h2></div>
+  <div class="panel-body flush">
+    {% if md5sig.len() == 0 %}
+    <div class="empty-state">No global TCP MD5 signature entries configured.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Action</th><th>Prefix</th><th>Secret</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for sig in md5sig %}
+      <tr>
+        <td class="mono">{{ sig.action }}</td>
+        <td class="mono">{% if !sig.prefix.is_empty() %}{{ sig.prefix }}{% else %}<span class="muted">all LSR-IDs</span>{% endif %}</td>
+        <td>{% if sig.secret_configured %}<span class="badge badge-info">configured (hidden)</span>{% else %}<span class="muted">&mdash;</span>{% endif %}</td>
+        <td class="table-actions">
+          <form method="post" action="/routing/ldp/md5sig/{{ sig.index }}/delete" class="inline-form js-confirm" data-confirm="Delete this LDP TCP MD5 signature entry?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  <div class="panel-body">
+    <h3 class="sub-title">Add TCP MD5 signature</h3>
+    <form method="post" action="/routing/ldp/md5sig" class="form-grid">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <div class="form-group">
+        <label class="form-label" for="ldp-md5-action">Action</label>
+        <select class="form-control" id="ldp-md5-action" name="action">
+          <option value="password">password</option>
+          <option value="key">key</option>
+          <option value="disable">disable (no tcp md5sig)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ldp-md5-secret">Secret (password or hex key, write-only)</label>
+        <input class="form-control mono" id="ldp-md5-secret" name="secret" type="password" autocomplete="off" spellcheck="false">
+        <div class="form-help">Secrets are never displayed after saving. The placeholder [redacted] is rejected for new entries.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ldp-md5-prefix">Prefix (optional IPv4 CIDR)</label>
+        <input class="form-control mono" id="ldp-md5-prefix" name="prefix" placeholder="192.0.2.0/24">
+      </div>
+      <div class="form-group">
+        <button type="submit" class="btn btn-default">Add signature</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">LDP Neighbors</h2></div>
+  <div class="panel-body flush">
+    {% if neighbors.len() == 0 %}
+    <div class="empty-state">No LDP neighbor parameter blocks configured.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>LSR-ID</th><th>Keepalive</th><th>GTSM enable</th><th>GTSM hops</th><th>MD5 entries</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for n in neighbors %}
+      <tr>
+        <td class="mono">{{ n.lsr_id }}</td>
+        <td class="mono">{% if !n.keepalive.is_empty() %}{{ n.keepalive }}{% else %}<span class="muted">&mdash;</span>{% endif %}</td>
+        <td>{% if !n.gtsm_enable.is_empty() %}{{ n.gtsm_enable }}{% else %}<span class="muted">default</span>{% endif %}</td>
+        <td class="mono">{% if !n.gtsm_hops.is_empty() %}{{ n.gtsm_hops }}{% else %}<span class="muted">&mdash;</span>{% endif %}</td>
+        <td class="mono">{{ n.md5sig_count }}</td>
+        <td class="table-actions">
+          <form method="post" action="/routing/ldp/neighbors/{{ n.index }}/delete" class="inline-form js-confirm" data-confirm="Delete LDP neighbor {{ n.lsr_id }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  <div class="panel-body">
+    <h3 class="sub-title">Add LDP neighbor</h3>
+    <form method="post" action="/routing/ldp/neighbors" class="form-grid">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <div class="form-group">
+        <label class="form-label" for="ldp-neighbor-lsr-id">LSR-ID (IPv4)</label>
+        <input class="form-control mono" id="ldp-neighbor-lsr-id" name="lsr_id" required placeholder="192.0.2.2">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ldp-neighbor-keepalive">Keepalive seconds (optional, 3-65535)</label>
+        <input class="form-control mono" type="number" id="ldp-neighbor-keepalive" name="keepalive" min="3" max="65535" placeholder="180">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ldp-neighbor-gtsm-enable">GTSM enable (optional)</label>
+        <select class="form-control" id="ldp-neighbor-gtsm-enable" name="gtsm_enable">
+          <option value="">Default</option>
+          <option value="yes">yes</option>
+          <option value="no">no</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ldp-neighbor-gtsm-hops">GTSM hops (optional, 1-255)</label>
+        <input class="form-control mono" type="number" id="ldp-neighbor-gtsm-hops" name="gtsm_hops" min="1" max="255" placeholder="255">
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="ldp-neighbor-md5sig">Neighbor TCP MD5 entries (one per line: <span class="mono">password &lt;secret&gt;</span>, <span class="mono">key &lt;hex&gt;</span> or <span class="mono">no</span>)</label>
+        <textarea class="form-control mono" id="ldp-neighbor-md5sig" name="md5sig" rows="2" placeholder="password secret123&#10;no"></textarea>
+        <div class="form-help">Secrets are write-only and never rendered back into the page.</div>
+      </div>
+      <div class="form-group form-group-full">
+        <button type="submit" class="btn btn-default">Add neighbor</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">L2VPN / VPLS</h2></div>
+  <div class="panel-body flush">
+    {% if l2vpns.len() == 0 %}
+    <div class="empty-state">No LDP L2VPN (VPLS) blocks configured.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Name</th><th>Bridge</th><th>Interfaces</th><th>MTU</th><th>PW type</th><th>Pseudowires</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for v in l2vpns %}
+      <tr>
+        <td class="mono">{{ v.name }}</td>
+        <td class="mono">{% if !v.bridge.is_empty() %}{{ v.bridge }}{% else %}<span class="muted">&mdash;</span>{% endif %}</td>
+        <td class="mono">{% if !v.interfaces.is_empty() %}{{ v.interfaces }}{% else %}<span class="muted">&mdash;</span>{% endif %}</td>
+        <td class="mono">{% if !v.mtu.is_empty() %}{{ v.mtu }}{% else %}<span class="muted">&mdash;</span>{% endif %}</td>
+        <td class="mono">{{ v.pw_type }}</td>
+        <td class="mono">{% if !v.pseudowires.is_empty() %}{{ v.pseudowires }}{% else %}<span class="muted">&mdash;</span>{% endif %}</td>
+        <td class="table-actions">
+          <form method="post" action="/routing/ldp/l2vpns/{{ v.index }}/delete" class="inline-form js-confirm" data-confirm="Delete LDP L2VPN {{ v.name }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  <div class="panel-body">
+    <h3 class="sub-title">Add L2VPN / VPLS</h3>
+    <form method="post" action="/routing/ldp/l2vpns" class="form-grid">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <div class="form-group">
+        <label class="form-label" for="ldp-vpls-name">VPLS name</label>
+        <input class="form-control mono" id="ldp-vpls-name" name="name" required placeholder="vpls1">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ldp-vpls-bridge">Bridge interface (optional)</label>
+        <select class="form-control mono" id="ldp-vpls-bridge" name="bridge">
+          <option value="">None</option>
+          {% for d in common.devices %}<option value="{{ d }}">{{ d }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ldp-vpls-mtu">MTU (optional, 512-65535)</label>
+        <input class="form-control mono" type="number" id="ldp-vpls-mtu" name="mtu" min="512" max="65535" placeholder="1500">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ldp-vpls-pw-type">Pseudowire type (optional)</label>
+        <select class="form-control" id="ldp-vpls-pw-type" name="pw_type">
+          <option value="">Default</option>
+          <option value="ethernet">ethernet</option>
+          <option value="ethernet-tagged">ethernet-tagged</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ldp-vpls-interfaces">Member interfaces</label>
+        <select class="form-control mono" id="ldp-vpls-interfaces" name="interfaces" multiple size="4">
+          {% for d in common.devices %}<option value="{{ d }}">{{ d }}</option>{% endfor %}
+        </select>
+        <div class="form-help">Select one or more configured interfaces (Ctrl/Cmd-click for multiple).</div>
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="ldp-vpls-pseudowires">Pseudowires (one per line: <span class="mono">mpwN pw-id neighbor-id [neighbor-addr=IP] [control-word=yes|no] [status-tlv=yes|no]</span>)</label>
+        <textarea class="form-control mono" id="ldp-vpls-pseudowires" name="pseudowires" rows="2" placeholder="mpw1 100 192.0.2.2 neighbor-addr=192.0.2.2 control-word=yes status-tlv=no"></textarea>
+      </div>
+      <div class="form-group form-group-full">
+        <button type="submit" class="btn btn-default">Add L2VPN</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

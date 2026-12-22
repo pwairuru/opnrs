@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}GeoIP{% endblock %}
+{% block content %}
+<form method="post" action="/firewall/geoip/settings" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">GeoIP Settings</h2></div>
+  <div class="panel-body">
+    <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enable GeoIP country tables</span></label>
+    <p class="form-help">OPNrs does not bundle a GeoIP database. Import local CSV exports to populate pf tables declared by GeoIP aliases. GeoIP is an optional plugin; enabling it from System &gt; Plugins installs the required package automatically.</p>
+    <div class="form-grid">
+      <div class="form-group form-group-full">
+        <label class="form-label" for="geoip_blocks_path">Blocks CSV path</label>
+        <input class="form-control mono" type="text" id="geoip_blocks_path" name="blocks_path" value="{{ blocks_path }}" placeholder="/var/db/geoip/GeoLite2-Country-Blocks-IPv4.csv">
+        <div class="form-help">GeoLite2-Country-Blocks-IPv4.csv or a simple network,country CSV.</div>
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="geoip_locations_path">Locations CSV path (optional)</label>
+        <input class="form-control mono" type="text" id="geoip_locations_path" name="locations_path" value="{{ locations_path }}" placeholder="/var/db/geoip/GeoLite2-Country-Locations-en.csv">
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="geoip_ipv6_blocks_path">IPv6 blocks CSV path (optional)</label>
+        <input class="form-control mono" type="text" id="geoip_ipv6_blocks_path" name="ipv6_blocks_path" value="{{ ipv6_blocks_path }}" placeholder="/var/db/geoip/GeoLite2-Country-Blocks-IPv6.csv">
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="geoip_description">Description</label>
+        <input class="form-control" type="text" id="geoip_description" name="description" value="{{ description }}" maxlength="128">
+      </div>
+    </div>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save settings</button>
+  </div>
+</form>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">GeoIP Aliases</h2></div>
+  <div class="panel-body">
+    <p class="form-help">GeoIP aliases are firewall aliases with type GeoIP. Add or edit them under <a href="/firewall/aliases">Firewall &gt; Aliases</a> with type GeoIP and ISO 3166-1 alpha-2 country codes, or use the form below.</p>
+  </div>
+  <div class="panel-body flush">
+    {% if aliases.len() == 0 %}
+    <div class="empty-state">No GeoIP aliases defined.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Name</th><th>Country codes</th><th>Count</th><th>Description</th><th>Status</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for a in aliases %}
+      <tr>
+        <td class="mono"><strong>{{ a.name }}</strong></td>
+        <td class="mono">{{ a.content }}</td>
+        <td><span class="badge badge-muted">{{ a.count }}</span></td>
+        <td>{{ a.description }}</td>
+        <td>{% if a.enabled %}<span class="badge badge-success">enabled</span>{% else %}<span class="badge badge-muted">disabled</span>{% endif %}</td>
+        <td class="table-actions">
+          <form method="post" action="/firewall/geoip/aliases/{{ a.id }}/delete" class="inline-form js-confirm" data-confirm="Delete GeoIP alias {{ a.name }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  <div class="panel-body">
+    <h3 class="sub-title">Add GeoIP alias</h3>
+    <form method="post" action="/firewall/geoip/aliases" class="form-grid">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <div class="form-group">
+        <label class="form-label" for="geoip_alias_name">Alias name</label>
+        <input class="form-control mono" type="text" id="geoip_alias_name" name="name" required maxlength="31" pattern="[A-Za-z][A-Za-z0-9_]{0,30}" placeholder="BLOCKED_COUNTRIES">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="geoip_alias_description">Description</label>
+        <input class="form-control" type="text" id="geoip_alias_description" name="description" maxlength="128">
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="geoip_alias_countries">Country codes (ISO 3166-1 alpha-2, comma or space separated)</label>
+        <textarea class="form-control mono" id="geoip_alias_countries" name="countries" rows="2" required placeholder="CN, RU"></textarea>
+      </div>
+      <div class="form-group form-group-full">
+        <button type="submit" class="btn btn-primary">Add GeoIP alias</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

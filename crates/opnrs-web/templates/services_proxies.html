@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}FTP/TFTP Proxies{% endblock %}
+{% block content %}
+<form method="post" action="/services/proxies/settings" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">FTP/TFTP Proxy Settings</h2></div>
+  <div class="panel-body">
+    <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enable transparent proxy plugin</span></label>
+    <p class="form-help">Runs OpenBSD <span class="mono">ftp-proxy(8)</span> / <span class="mono">tftp-proxy(8)</span> and installs pf divert rules in the <span class="mono">opnrs-plugin-proxies</span> anchor.</p>
+  </div>
+
+  <div class="panel-heading"><h2 class="panel-title">FTP Proxy</h2></div>
+  <div class="panel-body">
+    <label class="form-check"><input type="checkbox" name="ftp_enabled" value="1"{% if ftp_enabled %} checked{% endif %}><span>Enable ftp-proxy(8)</span></label>
+    <div class="form-grid" data-show-when="ftp_enabled:checked">
+      <div class="form-group">
+        <label class="form-label" for="ftp-iface">Redirect interface</label>
+        <select class="form-control mono" id="ftp-iface" name="ftp_interface">
+          <option value=""{% if ftp_interface.is_empty() %} selected{% endif %}>Select interface</option>
+          {% for d in ftp_interface_options %}<option value="{{ d.name }}"{% if d.selected %} selected{% endif %}>{{ d.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ftp-listen">Listen address</label>
+        <input class="form-control mono" id="ftp-listen" name="ftp_listen_address" value="{{ ftp_listen_address }}">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ftp-port">Listen port</label>
+        <input class="form-control mono" id="ftp-port" name="ftp_listen_port" type="number" min="1" max="65535" value="{{ ftp_listen_port }}">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ftp-source">Source address (optional)</label>
+        <input class="form-control mono" id="ftp-source" name="ftp_source_address" value="{{ ftp_source_address }}">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ftp-max">Max sessions (1-500, optional)</label>
+        <input class="form-control mono" id="ftp-max" name="ftp_max_sessions" type="number" min="1" max="500" value="{{ ftp_max_sessions }}">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ftp-timeout">Idle timeout seconds (optional)</label>
+        <input class="form-control mono" id="ftp-timeout" name="ftp_timeout" type="number" min="1" max="86400" value="{{ ftp_timeout }}">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ftp-tag">PF tag (optional)</label>
+        <input class="form-control mono" id="ftp-tag" name="ftp_tag" value="{{ ftp_tag }}">
+      </div>
+      <div class="form-group form-group-full">
+        <div class="form-check-row">
+          <label class="form-check"><input type="checkbox" name="ftp_ipv6" value="1"{% if ftp_ipv6 %} checked{% endif %}><span>IPv6 mode</span></label>
+          <label class="form-check"><input type="checkbox" name="ftp_anonymous_only" value="1"{% if ftp_anonymous_only %} checked{% endif %}><span>Anonymous FTP only</span></label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel-heading"><h2 class="panel-title">TFTP Proxy</h2></div>
+  <div class="panel-body">
+    <label class="form-check"><input type="checkbox" name="tftp_enabled" value="1"{% if tftp_enabled %} checked{% endif %}><span>Enable tftp-proxy(8)</span></label>
+    <div class="form-grid" data-show-when="tftp_enabled:checked">
+      <div class="form-group">
+        <label class="form-label" for="tftp-iface">Redirect interface</label>
+        <select class="form-control mono" id="tftp-iface" name="tftp_interface">
+          <option value=""{% if tftp_interface.is_empty() %} selected{% endif %}>Select interface</option>
+          {% for d in tftp_interface_options %}<option value="{{ d.name }}"{% if d.selected %} selected{% endif %}>{{ d.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="tftp-listen">Listen address</label>
+        <input class="form-control mono" id="tftp-listen" name="tftp_listen_address" value="{{ tftp_listen_address }}">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="tftp-port">Listen port</label>
+        <input class="form-control mono" id="tftp-port" name="tftp_listen_port" type="number" min="1" max="65535" value="{{ tftp_listen_port }}">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="tftp-wait">Transwait seconds (1-3600)</label>
+        <input class="form-control mono" id="tftp-wait" name="tftp_transwait" type="number" min="1" max="3600" value="{{ tftp_transwait }}">
+      </div>
+      <div class="form-group form-group-full">
+        <div class="form-check-row">
+          <label class="form-check"><input type="checkbox" name="tftp_ipv6" value="1"{% if tftp_ipv6 %} checked{% endif %}><span>IPv6 mode</span></label>
+          <label class="form-check"><input type="checkbox" name="tftp_verbose" value="1"{% if tftp_verbose %} checked{% endif %}><span>Verbose syslog logging</span></label>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save settings</button>
+  </div>
+</form>
+{% endblock %}

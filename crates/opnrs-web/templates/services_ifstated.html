@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}ifstated{% endblock %}
+{% block content %}
+<form method="post" action="/services/ifstated/settings" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">ifstated Interface State Settings</h2></div>
+  <div class="panel-body">
+    <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enable ifstated interface state daemon</span></label>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="ifstated-init-state">Initial state (optional)</label>
+        <input class="form-control mono" id="ifstated-init-state" name="init_state" value="{{ init_state }}" placeholder="state name">
+      </div>
+    </div>
+    <p class="form-help">Tests and commands in ifstated states execute via the shell as configured by the administrator. The model rejects newlines, quotes, backslashes and brace injection in expressions and commands.</p>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save settings</button>
+  </div>
+</form>
+
+{% for s in states %}
+<div class="panel">
+  <div class="panel-heading">
+    <h2 class="panel-title">State: <span class="mono">{{ s.name }}</span></h2>
+    <form method="post" action="/services/ifstated/states/{{ s.index }}/delete" class="inline-form js-confirm" data-confirm="Delete state {{ s.name }}?">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <button type="submit" class="btn btn-danger btn-xs">Delete state</button>
+    </form>
+  </div>
+  <div class="panel-body">
+    <dl class="kv">
+      <dt>Init commands</dt>
+      <dd class="mono">{% if !s.init_commands.is_empty() %}{{ s.init_commands }}{% else %}<span class="muted">&mdash;</span>{% endif %}</dd>
+    </dl>
+  </div>
+  <div class="panel-body flush">
+    {% if s.transitions.len() == 0 %}
+    <div class="empty-state">No transitions configured for this state.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Expression</th><th>Commands</th><th>Set state</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for t in s.transitions %}
+      <tr>
+        <td class="mono">{{ t.expression }}</td>
+        <td class="mono">{% if !t.commands.is_empty() %}{{ t.commands }}{% else %}<span class="muted">&mdash;</span>{% endif %}</td>
+        <td class="mono">{% if !t.set_state.is_empty() %}{{ t.set_state }}{% else %}<span class="muted">&mdash;</span>{% endif %}</td>
+        <td class="table-actions">
+          <form method="post" action="/services/ifstated/states/{{ s.index }}/transitions/{{ t.index }}/delete" class="inline-form js-confirm" data-confirm="Delete transition {{ t.expression }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  <div class="panel-body">
+    <h3 class="sub-title">Add transition</h3>
+    <form method="post" action="/services/ifstated/states/{{ s.index }}/transitions" class="form-grid">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <div class="form-group">
+        <label class="form-label">Expression</label>
+        <input class="form-control mono" name="expression" required placeholder="link up">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Set state (optional)</label>
+        <input class="form-control mono" name="set_state" placeholder="another_state">
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label">Commands (one per line)</label>
+        <textarea class="form-control mono" name="commands" rows="2" placeholder="echo link-up"></textarea>
+      </div>
+      <div class="form-group form-group-full">
+        <button type="submit" class="btn btn-default">Add transition</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endfor %}
+
+<form method="post" action="/services/ifstated/states" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Add State</h2></div>
+  <div class="panel-body">
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="ifstated-state-name">State name</label>
+        <input class="form-control mono" id="ifstated-state-name" name="name" required placeholder="up">
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="ifstated-init-commands">Init commands (one per line)</label>
+        <textarea class="form-control mono" id="ifstated-init-commands" name="init_commands" rows="3" placeholder="echo up"></textarea>
+      </div>
+    </div>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Add state</button>
+  </div>
+</form>
+
+<p class="form-help">State expressions and commands are validated by the model to reject newlines, quotes, backslashes and braces. External commands run through the shell exactly as configured by the administrator.</p>
+{% endblock %}

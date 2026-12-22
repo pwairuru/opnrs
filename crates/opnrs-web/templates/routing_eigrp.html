@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}EIGRP{% endblock %}
+{% block content %}
+<form method="post" action="/routing/eigrp/settings" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">EIGRP Global Settings</h2></div>
+  <div class="panel-body">
+    <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enable EIGRP (eigrpd)</span></label>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="router_id">Router ID (IPv4, optional)</label>
+        <input class="form-control mono" id="router_id" name="router_id" value="{{ router_id }}" placeholder="192.0.2.1">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ipv4_asn">IPv4 autonomous system (optional, 1-65535)</label>
+        <input class="form-control mono" type="number" id="ipv4_asn" name="ipv4_asn" value="{{ ipv4_asn }}" min="1" max="65535">
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="ipv4_interfaces">IPv4 interfaces</label>
+        <select class="form-control mono" id="ipv4_interfaces" name="ipv4_interfaces" multiple size="4">
+          {% for d in ipv4_interface_options %}<option value="{{ d.name }}"{% if d.selected %} selected{% endif %}>{{ d.name }}</option>{% endfor %}
+        </select>
+        <div class="form-help">Select one or more configured interfaces (Ctrl/Cmd-click for multiple).</div>
+      </div>
+      <div class="form-group">
+        <label class="form-check"><input type="checkbox" name="ipv4_redistribute_connected" value="1"{% if ipv4_redistribute_connected %} checked{% endif %}><span>IPv4 redistribute connected</span></label>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ipv6_asn">IPv6 autonomous system (optional, 1-65535)</label>
+        <input class="form-control mono" type="number" id="ipv6_asn" name="ipv6_asn" value="{{ ipv6_asn }}" min="1" max="65535">
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="ipv6_interfaces">IPv6 interfaces</label>
+        <select class="form-control mono" id="ipv6_interfaces" name="ipv6_interfaces" multiple size="4">
+          {% for d in ipv6_interface_options %}<option value="{{ d.name }}"{% if d.selected %} selected{% endif %}>{{ d.name }}</option>{% endfor %}
+        </select>
+        <div class="form-help">Select one or more configured interfaces (Ctrl/Cmd-click for multiple).</div>
+      </div>
+      <div class="form-group">
+        <label class="form-check"><input type="checkbox" name="ipv6_redistribute_connected" value="1"{% if ipv6_redistribute_connected %} checked{% endif %}><span>IPv6 redistribute connected</span></label>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="eigrp-rdomain">Routing domain (optional, 0-255)</label>
+        <input class="form-control mono" type="number" id="eigrp-rdomain" name="rdomain" min="0" max="255" value="{{ rdomain }}" placeholder="0">
+        <div class="form-help">Renders <span class="mono">rdomain N</span> in eigrpd.conf.</div>
+      </div>
+    </div>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save settings</button>
+  </div>
+</form>
+{% endblock %}

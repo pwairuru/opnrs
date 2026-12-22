@@ -1,0 +1,20 @@
+[package]
+name = "opnrs-plugins"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Plugin architecture for OPNrs: registry, dependency resolution and built-in feature plugins"
+
+[dependencies]
+opnrs-core.workspace = true
+opnrs-config.workspace = true
+opnrs-pf.workspace = true
+opnrs-net.workspace = true
+opnrs-services.workspace = true
+chrono.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

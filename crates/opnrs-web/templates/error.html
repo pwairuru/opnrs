@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Error {{ status }}{% endblock %}
+{% block content %}
+<div class="panel error-panel">
+  <div class="panel-heading">
+    <h2 class="panel-title">Error {{ status }}</h2>
+  </div>
+  <div class="panel-body">
+    <p class="error-message">{{ message }}</p>
+    {% if details.len() > 0 %}
+    <ul class="error-details">
+      {% for detail in details %}
+      <li>{{ detail }}</li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    <div class="form-actions">
+      <a class="btn btn-default" href="/">Back to dashboard</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

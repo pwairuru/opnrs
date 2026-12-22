@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}RIP{% endblock %}
+{% block content %}
+<form method="post" action="/routing/rip/settings" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">RIP Global Settings</h2></div>
+  <div class="panel-body">
+    <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enable RIP (ripd/route6d)</span></label>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-check"><input type="checkbox" name="fib_update" value="1"{% if fib_update %} checked{% endif %}><span>Update kernel FIB (ripd fib-update)</span></label>
+        <label class="form-check"><input type="checkbox" name="redistribute_connected" value="1"{% if redistribute_connected %} checked{% endif %}><span>Redistribute connected routes (ripd)</span></label>
+        <label class="form-check"><input type="checkbox" name="split_horizon" value="1"{% if split_horizon %} checked{% endif %}><span>Split horizon poisoned (ripd)</span></label>
+      </div>
+      <div class="form-group">
+        <label class="form-check"><input type="checkbox" name="ipv6_advertise_statics" value="1"{% if ipv6_advertise_statics %} checked{% endif %}><span>Advertise static routes (route6d -s)</span></label>
+        <label class="form-check"><input type="checkbox" name="ipv6_log_updates" value="1"{% if ipv6_log_updates %} checked{% endif %}><span>Log updates (route6d -u)</span></label>
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="ipv6_ignore_interfaces">IPv6 ignored interfaces (route6d -N)</label>
+        <select class="form-control mono" id="ipv6_ignore_interfaces" name="ipv6_ignore_interfaces" multiple size="4">
+          {% for d in ipv6_ignore_interface_options %}<option value="{{ d.name }}"{% if d.selected %} selected{% endif %}>{{ d.name }}</option>{% endfor %}
+        </select>
+        <div class="form-help">Select one or more configured interfaces (Ctrl/Cmd-click for multiple).</div>
+        <div class="form-help">IPv4 RIPv2 is configured in ripd.conf; IPv6 RIPng is configured with route6d command-line flags (-N, -s, -u).</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="rip-rdomain">Routing domain (optional, 0-255)</label>
+        <input class="form-control mono" type="number" id="rip-rdomain" name="rdomain" min="0" max="255" value="{{ rdomain }}" placeholder="0">
+        <div class="form-help">Renders <span class="mono">rdomain N</span> in ripd.conf. route6d has no native rdomain configuration keyword, so this applies to ripd only.</div>
+      </div>
+    </div>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save settings</button>
+  </div>
+</form>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">RIP Interfaces</h2></div>
+  <div class="panel-body flush">
+    {% if interfaces.len() == 0 %}
+    <div class="empty-state">No RIP interfaces configured.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Interface</th><th>Family</th><th>Cost</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for i in interfaces %}
+      <tr>
+        <td class="mono">{{ i.name }}</td>
+        <td>{% if i.family.as_str() == "inet6" %}IPv6 (inet6){% else %}IPv4 (inet){% endif %}</td>
+        <td class="mono">{% if i.cost.is_empty() %}<span class="muted">&mdash;</span>{% else %}{{ i.cost }}{% endif %}</td>
+        <td class="table-actions">
+          <form method="post" action="/routing/rip/interfaces/{{ i.index }}/delete" class="inline-form js-confirm" data-confirm="Delete RIP interface {{ i.name }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  <div class="panel-body">
+    <h3 class="sub-title">Add RIP interface</h3>
+    <form method="post" action="/routing/rip/interfaces" class="form-grid">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <div class="form-group"><label class="form-label" for="rip-interface">Interface</label><select class="form-control mono" id="rip-interface" name="name" required><option value="">Select interface</option>{% for d in common.devices %}<option value="{{ d }}">{{ d }}</option>{% endfor %}</select></div>
+      <div class="form-group"><label class="form-label">Address family</label><select class="form-control" name="family"><option value="inet">IPv4 (ripd)</option><option value="inet6">IPv6 (route6d)</option></select></div>
+      <div class="form-group"><label class="form-label">Cost (optional, IPv4 only, 1-16)</label><input class="form-control mono" type="number" name="cost" min="1" max="16" placeholder="1"></div>
+      <div class="form-group"><button type="submit" class="btn btn-default">Add interface</button></div>
+    </form>
+  </div>
+</div>
+{% endblock %}

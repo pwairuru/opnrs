@@ -1,0 +1,57 @@
+[test_rip_eigrp_ldp_live] copying /run/media/wairuru/filos/projects/opnrs/scripts/lab/multi-vpn to /tmp/opnrs-multi-vpn.18012d7d946d21b2 on gateway and peer
+[test_rip_eigrp_ldp_live] ===== RIP / RIPng phase =====
+[multi-vpn:gw] backup snapshot saved in /tmp/opnrs-multi-vpn-state/backup
+[multi-vpn:peer] backup snapshot saved in /tmp/opnrs-multi-vpn-peer-state/backup
+[multi-vpn:gw] opnrsd apply (rip.toml) succeeded
+[multi-vpn:peer] created interface vether0
+ripd(ok)
+[multi-vpn:peer] started service ripd with flags '-f /tmp/opnrs-multi-vpn-peer/ripd.conf'
+route6d(ok)
+[multi-vpn:peer] started service route6d with flags '-u'
+PASS: test_rip_eigrp_ldp_live: gateway service ripd is running
+PASS: test_rip_eigrp_ldp_live: gateway service route6d is running
+PASS: test_rip_eigrp_ldp_live: peer service ripd is running
+PASS: test_rip_eigrp_ldp_live: peer service route6d is running
+PASS: test_rip_eigrp_ldp_live: ripctl reports transit interface em3
+PASS: test_rip_eigrp_ldp_live: peer ripctl reports transit interface em1
+PASS: test_rip_eigrp_ldp_live: gateway learned 10.32.0.0/24 via RIP
+PASS: test_rip_eigrp_ldp_live: peer learned 10.31.0.0/24 via RIP
+PASS: test_rip_eigrp_ldp_live: gateway learned fd10:32::/64 via RIPng
+PASS: test_rip_eigrp_ldp_live: peer learned fd10:31::/64 via RIPng
+PASS: test_rip_eigrp_ldp_live: RIP/RIPng live route exchange complete
+[multi-vpn:peer] original system state restored
+[multi-vpn:gw] original system state restored
+[test_rip_eigrp_ldp_live] ===== EIGRP phase =====
+[multi-vpn:gw] backup snapshot saved in /tmp/opnrs-multi-vpn-state/backup
+[multi-vpn:peer] backup snapshot saved in /tmp/opnrs-multi-vpn-peer-state/backup
+[multi-vpn:gw] opnrsd apply (eigrp.toml) succeeded
+[multi-vpn:peer] created interface vether0
+eigrpd(ok)
+[multi-vpn:peer] started service eigrpd with flags '-f /tmp/opnrs-multi-vpn-peer/eigrpd.conf'
+PASS: test_rip_eigrp_ldp_live: gateway service eigrpd is running
+PASS: test_rip_eigrp_ldp_live: peer service eigrpd is running
+PASS: test_rip_eigrp_ldp_live: eigrpctl reports IPv4 transit interface em3
+PASS: test_rip_eigrp_ldp_live: eigrpctl reports IPv6 transit interface em3
+PASS: test_rip_eigrp_ldp_live: peer eigrpctl reports IPv4 transit interface em1
+PASS: test_rip_eigrp_ldp_live: peer eigrpctl reports IPv6 transit interface em1
+PASS: test_rip_eigrp_ldp_live: gateway rendered eigrpd.conf includes advertised vether0
+[test_rip_eigrp_ldp_live] NOTE: EIGRP adjacency blocked by OpenBSD 8.0 eigrpd checksum bug (control plane verified)
+PASS: test_rip_eigrp_ldp_live: EIGRPv4/EIGRPv6 dual-stack control plane verified (base daemon adjacency blocked)
+[multi-vpn:peer] original system state restored
+[multi-vpn:gw] original system state restored
+[test_rip_eigrp_ldp_live] ===== LDP phase =====
+[multi-vpn:gw] backup snapshot saved in /tmp/opnrs-multi-vpn-state/backup
+[multi-vpn:peer] backup snapshot saved in /tmp/opnrs-multi-vpn-peer-state/backup
+[multi-vpn:gw] opnrsd apply (ldp.toml) succeeded
+ldpd(ok)
+[multi-vpn:peer] started service ldpd with flags '-f /tmp/opnrs-multi-vpn-peer/ldpd.conf'
+PASS: test_rip_eigrp_ldp_live: gateway service ldpd is running
+PASS: test_rip_eigrp_ldp_live: peer service ldpd is running
+PASS: test_rip_eigrp_ldp_live: gateway ldpctl reports em3
+PASS: test_rip_eigrp_ldp_live: peer ldpctl reports em1
+PASS: test_rip_eigrp_ldp_live: gateway LDP session to 10.30.0.2 is OPERATIONAL
+PASS: test_rip_eigrp_ldp_live: peer LDP session to 10.30.0.1 is OPERATIONAL
+PASS: test_rip_eigrp_ldp_live: LDP live session complete
+[multi-vpn:peer] original system state restored
+[multi-vpn:gw] original system state restored
+PASS: test_rip_eigrp_ldp_live: RIP, EIGRP and LDP live multi-VM phases complete

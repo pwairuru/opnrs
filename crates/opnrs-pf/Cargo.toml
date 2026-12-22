@@ -1,0 +1,14 @@
+[package]
+name = "opnrs-pf"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "OpenBSD pf(4) configuration model, validation, rendering and analysis for OPNrs"
+
+[dependencies]
+opnrs-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+ipnet.workspace = true
+tracing.workspace = true

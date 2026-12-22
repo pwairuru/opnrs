@@ -1,0 +1,20 @@
+
+OPNrs firewall, router and gateway appliance (OpenBSD)
+
+The OPNrs control plane is installed at /usr/local/sbin/opnrsd and enabled
+as the opnrsd rc.d service.  On first boot, a console wizard asks for the
+OPNrs web administrator username and password, the web listen address and
+whether to generate a self-signed TLS certificate.
+
+Useful commands:
+
+    opnrsd version
+    opnrsd validate
+    opnrsd render --output-dir /tmp/opnrs-render
+    opnrsd apply --dry-run
+    rcctl check opnrsd
+    rcctl restart opnrsd
+
+OPNrs manages /etc/rc.conf.local, /etc/sysctl.conf, /etc/pf.conf and
+/etc/hostname.* when you apply a configuration.  pf is left disabled until
+the first apply.  See /usr/local/share/doc/opnrs/ for the documentation.

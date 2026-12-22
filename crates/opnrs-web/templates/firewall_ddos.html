@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}DDoS Protection{% endblock %}
+{% block page_actions %}<a class="btn btn-default" href="/firewall/settings">Firewall Settings</a><a class="btn btn-default" href="/firewall/rules">Firewall Rules</a>{% endblock %}
+{% block content %}
+{% for e in errors %}
+<div class="alert alert-warning" role="alert">{{ e }}</div>
+{% endfor %}
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Global Protection</h2></div>
+  <div class="panel-body">
+    <table class="table">
+      <tbody>
+        <tr><th>Syncookies</th><td class="mono">{{ syncookies }}</td></tr>
+        <tr><th>State defaults</th><td class="mono">{{ state_defaults }}</td></tr>
+        <tr><th>Reassembly</th><td class="mono">{{ reassembly }}</td></tr>
+        {% for l in limits %}
+        <tr><th>{{ l.label }}</th><td class="mono">{{ l.value }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <p class="form-help">Configure global pf(4) DDoS protections under <a href="/firewall/settings">Firewall Settings</a>.</p>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Live pf Counters</h2></div>
+  <div class="panel-body">
+    {% if pf_available %}
+    <table class="table">
+      <tbody>
+        <tr><th>State table current entries</th><td class="mono">{{ pf_current_entries }}</td></tr>
+        <tr><th>State limit hits (state-limit)</th><td class="mono">{{ pf_state_limit }}</td></tr>
+        <tr><th>Source limit hits (src-limit)</th><td class="mono">{{ pf_src_limit }}</td></tr>
+        <tr><th>Synproxy events (synproxy)</th><td class="mono">{{ pf_synproxy }}</td></tr>
+      </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">Live pf counters are unavailable.</div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Overload Tables</h2></div>
+  {% if overload_tables.is_empty() %}
+  <div class="panel-body">
+    <div class="empty-state">No overload tables are in use. Add an overload table to a rule with max-src-conn or max-src-conn-rate to block abusive sources automatically.</div>
+  </div>
+  {% else %}
+  {% for t in overload_tables %}
+  <div class="panel-heading"><h3 class="panel-title mono">&lt;{{ t.name }}&gt;</h3></div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Blocked entry</th>{% if can_write %}<th>Action</th>{% endif %}</tr></thead>
+      <tbody>
+      {% for e in t.entries %}
+        <tr>
+          <td class="mono">{{ e }}</td>
+          {% if can_write %}
+          <td>
+            <form method="post" action="/firewall/ddos/tables/{{ t.name }}/entries/delete" class="inline-form">
+              <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+              <input type="hidden" name="entry" value="{{ e }}">
+              <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+            </form>
+          </td>
+          {% endif %}
+        </tr>
+      {% endfor %}
+      {% if t.entries.is_empty() %}<tr><td colspan="{% if can_write %}2{% else %}1{% endif %}">Table is empty.</td></tr>{% endif %}
+      </tbody>
+    </table>
+  </div>
+  {% if can_write %}
+  <div class="panel-body">
+    <form method="post" action="/firewall/ddos/tables/{{ t.name }}/flush" class="inline-form">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <button type="submit" class="btn btn-sm btn-danger">Flush</button>
+    </form>
+  </div>
+  {% endif %}
+  {% endfor %}
+  {% endif %}
+</div>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Protected and Rate-Limited Rules</h2></div>
+  <div class="panel-body flush">
+    {% if protected_rules.is_empty() %}
+    <div class="empty-state">No firewall rules use connection limits or DDoS protection options yet. Add limits in the <a href="/firewall/rules/new">rule editor</a>.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>#</th><th>State</th><th>Rule</th><th>Interface</th><th>Protection</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for r in protected_rules %}
+      <tr class="{% if !r.enabled %}row-disabled{% endif %}">
+        <td class="mono">{{ r.position }}</td>
+        <td>{% if r.enabled %}<span class="badge badge-success">on</span>{% else %}<span class="badge badge-muted">off</span>{% endif %}</td>
+        <td>{{ r.label }}</td>
+        <td class="mono">{{ r.interface }}</td>
+        <td class="mono">{{ r.protection }}</td>
+        <td class="table-actions"><a class="btn btn-default btn-xs" href="/firewall/rules/{{ r.id }}/edit">Edit</a></td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  <div class="panel-body">
+    <p class="form-help">Overload block rules are placed immediately before the first rule that references each table, so earlier rules such as an SSH guard still match first. Use Diagnostics Firewall Tables to inspect and flush any pf table.</p>
+  </div>
+</div>
+{% endblock %}

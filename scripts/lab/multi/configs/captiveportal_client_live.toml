@@ -1,0 +1,168 @@
+# Multi-VM live lab fixture: captive portal on LAN em1 with DHCP, click-through,
+# local user and voucher authentication.  Requires opnrsd serve on the gateway
+# to expose the public portal listener and the admin API used for session kicks.
+
+[[firewall.rules]]
+id = "multi-ssh"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em0"
+family = "inet"
+protocol = "tcp"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "port", value = 22 } }
+state = "keep"
+log = true
+quick = true
+label = "multi-ssh"
+description = "keep lab management SSH reachable"
+
+[[firewall.rules]]
+id = "multi-out"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "em0"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "multi-out"
+description = "allow gateway outbound management traffic"
+
+[[firewall.rules]]
+id = "cp-dhcp-in"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em1"
+family = "inet"
+protocol = "udp"
+source = { address = { type = "any" }, port = { type = "port", value = 68 } }
+destination = { address = { type = "any" }, port = { type = "port", value = 67 } }
+state = "keep"
+quick = true
+label = "cp-dhcp-in"
+description = "allow DHCP client requests on LAN"
+
+[[firewall.rules]]
+id = "cp-dhcp-out"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "em1"
+family = "inet"
+protocol = "udp"
+source = { address = { type = "any" }, port = { type = "port", value = 67 } }
+destination = { address = { type = "any" }, port = { type = "port", value = 68 } }
+state = "keep"
+quick = true
+label = "cp-dhcp-out"
+description = "allow DHCP server replies on LAN"
+
+[[firewall.rules]]
+id = "cp-lan-reply"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "em1"
+family = "inet"
+protocol = "tcp"
+source = { address = { type = "host", value = "10.10.0.1" }, port = { type = "any" } }
+destination = { address = { type = "network", value = "10.10.0.0/24" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "cp-lan-reply"
+description = "allow gateway portal replies to LAN clients"
+
+[[firewall.rules]]
+id = "cp-peer-out"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "em3"
+family = "inet"
+protocol = "tcp"
+source = { address = { type = "network", value = "10.10.0.0/24" }, port = { type = "any" } }
+destination = { address = { type = "host", value = "10.30.0.2" }, port = { type = "port", value = 8080 } }
+state = "keep"
+quick = true
+label = "cp-peer-out"
+description = "allow authorized LAN clients to reach the peer test HTTP service"
+
+[[network.interfaces]]
+name = "em1"
+enabled = true
+ipv4 = { mode = "static", address = "10.10.0.1", subnet_bits = 24 }
+ipv6 = { mode = "none" }
+
+[[network.interfaces]]
+name = "em2"
+enabled = true
+ipv4 = { mode = "static", address = "10.20.0.1", subnet_bits = 24 }
+ipv6 = { mode = "none" }
+
+[[network.interfaces]]
+name = "em3"
+enabled = true
+ipv4 = { mode = "static", address = "10.30.0.1", subnet_bits = 24 }
+ipv6 = { mode = "none" }
+
+[dhcp]
+enabled = true
+authoritative = true
+default_lease_time = 600
+max_lease_time = 1200
+
+[[dhcp.interfaces]]
+interface = "em1"
+subnet = "10.10.0.0"
+subnet_bits = 24
+range_start = "10.10.0.100"
+range_end = "10.10.0.200"
+routers = ["10.10.0.1"]
+dns_servers = ["10.10.0.1"]
+domain = "multi.test"
+description = "multi lab LAN DHCP pool for captive portal client"
+
+[captiveportal]
+enabled = true
+interfaces = ["em1"]
+portal_port = 18088
+auth_mode = "click_through"
+auth_methods = ["click_through", "local_users", "voucher"]
+title = "Multi Lab Captive Portal"
+welcome_text = "Welcome to the multi-VM OPNrs captive portal lab"
+session_timeout_secs = 3600
+idle_timeout_secs = 600
+allowed_hosts = []
+
+[[captiveportal.vouchers]]
+id = "cp-voucher-1"
+code = "MULTI2026"
+description = "multi lab voucher code"
+max_clients = 2
+enabled = true
+
+[[users]]
+id = "multi-admin"
+username = "admin"
+password_hash = "$argon2id$v=19$m=19456,t=2,p=1$ciDfYf+AxR1gwnoedug6Lg$I34+///y3CTV0nZTf+tddnXUVMwbY9+zEqlZ9vg0Oos"
+role = "admin"
+description = "multi lab portal administrator"
+disabled = false
+totp_enabled = false
+permissions = []
+
+[[users]]
+id = "multi-guest"
+username = "guest"
+password_hash = "$argon2id$v=19$m=19456,t=2,p=1$GmijK1wWmhXpbmhG0IWzyA$ihUPi5Yb8tOT2LDRRHMZMrZ7o5NznBey0jM6vdRsgGM"
+role = "viewer"
+description = "multi lab portal local user"
+disabled = false
+totp_enabled = false
+permissions = []

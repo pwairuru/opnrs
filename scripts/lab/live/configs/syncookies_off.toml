@@ -1,0 +1,69 @@
+# Syncookies off: spoofed SYN flood must fill the pf state table to its
+# configured limit, so a legitimate connection to the protected port is
+# dropped. Baseline guard rules keep SSH reachable.
+[[firewall.rules]]
+id = "live-ssh"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em0"
+family = "inet"
+protocol = "tcp"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "port", value = 22 } }
+state = "keep"
+log = true
+quick = true
+label = "live-ssh"
+description = "keep lab SSH reachable"
+
+[[firewall.rules]]
+id = "live-out"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "em0"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "live-out"
+description = "allow lab outbound traffic"
+
+[firewall.settings]
+syncookies = "never"
+limit_states = 500
+
+[[firewall.rules]]
+id = "sync-flood-target"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em0"
+family = "inet"
+protocol = "tcp"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "port", value = 18085 } }
+state = "keep"
+log = false
+quick = true
+label = "sync-flood-target"
+description = "state-creating target for spoofed SYN flood"
+
+[[firewall.rules]]
+id = "sync-probe"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em0"
+family = "inet"
+protocol = "tcp"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "port", value = 18086 } }
+state = "keep"
+log = false
+quick = true
+label = "sync-probe"
+description = "probe target behind the same state limit"

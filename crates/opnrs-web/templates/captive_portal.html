@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>{{ portal_title }} | OPNrs Captive Portal</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/app.css">
+  <link rel="stylesheet" href="/portal/theme.css">
+</head>
+<body class="is-logged-out portal-layout-{{ layout }}">
+<main class="page-content login-layout">
+  {% if !header_html.is_empty() %}<header class="portal-header">{{ header_html }}</header>{% endif %}
+  <section class="login-main">
+    <div class="login-wrap">
+      <div class="login-card" id="portal-card">
+        <div class="login-brand">
+          {% if let Some(logo) = logo_url %}
+          <img class="brand-icon" src="{{ logo }}" width="34" height="34" alt="">
+          {% else %}
+          <img class="brand-icon" src="/static/logo.svg" width="34" height="34" alt="">
+          {% endif %}
+          <div class="login-title">{{ title }}</div>
+        </div>
+        {% if !welcome.is_empty() %}<p class="login-subtitle">{{ welcome }}</p>{% endif %}
+        {% if !error.is_empty() %}<div class="alert alert-warning" role="alert">{{ error }}</div>{% endif %}
+        {% if let Some(s) = session %}
+        {% if !success_text.is_empty() %}<div class="alert alert-success" role="alert">{{ success_text }}</div>{% endif %}
+        <div class="alert alert-success" role="alert">Connected as {{ s.identity }} (client {{ client_ip }}).</div>
+        <p class="form-help">Session started {{ s.started }}, expires {{ s.expires }}.</p>
+        <form method="post" action="/portal/logout">
+          <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+          <button type="submit" class="btn btn-default btn-block">Disconnect</button>
+        </form>
+        {% else %}
+        <p class="form-help">Client address: <span class="mono">{{ client_ip }}</span></p>
+        {% if has_click_through %}
+        <form method="post" action="/portal/auth" class="portal-method">
+          <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+          <input type="hidden" name="method" value="click_through">
+          <button type="submit" class="btn btn-primary btn-block">Connect to the Internet</button>
+        </form>
+        {% endif %}
+        {% if has_password %}
+        <form method="post" action="/portal/auth" class="portal-method">
+          <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+          <input type="hidden" name="method" value="password">
+          <div class="form-group">
+            <label class="form-label" for="portal-password">Portal password</label>
+            <input class="form-control" type="password" id="portal-password" name="password" required autocomplete="current-password">
+          </div>
+          <button type="submit" class="btn btn-primary btn-block">Connect</button>
+        </form>
+        {% endif %}
+        {% if has_voucher %}
+        <form method="post" action="/portal/auth" class="portal-method">
+          <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+          <input type="hidden" name="method" value="voucher">
+          <div class="form-group">
+            <label class="form-label" for="portal-voucher">Voucher code</label>
+            <input class="form-control mono" id="portal-voucher" name="voucher" required autocomplete="off">
+          </div>
+          <button type="submit" class="btn btn-primary btn-block">Connect</button>
+        </form>
+        {% endif %}
+        {% if has_local_users %}
+        <form method="post" action="/portal/auth" class="portal-method">
+          <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+          <input type="hidden" name="method" value="local_users">
+          <div class="form-group">
+            <label class="form-label" for="portal-local-username">Username</label>
+            <input class="form-control" type="text" id="portal-local-username" name="username" required autocomplete="username">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="portal-local-password">Password</label>
+            <input class="form-control" type="password" id="portal-local-password" name="password" required autocomplete="current-password">
+          </div>
+          <button type="submit" class="btn btn-primary btn-block">Sign in</button>
+        </form>
+        {% endif %}
+        {% if has_ldap %}
+        <form method="post" action="/portal/auth" class="portal-method">
+          <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+          <input type="hidden" name="method" value="ldap">
+          <div class="form-group">
+            <label class="form-label" for="portal-ldap-username">LDAP username</label>
+            <input class="form-control" type="text" id="portal-ldap-username" name="username" required autocomplete="username">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="portal-ldap-password">Password</label>
+            <input class="form-control" type="password" id="portal-ldap-password" name="password" required autocomplete="current-password">
+          </div>
+          <button type="submit" class="btn btn-primary btn-block">Sign in</button>
+        </form>
+        {% endif %}
+        {% if has_active_directory %}
+        <form method="post" action="/portal/auth" class="portal-method">
+          <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+          <input type="hidden" name="method" value="active_directory">
+          <div class="form-group">
+            <label class="form-label" for="portal-ad-username">Active Directory username</label>
+            <input class="form-control" type="text" id="portal-ad-username" name="username" required autocomplete="username">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="portal-ad-password">Password</label>
+            <input class="form-control" type="password" id="portal-ad-password" name="password" required autocomplete="current-password">
+          </div>
+          <button type="submit" class="btn btn-primary btn-block">Sign in</button>
+        </form>
+        {% endif %}
+        {% if has_radius %}
+        <form method="post" action="/portal/auth" class="portal-method">
+          <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+          <input type="hidden" name="method" value="radius">
+          <div class="form-group">
+            <label class="form-label" for="portal-radius-username">RADIUS username</label>
+            <input class="form-control" type="text" id="portal-radius-username" name="username" required autocomplete="username">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="portal-radius-password">Password</label>
+            <input class="form-control" type="password" id="portal-radius-password" name="password" required autocomplete="current-password">
+          </div>
+          <button type="submit" class="btn btn-primary btn-block">Sign in</button>
+        </form>
+        {% endif %}
+        {% if !has_any_method %}<p class="form-help">No authentication methods are enabled.</p>{% endif %}
+        {% endif %}
+        {% if !terms_text.is_empty() %}<div class="portal-terms">{{ terms_text }}</div>{% endif %}
+      </div>
+    </div>
+  </section>
+  {% if !footer_html.is_empty() %}<footer class="portal-footer">{{ footer_html }}</footer>{% endif %}
+</main>
+</body>
+</html>

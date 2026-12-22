@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}Routing Domains{% endblock %}
+{% block page_actions %}
+<a class="btn btn-default" href="/interfaces/assignments">Interfaces</a>
+<a class="btn btn-default" href="/interfaces/gateways">Gateways</a>
+<a class="btn btn-default" href="/interfaces/routes">Static Routes</a>
+{% endblock %}
+{% block content %}
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Routing Domains (rdomain)</h2></div>
+  <div class="panel-body">
+    <p>An OpenBSD routing domain (<span class="mono">rdomain</span>) is an independent routing table and interface group. Interfaces, VLANs, trunks, aggr bundles, PPPoE, tunnels and MPLS interfaces can each be assigned to a routing domain, which isolates their routes and allows the same IP addresses to be reused in different domains.</p>
+    <p>PF rules can match traffic in a specific domain with <span class="mono">on rdomain N</span>. Native daemons accept their own routing domain or table options, for example BGP <span class="mono">rtable</span>, OSPF <span class="mono">rdomain</span>, LDP <span class="mono">rdomain</span> and WireGuard <span class="mono">wgrtable</span>.</p>
+    <p>When a daemon has no native rdomain keyword, use the <span class="mono">service_rtables</span> fallback mapping below to assign it to a routing domain. OPNrs writes <span class="mono">&lt;service&gt;_rtable=N</span> to <span class="mono">/etc/rc.conf.local</span>, and OpenBSD rc.subr starts the service through <span class="mono">route -T N exec</span> so it runs inside that routing domain.</p>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Configured Routing Domains</h2></div>
+  <div class="panel-body flush">
+    {% if rows.len() == 0 %}
+    <div class="empty-state">No routing domains configured. Add one below (the default routing domain is always 0).</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>ID</th><th>Name</th><th>Description</th><th>Assigned devices</th><th>Gateways / routes</th><th>Status</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+      <tr>
+        <td class="mono"><strong>{{ r.id }}</strong></td>
+        <td><strong>{{ r.name }}</strong></td>
+        <td>{{ r.description }}</td>
+        <td>{{ r.devices }}</td>
+        <td>{{ r.routes }}</td>
+        <td>{% if r.enabled %}<span class="badge badge-success">enabled</span>{% else %}<span class="badge badge-muted">disabled</span>{% endif %}</td>
+        <td class="table-actions">
+          <a class="btn btn-default btn-xs" href="{{ r.edit_url }}">Edit</a>
+          <form method="post" action="{{ r.delete_url }}" class="inline-form js-confirm" data-confirm="Delete routing domain {{ r.id }} ({{ r.name }})?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+</div>
+
+<form method="post" action="{{ form_action }}" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">{{ form_title }}</h2></div>
+  <div class="panel-body">
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="rdomain_id">Routing domain ID (1&ndash;255)</label>
+        <input class="form-control mono" type="number" id="rdomain_id" name="id" min="1" max="255" value="{{ edit_id }}" required{% if is_edit %} readonly{% endif %}>
+        <div class="form-help">ID 0 is the default routing domain and cannot be defined here.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="rdomain_name">Name</label>
+        <input class="form-control" type="text" id="rdomain_name" name="name" value="{{ name }}" required maxlength="32" pattern="[A-Za-z0-9_-]+" placeholder="guest">
+        <div class="form-help">Letters, digits, underscores and hyphens. Must be unique.</div>
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="rdomain_description">Description</label>
+        <input class="form-control" type="text" id="rdomain_description" name="description" value="{{ description }}" maxlength="128" placeholder="Guest network isolation">
+      </div>
+    </div>
+    <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enabled</span></label>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">{% if is_edit %}Save changes{% else %}Add routing domain{% endif %}</button>
+    {% if is_edit %}<a class="btn btn-default" href="/interfaces/rdomains">Cancel</a>{% endif %}
+  </div>
+</form>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Service Routing Table Mappings</h2></div>
+  <div class="panel-body flush">
+    {% if services.len() == 0 %}
+    <div class="empty-state">No service routing table mappings configured.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>rc.d service</th><th>Routing domain</th><th>rc.conf.local variable</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for s in services %}
+      <tr>
+        <td class="mono"><strong>{{ s.service }}</strong></td>
+        <td class="mono">{{ s.rtable }} ({{ s.rdomain_name }})</td>
+        <td class="mono">{{ s.service }}_rtable={{ s.rtable }}</td>
+        <td class="table-actions">
+          <form method="post" action="{{ s.delete_url }}" class="inline-form js-confirm" data-confirm="Remove routing domain mapping for {{ s.service }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  <div class="panel-body">
+    <form method="post" action="/interfaces/rdomains/services">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label" for="service_name">Service name</label>
+          <input class="form-control mono" type="text" id="service_name" name="service" required maxlength="32" pattern="[a-z][a-z0-9_]*" list="rc-service-list" placeholder="unbound">
+          <datalist id="rc-service-list">
+            <option value="sshd"></option>
+            <option value="unbound"></option>
+            <option value="dhcpd"></option>
+            <option value="ntpd"></option>
+            <option value="rad"></option>
+            <option value="relayd"></option>
+            <option value="httpd"></option>
+            <option value="snmpd"></option>
+            <option value="lldpd"></option>
+            <option value="smtpd"></option>
+            <option value="npppd"></option>
+            <option value="iked"></option>
+            <option value="slaacd"></option>
+            <option value="dhcpleased"></option>
+            <option value="resolvd"></option>
+          </datalist>
+          <div class="form-help">Lowercase rc.d script name, for example <span class="mono">unbound</span>. OPNrs writes <span class="mono">&lt;service&gt;_rtable</span> so rc.subr runs it with <span class="mono">route -T N exec</span>.</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="service_rtable">Routing domain</label>
+          <select class="form-control" id="service_rtable" name="rtable" required>
+            {% for r in rdomains %}<option value="{{ r.id }}">{{ r.id }} - {{ r.name }}</option>{% endfor %}
+          </select>
+          <div class="form-help">Only enabled routing domains can be referenced.</div>
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary">Add service mapping</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,484 @@
+{% extends "base.html" %}
+{% block title %}Captive Portal{% endblock %}
+{% block content %}
+<form method="post" action="/services/captiveportal/settings" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Captive Portal Settings</h2></div>
+  <div class="panel-body">
+    <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enable captive portal</span></label>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="cp_interfaces">Interfaces</label>
+        <select class="form-control mono" id="cp_interfaces" name="interfaces" multiple size="4">
+          {% for d in interface_options %}<option value="{{ d.name }}"{% if d.selected %} selected{% endif %}>{{ d.name }}</option>{% endfor %}
+        </select>
+        <div class="form-help">Select one or more configured interfaces (Ctrl/Cmd-click for multiple).</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="cp_port">Portal port</label>
+        <input class="form-control mono" type="number" id="cp_port" name="portal_port" value="{{ portal_port }}" min="1" max="65535" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="cp_redirect_url">Redirect URL (optional)</label>
+        <input class="form-control mono" id="cp_redirect_url" name="redirect_url" value="{{ redirect_url }}" placeholder="https://example.test/welcome">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="cp_auth_mode">Primary authentication method</label>
+        <select class="form-control" id="cp_auth_mode" name="auth_mode">
+          <option value="click_through"{% if auth_mode.as_str() == "click_through" %} selected{% endif %}>Click-through</option>
+          <option value="password"{% if auth_mode.as_str() == "password" %} selected{% endif %}>Password</option>
+          <option value="voucher"{% if auth_mode.as_str() == "voucher" %} selected{% endif %}>Voucher</option>
+          <option value="local_users"{% if auth_mode.as_str() == "local_users" %} selected{% endif %}>Local users</option>
+          <option value="ldap"{% if auth_mode.as_str() == "ldap" %} selected{% endif %}>LDAP</option>
+          <option value="active_directory"{% if auth_mode.as_str() == "active_directory" %} selected{% endif %}>Active Directory</option>
+          <option value="radius"{% if auth_mode.as_str() == "radius" %} selected{% endif %}>RADIUS</option>
+        </select>
+      </div>
+      <div class="form-group form-group-full">
+        <fieldset>
+          <legend class="form-label">Enabled authentication methods</legend>
+          <div class="form-grid">
+            <label class="form-check"><input type="checkbox" name="auth_methods" value="click_through"{% if method_click_through %} checked{% endif %}><span>Click-through</span></label>
+            <label class="form-check"><input type="checkbox" name="auth_methods" value="password"{% if method_password %} checked{% endif %}><span>Portal password</span></label>
+            <label class="form-check"><input type="checkbox" name="auth_methods" value="voucher"{% if method_voucher %} checked{% endif %}><span>Voucher</span></label>
+            <label class="form-check"><input type="checkbox" name="auth_methods" value="local_users"{% if method_local_users %} checked{% endif %}><span>Local users</span></label>
+            <label class="form-check"><input type="checkbox" name="auth_methods" value="ldap"{% if method_ldap %} checked{% endif %}><span>LDAP</span></label>
+            <label class="form-check"><input type="checkbox" name="auth_methods" value="active_directory"{% if method_active_directory %} checked{% endif %}><span>Active Directory</span></label>
+            <label class="form-check"><input type="checkbox" name="auth_methods" value="radius"{% if method_radius %} checked{% endif %}><span>RADIUS</span></label>
+          </div>
+          <div class="form-help">Multiple methods can be offered at the same time. The primary method is shown first and kept in sync with the first enabled method.</div>
+        </fieldset>
+      </div>
+      <div class="form-group" data-show-when="auth_methods:password || auth_mode:password">
+        <label class="form-label" for="cp_password">Portal password {% if password_set %}<span class="badge badge-info">set</span> <span class="mono muted">[redacted]</span>{% endif %}</label>
+        <input class="form-control" type="password" id="cp_password" name="password" autocomplete="new-password" spellcheck="false" placeholder="{% if password_set %}Leave blank to keep existing hash{% else %}Set a password for password mode{% endif %}">
+        <div class="form-help">The password is hashed with Argon2id and the hash is never displayed.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="cp_title">Title</label>
+        <input class="form-control" id="cp_title" name="title" value="{{ title }}" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="cp_session_timeout">Session timeout (seconds)</label>
+        <input class="form-control mono" type="number" id="cp_session_timeout" name="session_timeout_secs" value="{{ session_timeout_secs }}" min="60" max="604800" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="cp_idle_timeout">Idle timeout (seconds)</label>
+        <input class="form-control mono" type="number" id="cp_idle_timeout" name="idle_timeout_secs" value="{{ idle_timeout_secs }}" min="1" max="604800" required>
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="cp_welcome_text">Welcome text</label>
+        <textarea class="form-control" id="cp_welcome_text" name="welcome_text" rows="3">{{ welcome_text }}</textarea>
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="cp_allowed_hosts">Allowed hosts (IPs, one per line)</label>
+        <textarea class="form-control mono" id="cp_allowed_hosts" name="allowed_hosts" rows="2" placeholder="192.168.1.53">{{ allowed_hosts }}</textarea>
+      </div>
+    </div>
+
+    <div data-show-when="auth_methods:ldap || auth_mode:ldap">
+    <h3 class="sub-title">LDAP backend</h3>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="cp_ldap_url">LDAP URL</label>
+        <input class="form-control mono" id="cp_ldap_url" name="ldap_url" value="{{ ldap_url }}" placeholder="ldaps://ldap.example.test:636">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="cp_ldap_bind_dn">Bind DN (optional)</label>
+        <input class="form-control mono" id="cp_ldap_bind_dn" name="ldap_bind_dn" value="{{ ldap_bind_dn }}" placeholder="cn=service,dc=example,dc=test">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="cp_ldap_bind_password">Bind password {% if ldap_bind_password_set %}<span class="badge badge-info">set</span> <span class="mono muted">[redacted]</span>{% endif %}</label>
+        <input class="form-control" type="password" id="cp_ldap_bind_password" name="ldap_bind_password" autocomplete="new-password" spellcheck="false" placeholder="{% if ldap_bind_password_set %}Leave blank to keep existing secret{% else %}Optional service bind password{% endif %}">
+      </div>
+      <div class="form-group">
+        <label class="form-check"><input type="checkbox" name="clear_ldap_bind_password" value="1"><span>Clear stored bind password</span></label>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="cp_ldap_base_dn">Base DN</label>
+        <input class="form-control mono" id="cp_ldap_base_dn" name="ldap_base_dn" value="{{ ldap_base_dn }}" placeholder="ou=people,dc=example,dc=test">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="cp_ldap_user_filter">User filter</label>
+        <input class="form-control mono" id="cp_ldap_user_filter" name="ldap_user_filter" value="{{ ldap_user_filter }}" placeholder="(uid={username})">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="cp_ldap_group_attribute">Group attribute</label>
+        <input class="form-control mono" id="cp_ldap_group_attribute" name="ldap_group_attribute" value="{{ ldap_group_attribute }}" placeholder="memberOf">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="cp_ldap_timeout">Timeout (seconds)</label>
+        <input class="form-control mono" type="number" id="cp_ldap_timeout" name="ldap_timeout_secs" value="{{ ldap_timeout_secs }}" min="1" max="60">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="cp_ldap_tls_ca_path">TLS CA path (optional)</label>
+        <input class="form-control mono" id="cp_ldap_tls_ca_path" name="ldap_tls_ca_path" value="{{ ldap_tls_ca_path }}" placeholder="/etc/ssl/ldap-ca.pem">
+      </div>
+      <div class="form-group">
+        <label class="form-check"><input type="checkbox" name="ldap_verify_tls" value="1"{% if ldap_verify_tls %} checked{% endif %}><span>Verify TLS certificate</span></label>
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="cp_ldap_description">Description</label>
+        <input class="form-control" id="cp_ldap_description" name="ldap_description" value="{{ ldap_description }}">
+      </div>
+    </div>
+    </div>
+
+    <div data-show-when="auth_methods:active_directory || auth_mode:active_directory">
+    <h3 class="sub-title">Active Directory backend</h3>
+    <div class="form-help">Active Directory uses LDAP over LDAPS with sAMAccountName login. Configure an <span class="mono">ldaps://</span> URL.</div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="cp_ad_url">LDAPS URL</label>
+        <input class="form-control mono" id="cp_ad_url" name="ad_url" value="{{ ad_url }}" placeholder="ldaps://dc1.example.test:636">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="cp_ad_bind_dn">Bind DN (optional)</label>
+        <input class="form-control mono" id="cp_ad_bind_dn" name="ad_bind_dn" value="{{ ad_bind_dn }}" placeholder="CN=svc-portal,OU=Service,DC=example,DC=test">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="cp_ad_bind_password">Bind password {% if ad_bind_password_set %}<span class="badge badge-info">set</span> <span class="mono muted">[redacted]</span>{% endif %}</label>
+        <input class="form-control" type="password" id="cp_ad_bind_password" name="ad_bind_password" autocomplete="new-password" spellcheck="false" placeholder="{% if ad_bind_password_set %}Leave blank to keep existing secret{% else %}Optional service bind password{% endif %}">
+      </div>
+      <div class="form-group">
+        <label class="form-check"><input type="checkbox" name="clear_ad_bind_password" value="1"><span>Clear stored bind password</span></label>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="cp_ad_base_dn">Base DN</label>
+        <input class="form-control mono" id="cp_ad_base_dn" name="ad_base_dn" value="{{ ad_base_dn }}" placeholder="DC=example,DC=test">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="cp_ad_user_filter">User filter</label>
+        <input class="form-control mono" id="cp_ad_user_filter" name="ad_user_filter" value="{{ ad_user_filter }}" placeholder="(sAMAccountName={username})">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="cp_ad_group_attribute">Group attribute</label>
+        <input class="form-control mono" id="cp_ad_group_attribute" name="ad_group_attribute" value="{{ ad_group_attribute }}" placeholder="memberOf">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="cp_ad_timeout">Timeout (seconds)</label>
+        <input class="form-control mono" type="number" id="cp_ad_timeout" name="ad_timeout_secs" value="{{ ad_timeout_secs }}" min="1" max="60">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="cp_ad_tls_ca_path">TLS CA path (optional)</label>
+        <input class="form-control mono" id="cp_ad_tls_ca_path" name="ad_tls_ca_path" value="{{ ad_tls_ca_path }}" placeholder="/etc/ssl/ad-ca.pem">
+      </div>
+      <div class="form-group">
+        <label class="form-check"><input type="checkbox" name="ad_verify_tls" value="1"{% if ad_verify_tls %} checked{% endif %}><span>Verify TLS certificate</span></label>
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="cp_ad_description">Description</label>
+        <input class="form-control" id="cp_ad_description" name="ad_description" value="{{ ad_description }}">
+      </div>
+    </div>
+    </div>
+
+    <div data-show-when="auth_methods:radius || auth_mode:radius">
+    <h3 class="sub-title">RADIUS backend</h3>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="cp_radius_server">Server</label>
+        <input class="form-control mono" id="cp_radius_server" name="radius_server" value="{{ radius_server }}" placeholder="192.0.2.10">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="cp_radius_port">Port</label>
+        <input class="form-control mono" type="number" id="cp_radius_port" name="radius_port" value="{{ radius_port }}" min="1" max="65535">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="cp_radius_secret">Shared secret {% if radius_secret_set %}<span class="badge badge-info">set</span> <span class="mono muted">[redacted]</span>{% endif %}</label>
+        <input class="form-control" type="password" id="cp_radius_secret" name="radius_secret" autocomplete="new-password" spellcheck="false" placeholder="{% if radius_secret_set %}Leave blank to keep existing secret{% else %}RADIUS shared secret{% endif %}">
+      </div>
+      <div class="form-group">
+        <label class="form-check"><input type="checkbox" name="clear_radius_secret" value="1"><span>Clear stored shared secret</span></label>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="cp_radius_nas_identifier">NAS identifier (optional)</label>
+        <input class="form-control mono" id="cp_radius_nas_identifier" name="radius_nas_identifier" value="{{ radius_nas_identifier }}" placeholder="opnrs-portal">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="cp_radius_timeout">Timeout (seconds)</label>
+        <input class="form-control mono" type="number" id="cp_radius_timeout" name="radius_timeout_secs" value="{{ radius_timeout_secs }}" min="1" max="60">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="cp_radius_retries">Retries</label>
+        <input class="form-control mono" type="number" id="cp_radius_retries" name="radius_retries" value="{{ radius_retries }}" min="0" max="5">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="cp_radius_group_attribute">Group attribute (RADIUS type, optional)</label>
+        <input class="form-control mono" type="number" id="cp_radius_group_attribute" name="radius_group_attribute" value="{{ radius_group_attribute }}" min="1" max="255">
+      </div>
+      <div class="form-group">
+        <label class="form-check"><input type="checkbox" name="radius_accounting_enabled" value="1"{% if radius_accounting_enabled %} checked{% endif %}><span>Enable RADIUS accounting</span></label>
+      </div>
+      <div class="form-group" data-show-when="radius_accounting_enabled:checked">
+        <label class="form-label" for="cp_radius_accounting_port">Accounting port</label>
+        <input class="form-control mono" type="number" id="cp_radius_accounting_port" name="radius_accounting_port" value="{{ radius_accounting_port }}" min="1" max="65535">
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="cp_radius_description">Description</label>
+        <input class="form-control" id="cp_radius_description" name="radius_description" value="{{ radius_description }}">
+      </div>
+    </div>
+    </div>
+
+    <h3 class="sub-title">Portal page template</h3>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="cp_layout">Layout</label>
+        <select class="form-control" id="cp_layout" name="layout">
+          <option value="card"{% if layout.as_str() == "card" %} selected{% endif %}>Card</option>
+          <option value="split"{% if layout.as_str() == "split" %} selected{% endif %}>Split</option>
+          <option value="banner"{% if layout.as_str() == "banner" %} selected{% endif %}>Banner</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="cp_accent_color">Accent color</label>
+        <input class="form-control mono" id="cp_accent_color" name="accent_color" value="{{ accent_color }}" placeholder="#2563eb" pattern="#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="cp_background_color">Background color</label>
+        <input class="form-control mono" id="cp_background_color" name="background_color" value="{{ background_color }}" placeholder="#f1f5f9" pattern="#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="cp_logo_url">Logo URL (optional)</label>
+        <input class="form-control mono" id="cp_logo_url" name="logo_url" value="{{ logo_url }}" placeholder="https://example.test/logo.png or /static/logo.svg">
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="cp_header_html">Header text (optional, HTML is escaped)</label>
+        <textarea class="form-control mono" id="cp_header_html" name="header_html" rows="3">{{ header_html }}</textarea>
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="cp_footer_html">Footer text (optional, HTML is escaped)</label>
+        <textarea class="form-control mono" id="cp_footer_html" name="footer_html" rows="2">{{ footer_html }}</textarea>
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="cp_custom_css">Custom CSS (optional)</label>
+        <textarea class="form-control mono" id="cp_custom_css" name="custom_css" rows="3">{{ custom_css }}</textarea>
+        <div class="form-help">CSS is limited to 8192 characters and cannot contain angle brackets or control characters.</div>
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="cp_terms_text">Terms text (optional)</label>
+        <textarea class="form-control" id="cp_terms_text" name="terms_text" rows="2">{{ terms_text }}</textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="cp_success_text">Success message</label>
+        <input class="form-control" id="cp_success_text" name="success_text" value="{{ success_text }}">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="cp_logged_out_text">Logged-out message</label>
+        <input class="form-control" id="cp_logged_out_text" name="logged_out_text" value="{{ logged_out_text }}">
+      </div>
+    </div>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save settings</button>
+  </div>
+</form>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Bypass Entries (MAC / IP / Subnet)</h2></div>
+  <div class="panel-body">
+    <div class="alert alert-warning">
+      <strong>Bypass entries allow clients through the captive portal without authentication.</strong>
+      MAC bypass is spoofable by any client on the same segment. IP bypass can be taken over when DHCP reassigns the address to another device. MAC entries are tracked through ARP and NDP into the <span class="mono">&lt;opnrs_cp_bypass&gt;</span> pf table at runtime. Entries are bypass-only and do not authenticate clients.
+    </div>
+  </div>
+  <div class="panel-body flush">
+    {% if bypass_rows.len() == 0 %}
+    <div class="empty-state">No bypass entries configured.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Kind</th><th>Value</th><th>Description</th><th>Bandwidth (kbit/s)</th><th>Expires</th><th>Status</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for b in bypass_rows %}
+      <tr>
+        <td><span class="badge badge-info">{{ b.kind }}</span></td>
+        <td class="mono">{{ b.value }}</td>
+        <td>{{ b.description }}</td>
+        <td class="mono">{% if b.bandwidth_kbit.is_empty() %}<span class="muted">&mdash;</span>{% else %}{{ b.bandwidth_kbit }}{% endif %}</td>
+        <td class="mono">{% if b.expires_at.is_empty() %}<span class="muted">&mdash;</span>{% else %}{{ b.expires_at }}{% endif %}</td>
+        <td>{% if b.active %}<span class="badge badge-success">active</span>{% else if b.enabled %}<span class="badge badge-warning">expired</span>{% else %}<span class="badge badge-muted">disabled</span>{% endif %}</td>
+        <td class="table-actions">
+          <form method="post" action="/services/captiveportal/bypass/{{ b.id }}/delete" class="inline-form js-confirm" data-confirm="Delete this bypass entry?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  <div class="panel-body">
+    <h3 class="sub-title">Add bypass entry</h3>
+    <form method="post" action="/services/captiveportal/bypass" class="form-grid">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <div class="form-group">
+        <label class="form-label" for="cp_bypass_kind">Kind</label>
+        <select class="form-control" id="cp_bypass_kind" name="kind">
+          <option value="mac">MAC address</option>
+          <option value="ipv4">IPv4 address</option>
+          <option value="ipv6">IPv6 address</option>
+          <option value="subnet">Subnet (CIDR)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="cp_bypass_value">Value</label>
+        <input class="form-control mono" type="text" id="cp_bypass_value" name="value" required placeholder="aa:bb:cc:dd:ee:ff, 192.0.2.10 or 2001:db8::/64">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="cp_bypass_description">Description</label>
+        <input class="form-control" type="text" id="cp_bypass_description" name="description" maxlength="128">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="cp_bypass_bandwidth">Bandwidth limit in kbit/s (optional)</label>
+        <input class="form-control mono" type="number" id="cp_bypass_bandwidth" name="bandwidth_kbit" min="1" placeholder="10000">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="cp_bypass_expires">Expires at (Unix timestamp, optional)</label>
+        <input class="form-control mono" type="number" id="cp_bypass_expires" name="expires_at" min="1">
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-check"><input type="checkbox" name="enabled" value="1" checked><span>Enabled</span></label>
+      </div>
+      <div class="form-group form-group-full">
+        <button type="submit" class="btn btn-default">Add bypass entry</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Vouchers</h2></div>
+  <div class="panel-body flush">
+    {% if vouchers.len() == 0 %}
+    <div class="empty-state">No vouchers configured.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Code</th><th>Description</th><th>Max clients</th><th>Session timeout</th><th>Expires</th><th>Status</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for v in vouchers %}
+      <tr>
+        <td><span class="mono">[redacted]</span></td>
+        <td>{{ v.description }}</td>
+        <td class="mono">{{ v.max_clients }}</td>
+        <td class="mono">{% if v.session_timeout_secs.is_empty() %}<span class="muted">&mdash;</span>{% else %}{{ v.session_timeout_secs }}{% endif %}</td>
+        <td class="mono">{% if v.expires_at.is_empty() %}<span class="muted">&mdash;</span>{% else %}{{ v.expires_at }}{% endif %}</td>
+        <td>{% if v.enabled %}<span class="badge badge-success">enabled</span>{% else %}<span class="badge badge-muted">disabled</span>{% endif %}</td>
+        <td class="table-actions">
+          <form method="post" action="/services/captiveportal/vouchers/{{ v.id }}/delete" class="inline-form js-confirm" data-confirm="Delete this voucher?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  <div class="panel-body">
+    <h3 class="sub-title">Add voucher</h3>
+    <form method="post" action="/services/captiveportal/vouchers" class="form-grid">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <div class="form-group">
+        <label class="form-label" for="cp_voucher_code">Voucher code (4&ndash;64 letters, digits or hyphens)</label>
+        <input class="form-control mono" id="cp_voucher_code" name="code" required autocomplete="off" spellcheck="false" placeholder="Enter voucher code">
+        <div class="form-help">The code is write-only and is masked after creation.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="cp_voucher_description">Description</label>
+        <input class="form-control" id="cp_voucher_description" name="description">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="cp_voucher_max_clients">Max clients</label>
+        <input class="form-control mono" type="number" id="cp_voucher_max_clients" name="max_clients" min="1" max="255" value="1">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="cp_voucher_session_timeout">Session timeout (seconds, optional)</label>
+        <input class="form-control mono" type="number" id="cp_voucher_session_timeout" name="session_timeout_secs" min="60" max="604800">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="cp_voucher_expires_at">Expires at (Unix timestamp, optional)</label>
+        <input class="form-control mono" type="number" id="cp_voucher_expires_at" name="expires_at" min="0">
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-check"><input type="checkbox" name="enabled" value="1" checked><span>Enabled</span></label>
+      </div>
+      <div class="form-group form-group-full">
+        <button type="submit" class="btn btn-default">Add voucher</button>
+      </div>
+    </form>
+  </div>
+  {% if vouchers.len() > 0 %}
+  <div class="panel-body">
+    <h3 class="sub-title">Edit voucher</h3>
+    {% for v in vouchers %}
+    <form method="post" action="/services/captiveportal/vouchers" class="form-grid">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <input type="hidden" name="id" value="{{ v.id }}">
+      <div class="form-group">
+        <label class="form-label">New code (optional)</label>
+        <input class="form-control mono" name="code" autocomplete="off" spellcheck="false" placeholder="Leave blank to keep existing code">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Description</label>
+        <input class="form-control" name="description" value="{{ v.description }}">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Max clients</label>
+        <input class="form-control mono" type="number" name="max_clients" value="{{ v.max_clients }}" min="1" max="255">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Session timeout (seconds, optional)</label>
+        <input class="form-control mono" type="number" name="session_timeout_secs" value="{{ v.session_timeout_secs }}" min="60" max="604800">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Expires at (Unix timestamp, optional)</label>
+        <input class="form-control mono" type="number" name="expires_at" min="0" value="{{ v.expires_at_raw }}">
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if v.enabled %} checked{% endif %}><span>Enabled</span></label>
+      </div>
+      <div class="form-group form-group-full">
+        <button type="submit" class="btn btn-default">Update voucher</button>
+      </div>
+    </form>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Active Portal Sessions</h2></div>
+  <div class="panel-body flush">
+    {% if sessions.len() == 0 %}
+    <div class="empty-state">No active captive portal sessions.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Session</th><th>Client IP</th><th>Identity</th><th>Voucher</th><th>Started</th><th>Last seen</th><th>Expires</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for s in sessions %}
+      <tr>
+        <td class="mono">{{ s.id }}</td>
+        <td class="mono">{{ s.ip }}</td>
+        <td>{{ s.identity }}</td>
+        <td>{% if s.voucher_present %}<span class="badge badge-info">voucher</span> <span class="mono muted">[redacted]</span>{% else %}<span class="muted">&mdash;</span>{% endif %}</td>
+        <td class="mono">{{ s.started }}</td>
+        <td class="mono">{{ s.last_seen }}</td>
+        <td class="mono">{{ s.expires }}</td>
+        <td class="table-actions">
+          <form method="post" action="/services/captiveportal/sessions/{{ s.id }}/delete" class="inline-form js-confirm" data-confirm="Disconnect portal session {{ s.ip }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Kick</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

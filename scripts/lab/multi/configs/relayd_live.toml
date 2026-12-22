@@ -1,0 +1,110 @@
+# Multi-VM live lab fixture: relayd HTTP relay on gateway WAN 8080 forwards
+# to a real HTTP backend on the DMZ client VM (10.20.0.10:80) with health check.
+
+[[firewall.rules]]
+id = "multi-ssh"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em0"
+family = "inet"
+protocol = "tcp"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "port", value = 22 } }
+state = "keep"
+log = true
+quick = true
+label = "multi-ssh"
+description = "keep lab management SSH reachable"
+
+[[firewall.rules]]
+id = "multi-out"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "em0"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "multi-out"
+description = "allow gateway outbound management traffic"
+
+[[firewall.rules]]
+id = "relayd-wan-in"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em0"
+family = "inet"
+protocol = "tcp"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "host", value = "192.168.100.144" }, port = { type = "port", value = 8080 } }
+state = "keep"
+quick = true
+label = "relayd-wan-in"
+description = "allow external HTTP requests to the relayd listener"
+
+[[firewall.rules]]
+id = "relayd-dmz-out"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "em2"
+family = "inet"
+protocol = "tcp"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "host", value = "10.20.0.10" }, port = { type = "port", value = 80 } }
+state = "keep"
+quick = true
+label = "relayd-dmz-out"
+description = "allow relayd to reach the DMZ HTTP backend"
+
+[[firewall.rules]]
+id = "relayd-dmz-in"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em2"
+family = "inet"
+protocol = "tcp"
+source = { address = { type = "host", value = "10.20.0.10" }, port = { type = "port", value = 80 } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "relayd-dmz-in"
+description = "allow DMZ HTTP backend replies to relayd"
+
+[[network.interfaces]]
+name = "em1"
+enabled = true
+ipv4 = { mode = "static", address = "10.10.0.1", subnet_bits = 24 }
+ipv6 = { mode = "none" }
+
+[[network.interfaces]]
+name = "em2"
+enabled = true
+ipv4 = { mode = "static", address = "10.20.0.1", subnet_bits = 24 }
+ipv6 = { mode = "none" }
+
+[[network.interfaces]]
+name = "em3"
+enabled = true
+ipv4 = { mode = "static", address = "10.30.0.1", subnet_bits = 24 }
+ipv6 = { mode = "none" }
+
+[relayd]
+enabled = true
+
+[[relayd.relays]]
+name = "multiweb"
+listen_address = "192.168.100.144"
+listen_port = 8080
+protocol = "http"
+check_path = "/"
+
+[[relayd.relays.backends]]
+address = "10.20.0.10"
+port = 80

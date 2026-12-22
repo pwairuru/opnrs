@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% block title %}Wireless Access Point{% endblock %}
+{% block content %}
+<form method="post" action="/interfaces/wireless/settings" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Wireless Access Point Settings</h2></div>
+  <div class="panel-body">
+    <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enable wireless access points</span></label>
+    <p class="form-help">Radios use OpenBSD hostap mode through <span class="mono">ifconfig(8)</span>. Wireless drivers were restored in the OPNRS kernel; assign the WLAN interface to DHCP or firewall rules using its name. WPA3 is not supported by OpenBSD 8.0 hostap.</p>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save wireless settings</button>
+  </div>
+</form>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Access Points</h2></div>
+  <div class="panel-body flush">
+    {% if radios.len() == 0 %}
+    <div class="empty-state">No wireless access points configured.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Interface</th><th>Parent</th><th>SSID</th><th>Security</th><th>Channel</th><th>Band</th><th>Country</th><th>TX</th><th>IPv4</th><th>IPv6</th><th>Status</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for r in radios %}
+      <tr>
+        <td class="mono"><strong>{{ r.interface }}</strong>{% if !r.description.is_empty() %}<div class="muted">{{ r.description }}</div>{% endif %}</td>
+        <td class="mono">{{ r.parent }}</td>
+        <td>{{ r.ssid }}{% if r.hidden %} <span class="badge badge-muted">hidden</span>{% endif %}</td>
+        <td>{% if r.security == "open" %}<span class="badge badge-warning">open</span>{% else %}{{ r.security }}{% if r.has_psk %} <span class="badge badge-info">PSK set</span>{% endif %}{% endif %}</td>
+        <td class="mono">{{ r.channel }}</td>
+        <td class="mono">{{ r.band }}</td>
+        <td class="mono">{% if r.country.is_empty() %}<span class="muted">&mdash;</span>{% else %}{{ r.country }}{% endif %}</td>
+        <td class="mono">{% if r.txpower.is_empty() %}<span class="muted">&mdash;</span>{% else %}{{ r.txpower }}{% endif %}</td>
+        <td class="mono">{{ r.ipv4 }}</td>
+        <td class="mono">{{ r.ipv6 }}</td>
+        <td>{% if r.enabled %}<span class="badge badge-success">enabled</span>{% else %}<span class="badge badge-muted">disabled</span>{% endif %}</td>
+        <td class="table-actions">
+          <form method="post" action="/interfaces/wireless/radios/{{ r.id }}/delete" class="inline-form js-confirm" data-confirm="Delete wireless access point {{ r.interface }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+</div>
+
+<form method="post" action="/interfaces/wireless/radios" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Add Wireless Access Point</h2></div>
+  <div class="panel-body">
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="wifi_interface">WLAN interface</label>
+        <input class="form-control mono" type="text" id="wifi_interface" name="interface" required maxlength="15" pattern="wlan[0-9]+" placeholder="wlan0">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="wifi_parent">Physical radio device</label>
+        <select class="form-control mono" id="wifi_parent" name="parent" required>
+          {% for d in devices %}<option value="{{ d }}">{{ d }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="wifi_description">Description</label>
+        <input class="form-control" type="text" id="wifi_description" name="description" maxlength="128">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="wifi_ssid">SSID</label>
+        <input class="form-control" type="text" id="wifi_ssid" name="ssid" required maxlength="32" placeholder="Guest WiFi">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="wifi_security">Security</label>
+        <select class="form-control" id="wifi_security" name="security">
+          <option value="open">Open</option>
+          <option value="wpa2_psk" selected>WPA2-PSK</option>
+          <option value="wpa1_wpa2">WPA1 + WPA2 mixed</option>
+        </select>
+      </div>
+      <div class="form-group" data-show-when="!security:open" data-disable-when-hidden>
+        <label class="form-label" for="wifi_psk">WPA passphrase (write-only)</label>
+        <input class="form-control" type="password" id="wifi_psk" name="psk" autocomplete="new-password" spellcheck="false" placeholder="8-63 characters or 64 hex digits">
+        <div class="form-help">Stored as a secret; never displayed after saving.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="wifi_band">Band</label>
+        <select class="form-control" id="wifi_band" name="band">
+          <option value="auto">Auto</option>
+          <option value="g">2.4 GHz 11g</option>
+          <option value="n">11n</option>
+          <option value="a">5 GHz 11a</option>
+          <option value="ac">5 GHz 11ac</option>
+          <option value="b">11b</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="wifi_channel">Channel (0 = auto)</label>
+        <input class="form-control mono" type="number" id="wifi_channel" name="channel" min="0" max="165" value="6">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="wifi_country">Country code (optional)</label>
+        <input class="form-control mono" type="text" id="wifi_country" name="country" maxlength="2" placeholder="US">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="wifi_txpower">TX power dBm (optional)</label>
+        <input class="form-control mono" type="number" id="wifi_txpower" name="txpower" min="1" max="20">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="wifi_ipv4_mode">IPv4 mode</label>
+        <select class="form-control" id="wifi_ipv4_mode" name="ipv4_mode">
+          <option value="none" selected>None</option>
+          <option value="static">Static</option>
+          <option value="dhcp">DHCP</option>
+        </select>
+      </div>
+      <div class="form-group" data-show-when="ipv4_mode:static" data-disable-when-hidden>
+        <label class="form-label" for="wifi_ipv4_address">IPv4 address</label>
+        <input class="form-control mono" type="text" id="wifi_ipv4_address" name="ipv4_address" placeholder="192.168.50.1">
+      </div>
+      <div class="form-group" data-show-when="ipv4_mode:static" data-disable-when-hidden>
+        <label class="form-label" for="wifi_ipv4_subnet_bits">IPv4 prefix length</label>
+        <input class="form-control mono" type="number" id="wifi_ipv4_subnet_bits" name="ipv4_subnet_bits" min="1" max="32" value="24">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="wifi_ipv6_mode">IPv6 mode</label>
+        <select class="form-control" id="wifi_ipv6_mode" name="ipv6_mode">
+          <option value="none">None</option>
+          <option value="autoconf">Autoconf</option>
+          <option value="static">Static</option>
+        </select>
+      </div>
+      <div class="form-group" data-show-when="ipv6_mode:static" data-disable-when-hidden>
+        <label class="form-label" for="wifi_ipv6_address">IPv6 address</label>
+        <input class="form-control mono" type="text" id="wifi_ipv6_address" name="ipv6_address" placeholder="fd00:50::1">
+      </div>
+      <div class="form-group" data-show-when="ipv6_mode:static" data-disable-when-hidden>
+        <label class="form-label" for="wifi_ipv6_prefix_len">IPv6 prefix length</label>
+        <input class="form-control mono" type="number" id="wifi_ipv6_prefix_len" name="ipv6_prefix_len" min="1" max="128" value="64">
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-check"><input type="checkbox" name="hidden" value="1"><span>Hide SSID (hidenwid)</span></label>
+        <label class="form-check"><input type="checkbox" name="enabled" value="1" checked><span>Enabled</span></label>
+      </div>
+    </div>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Add wireless access point</button>
+  </div>
+</form>
+{% endblock %}

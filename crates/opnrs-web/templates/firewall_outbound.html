@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+{% block title %}Outbound NAT{% endblock %}
+{% block page_actions %}<a class="btn btn-default" href="/firewall/nat/settings">NAT Settings</a>{% endblock %}
+{% block content %}
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Source NAT (Outbound)</h2></div>
+  <div class="panel-body flush">
+    {% if rows.len() == 0 %}
+    <div class="empty-state">No outbound NAT rules configured.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Interface</th><th>Family</th><th>Proto</th><th>Source</th><th>Destination</th><th>Translate to</th><th>Description</th><th>Status</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+      <tr>
+        <td class="mono">{{ r.interface }}</td>
+        <td class="mono">{{ r.family }}</td>
+        <td class="mono">{{ r.protocol }}</td>
+        <td class="mono">{{ r.source }}</td>
+        <td class="mono">{{ r.destination }}</td>
+        <td class="mono">{{ r.target }}</td>
+        <td>{{ r.description }}</td>
+        <td>{% if r.enabled %}<span class="badge badge-success">enabled</span>{% else %}<span class="badge badge-muted">disabled</span>{% endif %}</td>
+        <td class="table-actions">
+          <a class="btn btn-default btn-xs" href="/firewall/nat/outbound/{{ r.id }}/edit">Edit</a>
+          <form method="post" action="/firewall/nat/outbound/{{ r.id }}/delete" class="inline-form js-confirm" data-confirm="Delete this outbound NAT rule?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+</div>
+
+<form method="post" action="/firewall/nat/outbound" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Add Outbound NAT Rule</h2></div>
+  <div class="panel-body">
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="interface">Interface</label>
+        <select class="form-control mono" id="interface" name="interface" required>
+          <option value="">Select interface</option>
+          {% for d in interface_options %}<option value="{{ d.name }}"{% if d.selected %} selected{% endif %}>{{ d.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="family">Address family</label>
+        <select class="form-control" id="family" name="family">
+          <option value="any">Any</option>
+          <option value="inet">IPv4 (inet)</option>
+          <option value="inet6">IPv6 (inet6)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="protocol">Protocol</label>
+        <select class="form-control" id="protocol" name="protocol">
+          <option value="any">Any</option>
+          <option value="tcp">TCP</option>
+          <option value="udp">UDP</option>
+          <option value="tcp_udp">TCP/UDP</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="description">Description</label>
+        <input class="form-control" type="text" id="description" name="description" maxlength="128">
+      </div>
+    </div>
+    <fieldset class="form-fieldset">
+      <legend>Source</legend>
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">Address type</label>
+          <select class="form-control" name="src_addr_type">
+            <option value="any">Any</option>
+            <option value="network" selected>Network</option>
+            <option value="host">Host</option>
+            <option value="alias">Alias</option>
+            <option value="interface">Interface address</option>
+          </select>
+        </div>
+        <div class="form-group" data-show-when="!src_addr_type:any" data-disable-when-hidden>
+          <label class="form-label">Address value</label>
+          <input class="form-control mono" name="src_addr_value" placeholder="192.168.1.0/24">
+        </div>
+        <div class="form-group" data-show-when="protocol:tcp,udp,tcp_udp" data-disable-when-hidden>
+          <label class="form-label">Port type</label>
+          <select class="form-control" name="src_port_type">
+            <option value="any">Any</option>
+            <option value="port">Port</option>
+            <option value="range">Port range</option>
+            <option value="alias">Port alias</option>
+          </select>
+        </div>
+        <div class="form-group" data-show-when="protocol:tcp,udp,tcp_udp && !src_port_type:any" data-disable-when-hidden>
+          <label class="form-label">Port value</label>
+          <input class="form-control mono" name="src_port_value">
+        </div>
+      </div>
+    </fieldset>
+    <fieldset class="form-fieldset">
+      <legend>Destination</legend>
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">Address type</label>
+          <select class="form-control" name="dst_addr_type">
+            <option value="any" selected>Any</option>
+            <option value="host">Host</option>
+            <option value="network">Network</option>
+            <option value="alias">Alias</option>
+            <option value="interface">Interface address</option>
+          </select>
+        </div>
+        <div class="form-group" data-show-when="!dst_addr_type:any" data-disable-when-hidden>
+          <label class="form-label">Address value</label>
+          <input class="form-control mono" name="dst_addr_value">
+        </div>
+        <div class="form-group" data-show-when="protocol:tcp,udp,tcp_udp" data-disable-when-hidden>
+          <label class="form-label">Port type</label>
+          <select class="form-control" name="dst_port_type">
+            <option value="any">Any</option>
+            <option value="port">Port</option>
+            <option value="range">Port range</option>
+            <option value="alias">Port alias</option>
+          </select>
+        </div>
+        <div class="form-group" data-show-when="protocol:tcp,udp,tcp_udp && !dst_port_type:any" data-disable-when-hidden>
+          <label class="form-label">Port value</label>
+          <input class="form-control mono" name="dst_port_value">
+        </div>
+      </div>
+    </fieldset>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="target_type">Translate to</label>
+        <select class="form-control" id="target_type" name="target_type">
+          <option value="interface_address" selected>Interface address</option>
+          <option value="address">Address</option>
+          <option value="alias">Alias</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="target_value">Target value</label>
+        <input class="form-control mono" id="target_value" name="target_value" placeholder="em1 or 203.0.113.5" required>
+      </div>
+    </div>
+    <div class="form-check-row">
+      <label class="form-check"><input type="checkbox" name="static_port" value="1"><span>Static port</span></label>
+      <label class="form-check"><input type="checkbox" name="enabled" value="1" checked><span>Enabled</span></label>
+    </div>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Add outbound NAT rule</button>
+  </div>
+</form>
+{% endblock %}

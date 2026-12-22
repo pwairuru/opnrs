@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}RADIUS Server{% endblock %}
+{% block content %}
+<form method="post" action="/services/radiusd/settings" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">RADIUS Server Settings</h2></div>
+  <div class="panel-body">
+    <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enable OpenBSD radiusd(8) authentication and accounting server</span></label>
+    <div class="form-grid">
+      <div class="form-group form-group-full">
+        <label class="form-label" for="radiusd-listeners">Listeners (one per line: address [accounting] [port N])</label>
+        <textarea class="form-control mono" id="radiusd-listeners" name="listeners" rows="3" placeholder="0.0.0.0&#10;0.0.0.0 accounting">{{ listeners }}</textarea>
+        <div class="form-help">Examples: <span class="mono">127.0.0.1 port 18120</span> or <span class="mono">127.0.0.1 accounting port 18121</span>. Default ports are 1812 (authentication) and 1813 (accounting).</div>
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="radiusd-authenticate">Authenticate rules (one per line: patterns... by module [decorate-by ...])</label>
+        <textarea class="form-control mono" id="radiusd-authenticate" name="authenticate" rows="3" placeholder="* by bsdauth">{{ authenticate }}</textarea>
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="radiusd-authentication-filters">Authentication filters (one per line: patterns... by module [decorate-by ...])</label>
+        <textarea class="form-control mono" id="radiusd-authentication-filters" name="authentication_filters" rows="2" placeholder="*@corp by bsdauth">{{ authentication_filters }}</textarea>
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="radiusd-accounting">Accounting rules (one per line: [quick] patterns... to module [decorate-by ...])</label>
+        <textarea class="form-control mono" id="radiusd-accounting" name="accounting" rows="2" placeholder="* to standard">{{ accounting }}</textarea>
+      </div>
+    </div>
+    <p class="form-help">At least one listener, client and authentication, filter or accounting rule are required when radiusd is enabled. Client shared secrets and module secret/password option values are stored in the configuration and rendered to <span class="mono">/etc/opnrs/radiusd.conf</span> with mode 0600, but are never displayed here.</p>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save settings</button>
+  </div>
+</form>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Clients</h2></div>
+  <div class="panel-body flush">
+    {% if clients.len() == 0 %}
+    <div class="empty-state">No RADIUS clients configured.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Network</th><th>Message-Authenticator</th><th>Secret</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for c in clients %}
+      <tr>
+        <td class="mono">{{ c.network }}</td>
+        <td>{% if c.msgauth_required %}<span class="badge badge-info">required</span>{% else %}<span class="muted">optional</span>{% endif %}</td>
+        <td>{% if c.secret_configured %}<span class="badge badge-success">configured</span> <span class="mono muted">[redacted]</span>{% else %}<span class="badge badge-danger">missing</span>{% endif %}</td>
+        <td class="table-actions">
+          <form method="post" action="/services/radiusd/clients/{{ c.index }}/delete" class="inline-form js-confirm" data-confirm="Delete RADIUS client {{ c.network }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  <div class="panel-body">
+    <h3 class="sub-title">Add client</h3>
+    <form method="post" action="/services/radiusd/clients" class="form-grid">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <div class="form-group">
+        <label class="form-label" for="radiusd-client-network">Client network (CIDR)</label>
+        <input class="form-control mono" id="radiusd-client-network" name="network" required placeholder="127.0.0.1/32">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="radiusd-client-secret">Shared secret</label>
+        <input class="form-control mono" type="password" id="radiusd-client-secret" name="secret" autocomplete="new-password" spellcheck="false" required>
+      </div>
+      <div class="form-group form-group-full">
+        <input type="hidden" name="msgauth_required" value="0">
+        <label class="form-check"><input type="checkbox" name="msgauth_required" value="1" checked><span>Require Message-Authenticator (msgauth-required)</span></label>
+      </div>
+      <div class="form-group form-group-full">
+        <button type="submit" class="btn btn-default">Add client</button>
+      </div>
+    </form>
+    <p class="form-help">Client secrets are write-only and shown only as configured or masked <span class="mono">[redacted]</span> in the API.</p>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Modules</h2></div>
+  <div class="panel-body flush">
+    {% if modules.len() == 0 %}
+    <div class="empty-state">No RADIUS modules configured.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Name</th><th>Path</th><th>Options</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for m in modules %}
+      <tr>
+        <td class="mono">{{ m.name }}</td>
+        <td class="mono">{% if !m.path.is_empty() %}{{ m.path }}{% else %}<span class="muted">predefined</span>{% endif %}</td>
+        <td>
+          {% if m.options.len() == 0 %}
+          <span class="muted">&mdash;</span>
+          {% else %}
+          {% for o in m.options %}
+          <div class="mono">{{ o.key }}={{ o.display }}{% if o.secret %} <span class="badge badge-warning">secret</span>{% endif %}</div>
+          {% endfor %}
+          {% endif %}
+        </td>
+        <td class="table-actions">
+          <form method="post" action="/services/radiusd/modules/{{ m.index }}/delete" class="inline-form js-confirm" data-confirm="Delete RADIUS module {{ m.name }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  <div class="panel-body">
+    <h3 class="sub-title">Add module</h3>
+    <form method="post" action="/services/radiusd/modules" class="form-grid">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <div class="form-group">
+        <label class="form-label" for="radiusd-module-name">Module name</label>
+        <input class="form-control mono" id="radiusd-module-name" name="name" required placeholder="standard">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="radiusd-module-path">Module path (optional, required for custom modules)</label>
+        <input class="form-control mono" id="radiusd-module-path" name="path" placeholder="/usr/libexec/radiusd/radiusd_standard">
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="radiusd-module-options">Options (one per line: key=value)</label>
+        <textarea class="form-control mono" id="radiusd-module-options" name="options" rows="3" placeholder="secret=shared-secret&#10;server=127.0.0.1"></textarea>
+        <div class="form-help">Option keys containing <span class="mono">secret</span> or <span class="mono">password</span> are stored as secrets, masked in API responses and never rendered back into this page.</div>
+      </div>
+      <div class="form-group form-group-full">
+        <button type="submit" class="btn btn-default">Add module</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

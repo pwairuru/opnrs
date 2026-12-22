@@ -1,0 +1,24 @@
+#!/bin/ksh
+#
+# rc.d script for opnrsd installed by the OpenBSD port.
+
+daemon="${TRUEPREFIX}/sbin/opnrsd"
+daemon_flags="serve --root / --config /etc/opnrs/config.toml"
+daemon_logger="daemon.info"
+daemon_user="root"
+rc_bg=YES
+
+. /etc/rc.d/rc.subr
+
+rc_pre() {
+	if [[ ! -x ${daemon} ]]; then
+		echo "${daemon} is not installed" >&2
+		return 1
+	fi
+	# opnrsd serve recovers a missing or corrupt configuration from its
+	# last-known-good copy or newest valid revision, so do not block startup
+	# on /etc/opnrs/config.toml being absent here.
+	return 0
+}
+
+rc_cmd $1

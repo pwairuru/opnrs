@@ -1,0 +1,212 @@
+# Multi-VM live lab fixture: Unbound on the LAN address (local override and
+# blocklist) and NSD authoritative zone on the DMZ address, queried from the
+# client VM over the real LAN and DMZ links.
+
+[[firewall.rules]]
+id = "multi-ssh"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em0"
+family = "inet"
+protocol = "tcp"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "port", value = 22 } }
+state = "keep"
+log = true
+quick = true
+label = "multi-ssh"
+description = "keep lab management SSH reachable"
+
+[[firewall.rules]]
+id = "multi-out"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "em0"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "multi-out"
+description = "allow gateway outbound management traffic"
+
+[[firewall.rules]]
+id = "dns-dhcp-in"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em1"
+family = "inet"
+protocol = "udp"
+source = { address = { type = "any" }, port = { type = "port", value = 68 } }
+destination = { address = { type = "any" }, port = { type = "port", value = 67 } }
+state = "keep"
+quick = true
+label = "dns-dhcp-in"
+description = "allow DHCP client requests on LAN"
+
+[[firewall.rules]]
+id = "dns-dhcp-out"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "em1"
+family = "inet"
+protocol = "udp"
+source = { address = { type = "any" }, port = { type = "port", value = 67 } }
+destination = { address = { type = "any" }, port = { type = "port", value = 68 } }
+state = "keep"
+quick = true
+label = "dns-dhcp-out"
+description = "allow DHCP server replies on LAN"
+
+[[firewall.rules]]
+id = "dns-unbound-lan-udp"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em1"
+family = "inet"
+protocol = "udp"
+source = { address = { type = "network", value = "10.10.0.0/24" }, port = { type = "any" } }
+destination = { address = { type = "host", value = "10.10.0.1" }, port = { type = "port", value = 53 } }
+state = "keep"
+quick = true
+label = "dns-unbound-lan-udp"
+description = "allow LAN clients to query Unbound over UDP"
+
+[[firewall.rules]]
+id = "dns-unbound-lan-tcp"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em1"
+family = "inet"
+protocol = "tcp"
+source = { address = { type = "network", value = "10.10.0.0/24" }, port = { type = "any" } }
+destination = { address = { type = "host", value = "10.10.0.1" }, port = { type = "port", value = 53 } }
+state = "keep"
+quick = true
+label = "dns-unbound-lan-tcp"
+description = "allow LAN clients to query Unbound over TCP"
+
+[[firewall.rules]]
+id = "dns-nsd-dmz-udp"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em2"
+family = "inet"
+protocol = "udp"
+source = { address = { type = "network", value = "10.20.0.0/24" }, port = { type = "any" } }
+destination = { address = { type = "host", value = "10.20.0.1" }, port = { type = "port", value = 53 } }
+state = "keep"
+quick = true
+label = "dns-nsd-dmz-udp"
+description = "allow DMZ clients to query NSD over UDP"
+
+[[firewall.rules]]
+id = "dns-nsd-dmz-tcp"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em2"
+family = "inet"
+protocol = "tcp"
+source = { address = { type = "network", value = "10.20.0.0/24" }, port = { type = "any" } }
+destination = { address = { type = "host", value = "10.20.0.1" }, port = { type = "port", value = 53 } }
+state = "keep"
+quick = true
+label = "dns-nsd-dmz-tcp"
+description = "allow DMZ clients to query NSD over TCP"
+
+[[network.interfaces]]
+name = "em1"
+enabled = true
+ipv4 = { mode = "static", address = "10.10.0.1", subnet_bits = 24 }
+ipv6 = { mode = "none" }
+
+[[network.interfaces]]
+name = "em2"
+enabled = true
+ipv4 = { mode = "static", address = "10.20.0.1", subnet_bits = 24 }
+ipv6 = { mode = "none" }
+
+[[network.interfaces]]
+name = "em3"
+enabled = true
+ipv4 = { mode = "static", address = "10.30.0.1", subnet_bits = 24 }
+ipv6 = { mode = "none" }
+
+[dhcp]
+enabled = true
+authoritative = true
+default_lease_time = 600
+max_lease_time = 1200
+
+[[dhcp.interfaces]]
+interface = "em1"
+subnet = "10.10.0.0"
+subnet_bits = 24
+range_start = "10.10.0.100"
+range_end = "10.10.0.200"
+routers = ["10.10.0.1"]
+dns_servers = ["10.10.0.1"]
+domain = "multi.test"
+description = "multi lab LAN DHCP pool for DNS client"
+
+[dns]
+enabled = true
+port = 53
+interfaces = ["10.10.0.1"]
+access_control = ["10.10.0.0/24"]
+dnssec = false
+
+[[dns.host_overrides]]
+id = "dns-live-host"
+hostname = "livehost"
+domain = "home.arpa"
+record_type = "a"
+value = "10.10.0.1"
+description = "multi live local DNS override"
+
+[[dns.host_overrides]]
+id = "dns-live-v6"
+hostname = "v6host"
+domain = "home.arpa"
+record_type = "aaaa"
+value = "fd10:10::1"
+description = "multi live local IPv6 DNS override"
+
+[[dns.blocklists]]
+id = "dns-live-block"
+name = "multi live blocklist"
+enabled = true
+domains = ["ads.live.test", "tracker.live.test"]
+
+[nsd]
+enabled = true
+listen = ["10.20.0.1"]
+port = 53
+
+[[nsd.zones]]
+name = "multi.test"
+default_ttl = 3600
+
+[[nsd.zones.records]]
+name = "fw"
+record_type = "a"
+value = "10.20.0.1"
+
+[[nsd.zones.records]]
+name = "www"
+record_type = "a"
+value = "10.10.0.1"
+
+[[nsd.zones.records]]
+name = "v6"
+record_type = "aaaa"
+value = "fd10:10::1"

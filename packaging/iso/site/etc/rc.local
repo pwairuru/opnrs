@@ -1,0 +1,10 @@
+#!/bin/sh
+# Print the OPNrs application banner on every boot.
+# Installed by the OPNrs site set; /etc/rc runs this after rc.firsttime
+# and the package daemons, just before the login prompt.
+
+if [ -r /etc/opnrs/banner ]; then
+	cat /etc/opnrs/banner
+fi
+
+exit 0

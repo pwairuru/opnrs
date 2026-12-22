@@ -1,0 +1,11 @@
+[ddos_external_phase] opnrsd apply (ddos.toml) succeeded
+PASS: ddos_external_phase: VM applied ddos.toml, loaded guard and DDoS rules, started listeners on 18082-18086
+PASS: SSH still works after ddos apply
+PASS: max-src-conn blocks third connection from completing data exchange
+PASS: SSH still works after max-src-conn probe
+PASS: max-src-states blocks third connection state
+PASS: SSH still works after max-src-states probe
+INFO: port 18083 rapid connection attempts: echo-established=3 blocked=3
+FAIL: ddos_external_phase: overload table does not contain 192.168.100.145: 
+FAIL: VM phase check-overload 192.168.100.145 failed (exit 1)
+PASS: ddos_external_phase: VM restored original system state and stopped DDoS listeners

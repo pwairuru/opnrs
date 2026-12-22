@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Packages{% endblock %}
+{% block page_actions %}
+<a class="btn btn-default" href="/system/firmware">Firmware update</a>
+{% endblock %}
+{% block content %}
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Optional Packages</h2></div>
+  <div class="panel-body flush">
+    <table class="table table-striped">
+      <thead>
+        <tr>
+          <th>Package</th>
+          <th>Description</th>
+          <th>Status</th>
+          <th>Bundle</th>
+          <th>Required by</th>
+          <th>Binary / service</th>
+          <th class="right">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for p in packages %}
+      <tr>
+        <td><strong class="mono">{{ p.name }}</strong></td>
+        <td>{{ p.description }}</td>
+        <td>{% if p.installed %}<span class="badge badge-success">installed</span>{% else %}<span class="badge badge-muted">not installed</span>{% endif %}</td>
+        <td>{% if p.bundled %}<span class="badge badge-info" title="Included in the offline ISO package bundle">bundled</span>{% else %}<span class="badge badge-muted">online</span>{% endif %}</td>
+        <td>{% if p.in_use %}<span class="badge badge-warning">required</span> <span class="mono">{{ p.required_by }}</span>{% else %}<span class="mono">-</span>{% endif %}</td>
+        <td class="mono">{{ p.binary }}<br>{{ p.service }}</td>
+        <td class="table-actions">
+          {% if p.installed %}
+          <form method="post" action="/system/packages/{{ p.name }}/remove" class="inline-form js-confirm" data-confirm="Remove package {{ p.name }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs"{% if p.in_use %} disabled title="Required by an enabled plugin"{% endif %}>Remove</button>
+          </form>
+          {% else %}
+          <form method="post" action="/system/packages/{{ p.name }}/install" class="inline-form">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-primary btn-xs">Install</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="panel-body">
+    <p class="form-help">Packages are installed with pkg_add and removed with pkg_delete. A bundled badge means the package archive is included in the offline ISO bundle under /usr/local/share/opnrs/packages; other packages are fetched online. Packages required by an enabled plugin cannot be removed until that plugin is disabled.</p>
+  </div>
+</div>
+{% endblock %}

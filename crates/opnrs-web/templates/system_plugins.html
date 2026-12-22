@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Plugins{% endblock %}
+{% block content %}
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Installed Plugins</h2></div>
+  <div class="panel-body flush">
+    <table class="table table-striped">
+      <thead><tr><th>Plugin</th><th>ID</th><th>Version</th><th>Description</th><th>Dependencies</th><th>Packages</th><th>Status</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for p in plugins %}
+      <tr>
+        <td><strong>{{ p.name }}</strong>{% if p.builtin %} <span class="badge badge-muted">built-in</span>{% endif %}</td>
+        <td class="mono">{{ p.id }}</td>
+        <td class="mono">{{ p.version }}</td>
+        <td>{{ p.description }}</td>
+        <td class="mono">{{ p.dependencies }}</td>
+        <td class="mono">{% if p.packages.is_empty() %}<span class="muted">none</span>{% else %}{{ p.packages }} <span class="badge badge-info">auto-install</span>{% endif %}</td>
+        <td>{% if p.enabled %}<span class="badge badge-success">enabled</span>{% else %}<span class="badge badge-muted">disabled</span>{% endif %}</td>
+        <td class="table-actions">
+          {% if p.enabled %}
+          <form method="post" action="/system/plugins/{{ p.id }}/disable" class="inline-form js-confirm" data-confirm="Disable plugin {{ p.name }}? Dependent plugins may need to be disabled first.">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-default btn-xs">Disable</button>
+          </form>
+          {% else %}
+          <form method="post" action="/system/plugins/{{ p.id }}/enable" class="inline-form">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-primary btn-xs">Enable</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="panel-body">
+    <p class="form-help">Plugins declare dependencies, navigation entries, config renderers, pf(4) anchors and rc.d services. Changes are validated before they are saved. Enabling a package-backed plugin installs its required OpenBSD package automatically from the ISO bundle when present, or from the online package repository on vanilla OpenBSD. Disabling it removes packages that no other enabled plugin needs.</p>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,39 @@
++-----------------------------------------------------------------------
+| Running ${PKGSTEM} on OpenBSD
++-----------------------------------------------------------------------
+
+Initial configuration
+=====================
+
+Create the initial configuration and an administrator account.  If no
+password is supplied, opnrsd generates one and prints it once:
+
+    # ${TRUEPREFIX}/sbin/opnrsd init --hostname fw01 --domain home.arpa \
+        --listen 0.0.0.0:8443 --admin-user admin
+
+Set the server certificate and key in /etc/opnrs/config.toml under
+[web.tls] (cert_path and key_path) before exposing the listener, or keep
+the default 127.0.0.1:8080 listener and use an SSH tunnel or TLS reverse
+proxy.  A self-signed certificate for testing can be generated with
+openssl req -x509.
+
+Validate and apply
+==================
+
+    # ${TRUEPREFIX}/sbin/opnrsd validate
+    # ${TRUEPREFIX}/sbin/opnrsd render --output-dir /tmp/opnrs-render
+    # ${TRUEPREFIX}/sbin/opnrsd apply --dry-run
+    # ${TRUEPREFIX}/sbin/opnrsd apply
+
+Enable and start the daemon
+===========================
+
+    # rcctl enable opnrsd
+    # rcctl start opnrsd
+
+The rc.d script runs:
+
+    ${TRUEPREFIX}/sbin/opnrsd serve --root / --config /etc/opnrs/config.toml
+
+After the first apply, opnrsd manages /etc/rc.conf.local, /etc/sysctl.conf,
+/etc/pf.conf and /etc/hostname.* for the enabled plugins.

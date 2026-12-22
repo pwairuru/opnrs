@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Schedules{% endblock %}
+{% block content %}
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Schedules</h2></div>
+  <div class="panel-body flush">
+    {% if rows.len() == 0 %}
+    <div class="empty-state">No schedules defined.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Name</th><th>Days</th><th>Time window</th><th>Description</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for s in rows %}
+      <tr>
+        <td class="mono"><strong>{{ s.name }}</strong></td>
+        <td>{{ s.days }}</td>
+        <td class="mono">{{ s.start_time }} &ndash; {{ s.end_time }}</td>
+        <td>{{ s.description }}</td>
+        <td class="table-actions">
+          <a class="btn btn-default btn-xs" href="/firewall/schedules/{{ s.id }}/edit">Edit</a>
+          <form method="post" action="/firewall/schedules/{{ s.id }}/delete" class="inline-form js-confirm" data-confirm="Delete schedule {{ s.name }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+</div>
+
+<form method="post" action="/firewall/schedules" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Add Schedule</h2></div>
+  <div class="panel-body">
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="name">Name</label>
+        <input class="form-control mono" type="text" id="name" name="name" required maxlength="32" pattern="[A-Za-z][A-Za-z0-9_]{0,31}" placeholder="WORK">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="description">Description</label>
+        <input class="form-control" type="text" id="description" name="description" maxlength="128">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="start_time">Start time (HH:MM)</label>
+        <input class="form-control mono" type="time" id="start_time" name="start_time" required value="08:00">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="end_time">End time (HH:MM)</label>
+        <input class="form-control mono" type="time" id="end_time" name="end_time" required value="18:00">
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label">Active days</label>
+        <div class="form-check-row">
+          <label class="form-check"><input type="checkbox" name="mon" value="1" checked><span>Mon</span></label>
+          <label class="form-check"><input type="checkbox" name="tue" value="1" checked><span>Tue</span></label>
+          <label class="form-check"><input type="checkbox" name="wed" value="1" checked><span>Wed</span></label>
+          <label class="form-check"><input type="checkbox" name="thu" value="1" checked><span>Thu</span></label>
+          <label class="form-check"><input type="checkbox" name="fri" value="1" checked><span>Fri</span></label>
+          <label class="form-check"><input type="checkbox" name="sat" value="1"><span>Sat</span></label>
+          <label class="form-check"><input type="checkbox" name="sun" value="1"><span>Sun</span></label>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Add schedule</button>
+  </div>
+</form>
+{% endblock %}

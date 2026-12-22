@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}Edit Port Forward{% endblock %}
+{% block content %}
+<form method="post" action="/firewall/nat/port_forward/{{ id }}/edit" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Edit Port Forward</h2></div>
+  <div class="panel-body">
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="interface">Interface</label>
+        <select class="form-control mono" id="interface" name="interface" required>
+          <option value="">Select interface</option>
+          {% for d in interface_options %}<option value="{{ d.name }}"{% if d.selected %} selected{% endif %}>{{ d.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="family">Address family</label>
+        <select class="form-control" id="family" name="family">
+          <option value="inet"{% if family.as_str() == "inet" %} selected{% endif %}>IPv4 (inet)</option>
+          <option value="inet6"{% if family.as_str() == "inet6" %} selected{% endif %}>IPv6 (inet6)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="protocol">Protocol</label>
+        <select class="form-control" id="protocol" name="protocol">
+          <option value="tcp"{% if protocol.as_str() == "tcp" %} selected{% endif %}>TCP</option>
+          <option value="udp"{% if protocol.as_str() == "udp" %} selected{% endif %}>UDP</option>
+          <option value="tcp_udp"{% if protocol.as_str() == "tcp_udp" %} selected{% endif %}>TCP/UDP</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="description">Description</label>
+        <input class="form-control" type="text" id="description" name="description" value="{{ description }}" maxlength="128">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Source address type</label>
+        <select class="form-control" name="source_type">
+          <option value="any"{% if source_type.as_str() == "any" %} selected{% endif %}>Any</option>
+          <option value="host"{% if source_type.as_str() == "host" %} selected{% endif %}>Host</option>
+          <option value="network"{% if source_type.as_str() == "network" %} selected{% endif %}>Network</option>
+          <option value="alias"{% if source_type.as_str() == "alias" %} selected{% endif %}>Alias</option>
+          <option value="interface"{% if source_type.as_str() == "interface" %} selected{% endif %}>Interface address</option>
+        </select>
+      </div>
+      <div class="form-group" data-show-when="!source_type:any" data-disable-when-hidden>
+        <label class="form-label">Source address value</label>
+        <input class="form-control mono" name="source_value" value="{{ source_value }}">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Destination address type</label>
+        <select class="form-control" name="destination_type">
+          <option value="any"{% if destination_type.as_str() == "any" %} selected{% endif %}>Any</option>
+          <option value="interface"{% if destination_type.as_str() == "interface" %} selected{% endif %}>Interface address (WAN)</option>
+          <option value="host"{% if destination_type.as_str() == "host" %} selected{% endif %}>Host</option>
+          <option value="network"{% if destination_type.as_str() == "network" %} selected{% endif %}>Network</option>
+          <option value="alias"{% if destination_type.as_str() == "alias" %} selected{% endif %}>Alias</option>
+        </select>
+      </div>
+      <div class="form-group" data-show-when="!destination_type:any" data-disable-when-hidden>
+        <label class="form-label">Destination address value</label>
+        <input class="form-control mono" name="destination_value" value="{{ destination_value }}">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="destination_port">Destination port</label>
+        <input class="form-control mono" type="number" id="destination_port" name="destination_port" min="1" max="65535" value="{{ destination_port }}" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="redirect_target">Redirect target IP</label>
+        <input class="form-control mono" type="text" id="redirect_target" name="redirect_target" value="{{ redirect_target }}" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="redirect_port">Redirect target port</label>
+        <input class="form-control mono" type="number" id="redirect_port" name="redirect_port" min="1" max="65535" value="{{ redirect_port }}" required>
+      </div>
+    </div>
+    <div class="form-grid">
+      <div class="form-group" data-show-when="nat_reflection:checked" data-disable-when-hidden>
+        <label class="form-label" for="reflection_interfaces">Reflection interfaces</label>
+        <select class="form-control mono" id="reflection_interfaces" name="reflection_interfaces" multiple size="4">
+          {% for d in reflection_interface_options %}<option value="{{ d.name }}"{% if d.selected %} selected{% endif %}>{{ d.name }}</option>{% endfor %}
+        </select>
+        <div class="form-help">Interfaces on which hairpin NAT traffic is admitted. Ctrl/Cmd-click to select multiple.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">&nbsp;</label>
+        <label class="form-check"><input type="checkbox" name="nat_reflection" value="1"{% if nat_reflection %} checked{% endif %}><span>Enable NAT reflection</span></label>
+      </div>
+    </div>
+    <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enabled</span></label>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save changes</button>
+    <a class="btn btn-default" href="/firewall/nat/port_forward">Cancel</a>
+  </div>
+</form>
+{% endblock %}

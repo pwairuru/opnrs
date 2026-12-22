@@ -1,0 +1,18 @@
+[test_ipsec_ikev1_live] copying /run/media/wairuru/filos/projects/opnrs/scripts/lab/multi-vpn to /tmp/opnrs-multi-vpn.2e9d599114454ef6 on gateway and peer
+[multi-vpn:gw] backup snapshot saved in /tmp/opnrs-multi-vpn-state/backup
+[multi-vpn:peer] backup snapshot saved in /tmp/opnrs-multi-vpn-peer-state/backup
+isakmpd(ok)
+[multi-vpn:peer] started service isakmpd with flags '-c /etc/isakmpd/isakmpd.conf'
+PASS: test_ipsec_ikev1_live: peer service isakmpd is running
+[multi-vpn:gw] opnrsd apply (ipsec_ikev1.toml) succeeded
+PASS: test_ipsec_ikev1_live: gateway service isakmpd is running
+PASS: test_ipsec_ikev1_live: gateway rendered isakmpd.conf is private 0600
+PASS: test_ipsec_ikev1_live: gateway isakmpd.conf selects PRE_SHARED Phase 1 authentication
+PASS: test_ipsec_ikev1_live: gateway kernel SAD has an IKEv1 ESP security association
+PASS: test_ipsec_ikev1_live: gateway IPsec flow policy covers remote 10.31.0.0/24
+PASS: test_ipsec_ikev1_live: peer kernel SAD has an IKEv1 ESP security association
+PASS: test_ipsec_ikev1_live: gateway pings peer loopback 10.31.0.2 through IKEv1 tunnel
+PASS: test_ipsec_ikev1_live: peer pings gateway 10.30.0.1 from 10.31.0.2 through IKEv1 tunnel
+PASS: test_ipsec_ikev1_live: IKEv1 isakmpd live SA and tunnel ping complete
+[multi-vpn:peer] original system state restored
+[multi-vpn:gw] original system state restored

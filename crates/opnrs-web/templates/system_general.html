@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}General Settings{% endblock %}
+{% block content %}
+<form method="post" action="/system/general" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">System &rsaquo; General Settings</h2></div>
+  <div class="panel-body">
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="hostname">Hostname</label>
+        <input class="form-control" type="text" id="hostname" name="hostname" value="{{ hostname }}" required maxlength="63">
+        <div class="form-help">Single lowercase label, e.g. <span class="mono">fw01</span>.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="domain">Domain</label>
+        <input class="form-control" type="text" id="domain" name="domain" value="{{ domain }}" required maxlength="253">
+        <div class="form-help">Local domain, e.g. <span class="mono">home.arpa</span>.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="timezone">Timezone</label>
+        <input class="form-control" type="text" id="timezone" name="timezone" value="{{ timezone }}" required>
+        <div class="form-help">OpenBSD zoneinfo path, e.g. <span class="mono">Europe/Berlin</span> or <span class="mono">UTC</span>.</div>
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="dns_servers">DNS servers</label>
+        <textarea class="form-control mono" id="dns_servers" name="dns_servers" rows="3" placeholder="9.9.9.9&#10;2620:fe::fe">{{ dns_servers }}</textarea>
+        <div class="form-help">One IP address per line. Leave empty to use the resolver assigned by DHCP/Unbound.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="tls_cert_path">Web UI TLS certificate path (optional)</label>
+        <input class="form-control mono" type="text" id="tls_cert_path" name="tls_cert_path" value="{{ tls_cert_path }}" placeholder="/etc/ssl/opnrs/web.crt">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="tls_key_path">Web UI TLS private key path (optional)</label>
+        <input class="form-control mono" type="text" id="tls_key_path" name="tls_key_path" value="{{ tls_key_path }}" placeholder="/etc/ssl/opnrs/web.key">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="tls_client_ca_path">mTLS client CA bundle (optional)</label>
+        <input class="form-control mono" type="text" id="tls_client_ca_path" name="tls_client_ca_path" value="{{ tls_client_ca_path }}" placeholder="/etc/ssl/opnrs/client-ca.pem">
+        <div class="form-help">PEM CA certificates used to verify administrator client certificates.</div>
+      </div>
+      <div class="form-group" data-show-when="tls_client_ca_path:* || tls_require_client_cert:checked" data-disable-when-hidden>
+        <label class="form-check"><input type="checkbox" name="tls_require_client_cert" value="1"{% if tls_require_client_cert %} checked{% endif %}><span>Require a valid client certificate</span></label>
+        <div class="form-help">Optional mTLS: when a client CA is configured, clients without a certificate are still allowed unless this box is checked. TLS listener changes apply after opnrsd restarts.</div>
+      </div>
+    </div>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save</button>
+    <a class="btn btn-default" href="/system/general">Reset</a>
+  </div>
+</form>
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Power Actions</h2></div>
+  <div class="panel-body">
+    <p class="form-help">Reboot or power off this firewall. Requires administrator privileges and explicit confirmation.</p>
+    <div class="form-actions">
+      <form method="post" action="/system/reboot" class="inline-form js-confirm" data-confirm="Reboot the firewall now?">
+        <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+        <input type="hidden" name="confirm" value="CONFIRM">
+        <button type="submit" class="btn btn-warning">Reboot</button>
+      </form>
+      <form method="post" action="/system/shutdown" class="inline-form js-confirm" data-confirm="Power off the firewall now?">
+        <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+        <input type="hidden" name="confirm" value="CONFIRM">
+        <button type="submit" class="btn btn-danger">Shut down</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

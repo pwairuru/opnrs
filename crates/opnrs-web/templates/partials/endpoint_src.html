@@ -1,0 +1,35 @@
+<fieldset class="form-fieldset">
+  <legend>Source</legend>
+  <div class="form-grid">
+    <div class="form-group">
+      <label class="form-check"><input type="checkbox" name="src_negate" value="1"{% if src_negate %} checked{% endif %}><span>Negate source</span></label>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Address type</label>
+      <select class="form-control" name="src_addr_type">
+        <option value="any"{% if src_addr_type.as_str() == "any" %} selected{% endif %}>Any</option>
+        <option value="host"{% if src_addr_type.as_str() == "host" %} selected{% endif %}>Host (IP)</option>
+        <option value="network"{% if src_addr_type.as_str() == "network" %} selected{% endif %}>Network (CIDR)</option>
+        <option value="alias"{% if src_addr_type.as_str() == "alias" %} selected{% endif %}>Alias</option>
+        <option value="interface"{% if src_addr_type.as_str() == "interface" %} selected{% endif %}>Interface address</option>
+      </select>
+    </div>
+    <div class="form-group" data-show-when="!src_addr_type:any" data-disable-when-hidden>
+      <label class="form-label">Address value</label>
+      <input class="form-control mono" type="text" name="src_addr_value" value="{{ src_addr_value }}" placeholder="10.0.0.0/24 or ALIAS">
+    </div>
+    <div class="form-group" data-show-when="protocol:tcp,udp,tcp_udp" data-disable-when-hidden>
+      <label class="form-label">Port type</label>
+      <select class="form-control" name="src_port_type">
+        <option value="any"{% if src_port_type.as_str() == "any" %} selected{% endif %}>Any</option>
+        <option value="port"{% if src_port_type.as_str() == "port" %} selected{% endif %}>Port</option>
+        <option value="range"{% if src_port_type.as_str() == "range" %} selected{% endif %}>Port range</option>
+        <option value="alias"{% if src_port_type.as_str() == "alias" %} selected{% endif %}>Port alias</option>
+      </select>
+    </div>
+    <div class="form-group" data-show-when="protocol:tcp,udp,tcp_udp && !src_port_type:any" data-disable-when-hidden>
+      <label class="form-label">Port value</label>
+      <input class="form-control mono" type="text" name="src_port_value" value="{{ src_port_value }}" placeholder="1024 or 1024:65535">
+    </div>
+  </div>
+</fieldset>

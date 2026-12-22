@@ -1,0 +1,39 @@
+# Baseline guard rules included in every fixture: preserve SSH on the lab LAN
+# and allow outbound traffic; OPNrs appends the implicit default-deny last.
+[[firewall.rules]]
+id = "live-ssh"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em0"
+family = "inet"
+protocol = "tcp"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "port", value = 22 } }
+state = "keep"
+log = true
+quick = true
+label = "live-ssh"
+description = "keep lab SSH reachable"
+
+[[firewall.rules]]
+id = "live-out"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "em0"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "live-out"
+description = "allow lab outbound traffic"
+
+[bgplgd]
+enabled = true
+socket = "/tmp/opnrs-bgplgd.sock"
+bgpd_socket = "/var/run/bgpd.rsock"
+bgpctl_path = "/usr/sbin/bgpctl"
+user = "www"

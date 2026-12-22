@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block title %}Port Forward{% endblock %}
+{% block page_actions %}<a class="btn btn-default" href="/firewall/nat/settings">NAT Settings</a>{% endblock %}
+{% block content %}
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Destination NAT (Port Forward)</h2></div>
+  <div class="panel-body flush">
+    {% if rows.len() == 0 %}
+    <div class="empty-state">No port forwards configured.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Interface</th><th>Family</th><th>Proto</th><th>Destination</th><th>Redirect to</th><th>Description</th><th>Status</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+      <tr>
+        <td class="mono">{{ r.interface }}</td>
+        <td class="mono">{{ r.family }}</td>
+        <td class="mono">{{ r.protocol }}</td>
+        <td class="mono">{{ r.destination }}</td>
+        <td class="mono">{{ r.target }}</td>
+        <td>{{ r.description }}</td>
+        <td>{% if r.enabled %}<span class="badge badge-success">enabled</span>{% else %}<span class="badge badge-muted">disabled</span>{% endif %}</td>
+        <td class="table-actions">
+          <a class="btn btn-default btn-xs" href="/firewall/nat/port_forward/{{ r.id }}/edit">Edit</a>
+          <form method="post" action="/firewall/nat/port_forward/{{ r.id }}/delete" class="inline-form js-confirm" data-confirm="Delete this port forward?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+</div>
+
+<form method="post" action="/firewall/nat/port_forward" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Add Port Forward</h2></div>
+  <div class="panel-body">
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="interface">Interface</label>
+        <select class="form-control mono" id="interface" name="interface" required>
+          <option value="">Select interface</option>
+          {% for d in interface_options %}<option value="{{ d.name }}"{% if d.selected %} selected{% endif %}>{{ d.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="family">Address family</label>
+        <select class="form-control" id="family" name="family">
+          <option value="inet">IPv4 (inet)</option>
+          <option value="inet6">IPv6 (inet6)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="protocol">Protocol</label>
+        <select class="form-control" id="protocol" name="protocol">
+          <option value="tcp">TCP</option>
+          <option value="udp">UDP</option>
+          <option value="tcp_udp">TCP/UDP</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="description">Description</label>
+        <input class="form-control" type="text" id="description" name="description" maxlength="128">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Source address type</label>
+        <select class="form-control" name="source_type">
+          <option value="any" selected>Any</option>
+          <option value="host">Host</option>
+          <option value="network">Network</option>
+          <option value="alias">Alias</option>
+          <option value="interface">Interface address</option>
+        </select>
+      </div>
+      <div class="form-group" data-show-when="!source_type:any" data-disable-when-hidden>
+        <label class="form-label">Source address value</label>
+        <input class="form-control mono" name="source_value" placeholder="Host IP, CIDR, alias or interface">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Destination address type</label>
+        <select class="form-control" name="destination_type">
+          <option value="any" selected>Any</option>
+          <option value="interface">Interface address (WAN)</option>
+          <option value="host">Host</option>
+          <option value="network">Network</option>
+          <option value="alias">Alias</option>
+        </select>
+      </div>
+      <div class="form-group" data-show-when="!destination_type:any" data-disable-when-hidden>
+        <label class="form-label">Destination address value</label>
+        <input class="form-control mono" name="destination_value" placeholder="WAN interface name if type is Interface">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="destination_port">Destination port</label>
+        <input class="form-control mono" type="number" id="destination_port" name="destination_port" min="1" max="65535" required placeholder="443">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="redirect_target">Redirect target IP</label>
+        <input class="form-control mono" type="text" id="redirect_target" name="redirect_target" required placeholder="192.168.1.10">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="redirect_port">Redirect target port</label>
+        <input class="form-control mono" type="number" id="redirect_port" name="redirect_port" min="1" max="65535" required placeholder="443">
+      </div>
+    </div>
+    <div class="form-grid">
+      <div class="form-group" data-show-when="nat_reflection:checked" data-disable-when-hidden>
+        <label class="form-label" for="reflection_interfaces">Reflection interfaces</label>
+        <select class="form-control mono" id="reflection_interfaces" name="reflection_interfaces" multiple size="4">
+          {% for d in interface_options %}<option value="{{ d.name }}"{% if d.selected %} selected{% endif %}>{{ d.name }}</option>{% endfor %}
+        </select>
+        <div class="form-help">Interfaces on which hairpin NAT traffic is admitted. Ctrl/Cmd-click to select multiple.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">&nbsp;</label>
+        <label class="form-check"><input type="checkbox" name="nat_reflection" value="1"><span>Enable NAT reflection</span></label>
+      </div>
+    </div>
+    <label class="form-check"><input type="checkbox" name="enabled" value="1" checked><span>Enabled</span></label>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Add port forward</button>
+  </div>
+</form>
+{% endblock %}

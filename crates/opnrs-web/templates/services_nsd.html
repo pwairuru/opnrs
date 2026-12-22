@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% block title %}NSD{% endblock %}
+{% block content %}
+<form method="post" action="/services/nsd/settings" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">NSD Authoritative DNS Settings</h2></div>
+  <div class="panel-body">
+    <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enable NSD authoritative DNS server</span></label>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="nsd-port">Port</label>
+        <input class="form-control mono" type="number" id="nsd-port" name="port" value="{{ port }}" min="1" max="65535" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="nsd-listen">Listen addresses (IPs, one per line)</label>
+        <textarea class="form-control mono" id="nsd-listen" name="listen" rows="3" placeholder="127.0.0.1&#10;::1">{{ listen }}</textarea>
+      </div>
+    </div>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save settings</button>
+  </div>
+</form>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Zones</h2></div>
+  <div class="panel-body flush">
+    {% if zones.len() == 0 %}
+    <div class="empty-state">No zones configured.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Name</th><th>TTL</th><th>Records</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for z in zones %}
+      <tr>
+        <td class="mono">{{ z.name }}</td>
+        <td class="mono">{{ z.default_ttl }}</td>
+        <td>{{ z.records_summary }}</td>
+        <td class="table-actions">
+          <form method="post" action="/services/nsd/zones/{{ z.index }}/delete" class="inline-form js-confirm" data-confirm="Delete zone {{ z.name }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  <div class="panel-body">
+    <h3 class="sub-title">Add zone</h3>
+    <form method="post" action="/services/nsd/zones" class="form-grid">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <div class="form-group">
+        <label class="form-label" for="nsd-zone-name">Zone name</label>
+        <input class="form-control mono" id="nsd-zone-name" name="name" required placeholder="example.test">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="nsd-zone-ttl">Default TTL (optional, default 3600)</label>
+        <input class="form-control mono" id="nsd-zone-ttl" name="default_ttl" type="number" min="0" placeholder="3600">
+      </div>
+      <div class="form-group form-group-full">
+        <button type="submit" class="btn btn-default">Add zone</button>
+      </div>
+    </form>
+    <p class="form-help">SOA records are generated automatically per zone; add NS, A, AAAA, CNAME, MX or TXT records below. No raw zone file editing is exposed.</p>
+  </div>
+</div>
+
+{% for z in zones %}
+<div class="panel">
+  <div class="panel-heading">
+    <h2 class="panel-title">Zone: <span class="mono">{{ z.name }}</span></h2>
+    <form method="post" action="/services/nsd/zones/{{ z.index }}/delete" class="inline-form js-confirm" data-confirm="Delete zone {{ z.name }}?">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <button type="submit" class="btn btn-danger btn-xs">Delete zone</button>
+    </form>
+  </div>
+  <div class="panel-body flush">
+    {% if z.records.len() == 0 %}
+    <div class="empty-state">No records in this zone.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Name</th><th>Type</th><th>Value</th><th>TTL</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for r in z.records %}
+      <tr>
+        <td class="mono">{{ r.name }}</td>
+        <td>{{ r.record_type }}</td>
+        <td class="mono">{{ r.value }}</td>
+        <td class="mono">{% if !r.ttl.is_empty() %}{{ r.ttl }}{% else %}<span class="muted">{{ z.default_ttl }}</span>{% endif %}</td>
+        <td class="table-actions">
+          <form method="post" action="/services/nsd/zones/{{ z.index }}/records/{{ r.index }}/delete" class="inline-form js-confirm" data-confirm="Delete record {{ r.name }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  <div class="panel-body">
+    <h3 class="sub-title">Add record</h3>
+    <form method="post" action="/services/nsd/zones/{{ z.index }}/records" class="form-grid">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <div class="form-group">
+        <label class="form-label">Name</label>
+        <input class="form-control mono" name="name" required placeholder="www">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Type</label>
+        <select class="form-control" name="record_type">
+          <option value="A">A</option>
+          <option value="AAAA">AAAA</option>
+          <option value="CNAME">CNAME</option>
+          <option value="MX">MX</option>
+          <option value="NS">NS</option>
+          <option value="TXT">TXT</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Value</label>
+        <input class="form-control mono" name="value" required placeholder="192.0.2.10">
+      </div>
+      <div class="form-group">
+        <label class="form-label">TTL (optional)</label>
+        <input class="form-control mono" name="ttl" type="number" min="0" placeholder="{{ z.default_ttl }}">
+      </div>
+      <div class="form-group form-group-full">
+        <button type="submit" class="btn btn-default">Add record</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endfor %}
+
+<p class="form-help">SOA and default NS records are auto-generated for each zone by the NSD renderer. Use structured record entries above; raw zone text is never accepted from the UI.</p>
+{% endblock %}

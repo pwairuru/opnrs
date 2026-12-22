@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="OPNrs">
+  <title>OPNrs</title>
+  <!-- Orange-red tile -->
+  <rect width="64" height="64" rx="15" fill="#C03E14"/>
+  <!-- White shield -->
+  <path fill="#FFFFFF" d="M32 10.2C27.4 13.8 22 15.9 18.2 16.9 17.9 17 17.7 17.2 17.7 17.6V29.4C17.7 40.2 23.3 48.4 31.4 53.6 31.8 53.8 32.2 53.8 32.6 53.6 40.7 48.4 46.3 40.2 46.3 29.4V17.6C46.3 17.2 46.1 17 45.8 16.9 42 15.9 36.6 13.8 32 10.2Z"/>
+  <!-- Flame -->
+  <path fill="#373736" d="M32 18.4C33.5 21.4 38.1 24.2 37.5 29.7 37 33.2 34.8 35.2 32 35.2 29.2 35.2 27 33.2 26.5 29.7 26.1 27.1 27.3 25 28.9 23.2 29.3 24.7 30.1 25.6 31.1 26.1 30.6 23.5 31 20.8 32 18.4Z"/>
+  <!-- Brick-wall cutouts -->
+  <path fill="none" stroke="#C03E14" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M22.6 38.2H41.4M27 38.2V43.3M37 38.2V43.3M23.4 43.3H40.6M32 43.3V47.7M27.9 47.7H36.1"/>
+</svg>

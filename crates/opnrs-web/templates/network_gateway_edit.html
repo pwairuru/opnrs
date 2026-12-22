@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Edit Gateway{% endblock %}
+{% block content %}
+<form method="post" action="/interfaces/gateways/edit/{{ id }}" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Edit Gateway: {{ name }}</h2></div>
+  <div class="panel-body">
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="name">Gateway name</label>
+        <input class="form-control" type="text" id="name" name="name" value="{{ name }}" required maxlength="31">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="interface">Interface</label>
+        <select class="form-control" id="interface" name="interface" required>
+          {% for d in devices %}<option value="{{ d }}"{% if d.as_str() == interface.as_str() %} selected{% endif %}>{{ d }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="family">Address family</label>
+        <select class="form-control" id="family" name="family">
+          <option value="inet"{% if family.as_str() == "inet" %} selected{% endif %}>IPv4 (inet)</option>
+          <option value="inet6"{% if family.as_str() == "inet6" %} selected{% endif %}>IPv6 (inet6)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="address">Gateway address</label>
+        <input class="form-control mono" type="text" id="address" name="address" value="{{ address }}" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="rtable">Routing table</label>
+        <select class="form-control" id="rtable" name="rtable">
+          <option value=""{% if rtable.is_empty() %} selected{% endif %}>Default (use interface routing domain)</option>
+          <option value="0"{% if rtable.as_str() == "0" %} selected{% endif %}>0 - default table</option>
+          {% for r in rdomains %}<option value="{{ r.id }}"{% if r.selected %} selected{% endif %}>{{ r.id }} - {{ r.name }}</option>{% endfor %}
+        </select>
+        <div class="form-help">Optional route table for this gateway (<span class="mono">route -T N</span>).</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="description">Description</label>
+        <input class="form-control" type="text" id="description" name="description" value="{{ description }}" maxlength="128">
+      </div>
+      <div class="form-group">
+        <label class="form-check"><input type="checkbox" name="default_gateway" value="1"{% if is_default %} checked{% endif %}><span>Default gateway</span></label>
+        <div data-show-when="!enabled:checked" data-disable-when-hidden>
+          <label class="form-check"><input type="checkbox" name="far" value="1"{% if far %} checked{% endif %}><span>Far gateway (off-link)</span></label>
+        </div>
+        <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enabled</span></label>
+      </div>
+    </div>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save changes</button>
+    <a class="btn btn-default" href="/interfaces/gateways">Cancel</a>
+  </div>
+</form>
+{% endblock %}

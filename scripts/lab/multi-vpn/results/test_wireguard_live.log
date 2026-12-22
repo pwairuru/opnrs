@@ -1,0 +1,17 @@
+[test_wireguard_live] copying /run/media/wairuru/filos/projects/opnrs/scripts/lab/multi-vpn to /tmp/opnrs-multi-vpn.e6cfa823358f6cf8 on gateway and peer
+[multi-vpn:gw] backup snapshot saved in /tmp/opnrs-multi-vpn-state/backup
+[multi-vpn:peer] backup snapshot saved in /tmp/opnrs-multi-vpn-peer-state/backup
+[multi-vpn:gw] opnrsd apply (wireguard.toml) succeeded
+PASS: test_wireguard_live: gateway wg0 has configured WireGuard peer
+PASS: test_wireguard_live: gateway wg0 listens on UDP 51820
+PASS: test_wireguard_live: gateway wg0 has tunnel address 10.40.0.1
+[multi-vpn:peer] created interface wg1
+PASS: test_wireguard_live: peer wg1 has configured WireGuard peer
+PASS: test_wireguard_live: peer wg1 listens on UDP 51821
+PASS: test_wireguard_live: peer wg1 has tunnel address 10.40.0.2
+PASS: test_wireguard_live: gateway pings 10.40.0.2 through WireGuard tunnel
+PASS: test_wireguard_live: peer pings 10.40.0.1 through WireGuard tunnel
+PASS: test_wireguard_live: gateway wg0 still reports configured peer after handshake
+PASS: test_wireguard_live: WireGuard live handshake and tunnel ping complete
+[multi-vpn:peer] original system state restored
+[multi-vpn:gw] original system state restored

@@ -1,0 +1,10 @@
+[pf_external_phase] opnrsd apply (pf_allow.toml) succeeded
+PASS: pf_external_phase: VM applied pf_allow.toml and loaded live-allow rule; listener on 18081
+PASS: external probe reachable with live-allow rule loaded in PF
+PASS: SSH still works after pf_allow apply
+[pf_external_phase] opnrsd apply (pf_deny.toml) succeeded
+PASS: pf_external_phase: VM applied pf_deny.toml; live-allow rule removed, default-deny active
+PASS: external probe blocked by PF after rule removal/default-deny
+PASS: SSH still works after pf_deny apply
+PASS: pf_external_phase: VM restored original system state and stopped listener
+PASS: external pf data-plane test complete; original state restored

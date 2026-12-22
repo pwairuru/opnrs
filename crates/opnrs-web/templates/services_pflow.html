@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Flow Export (pflow){% endblock %}
+{% block content %}
+<form method="post" action="/services/pflow/settings" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Flow Export (pflow) Settings</h2></div>
+  <div class="panel-body">
+    <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enable pflow flow export</span></label>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="pflow_device">Device</label>
+        <input class="form-control mono" id="pflow_device" name="device" value="{{ device }}" required placeholder="pflow0">
+        <div class="form-help">OpenBSD pflow interface name: <span class="mono">pflowN</span>.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="pflow_source">Source IP (optional)</label>
+        <input class="form-control mono" id="pflow_source" name="source" value="{{ source }}" placeholder="192.0.2.1">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="pflow_destination">Destination (IP:port, optional)</label>
+        <input class="form-control mono" id="pflow_destination" name="destination" value="{{ destination }}" placeholder="192.0.2.10:2055">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="pflow_protocol">Protocol</label>
+        <select class="form-control" id="pflow_protocol" name="protocol">
+          <option value="v5"{% if protocol.as_str() == "v5" %} selected{% endif %}>NetFlow v5</option>
+          <option value="ipfix"{% if protocol.as_str() == "ipfix" %} selected{% endif %}>IPFIX</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="pflow_mtu">MTU (optional)</label>
+        <input class="form-control mono" type="number" id="pflow_mtu" name="mtu" value="{{ mtu }}" min="1" max="65535">
+      </div>
+    </div>
+    <p class="form-help">Rendered as <span class="mono">ifconfig(8)</span> commands on apply: <span class="mono">flowsrc</span>, <span class="mono">flowdst</span>, <span class="mono">pflowproto</span> and optional <span class="mono">mtu</span>.</p>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save settings</button>
+  </div>
+</form>
+
+<div class="panel">
+  <div class="panel-heading">
+    <h2 class="panel-title">pflow Interface Status: <span class="mono">{{ device }}</span></h2>
+    <span class="badge {% if status_present %}badge-success{% else %}badge-danger{% endif %}">{% if status_present %}present{% else %}not present{% endif %}</span>
+  </div>
+  <div class="panel-body">
+    {% if !status_error.is_empty() %}<div class="alert alert-warning" role="alert">{{ status_error }}</div>{% endif %}
+    {% if !status_output.is_empty() %}
+    <pre class="code-output">{{ status_output }}</pre>
+    {% else %}
+    <div class="empty-state">{% if status_present %}The interface exists but <span class="mono">ifconfig {{ device }}</span> returned no output.{% else %}Interface <span class="mono">{{ device }}</span> is not present. Apply the configuration to create it.{% endif %}</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

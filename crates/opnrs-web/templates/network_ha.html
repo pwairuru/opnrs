@@ -1,0 +1,212 @@
+{% extends "base.html" %}
+{% block title %}High Availability{% endblock %}
+{% block content %}
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">HA Runtime Status</h2></div>
+  <div class="panel-body">
+    {% if !status_error.is_empty() %}
+    <div class="alert alert-warning" role="alert">{{ status_error }}</div>
+    {% endif %}
+    <p class="form-help">Parsed from <span class="mono">ifconfig -a</span> for carp(4) and pfsync(4) interfaces. Last config sync push: {{ last_sync }}</p>
+    <p class="form-help">pfsync replicates state over <span class="mono">syncdev</span>. When HA is enabled the HA anchor allows pfsync traffic on the sync interface with <span class="mono">pass quick on &lt;syncdev&gt; proto pfsync keep state (no-sync)</span>, and allows CARP when any enabled CARP interface exists.</p>
+  </div>
+  <div class="panel-body flush">
+    <table class="table table-striped">
+      <thead><tr><th>CARP interface</th><th>State</th><th>VHID</th><th>carpdev</th><th>advbase</th><th>advskew</th></tr></thead>
+      <tbody>
+      {% if carp_status.len() == 0 %}
+      <tr><td colspan="6">No carp interfaces reported by ifconfig.</td></tr>
+      {% else %}
+      {% for c in carp_status %}
+      <tr>
+        <td class="mono"><strong>{{ c.interface }}</strong></td>
+        <td><span class="badge badge-info">{{ c.state }}</span></td>
+        <td class="mono">{{ c.vhid }}</td>
+        <td class="mono">{{ c.carpdev }}</td>
+        <td class="mono">{{ c.advbase }}</td>
+        <td class="mono">{{ c.advskew }}</td>
+      </tr>
+      {% endfor %}
+      {% endif %}
+      </tbody>
+    </table>
+  </div>
+  <div class="panel-body flush">
+    <table class="table table-striped">
+      <thead><tr><th>pfsync interface</th><th>syncdev</th><th>syncpeer</th><th>defer</th><th>maxupd</th></tr></thead>
+      <tbody>
+      {% if pfsync_status.len() == 0 %}
+      <tr><td colspan="5">No pfsync interfaces reported by ifconfig.</td></tr>
+      {% else %}
+      {% for p in pfsync_status %}
+      <tr>
+        <td class="mono"><strong>{{ p.interface }}</strong></td>
+        <td class="mono">{{ p.syncdev }}</td>
+        <td class="mono">{{ p.syncpeer }}</td>
+        <td>{% if p.defer %}<span class="badge badge-info">defer</span>{% endif %}</td>
+        <td class="mono">{{ p.maxupd }}</td>
+      </tr>
+      {% endfor %}
+      {% endif %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<form method="post" action="/interfaces/ha/settings" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">HA, pfsync and Config Sync Settings</h2></div>
+  <div class="panel-body">
+    <div class="form-check-row">
+      <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enable high availability</span></label>
+      <label class="form-check"><input type="checkbox" name="preempt" value="1"{% if preempt %} checked{% endif %}><span>CARP preemption</span></label>
+    </div>
+    <fieldset class="form-fieldset">
+      <legend>pfsync state synchronization</legend>
+      <p class="form-help">pfsync sends state updates over <span class="mono">syncdev</span>, optionally restricted to the unicast <span class="mono">syncpeer</span>. <span class="mono">defer</span> delays packet transmission until the state is synced. <span class="mono">maxupd</span> sets the pfsync(4) update limit (0-255). The generated HA pf anchor permits pfsync traffic on syncdev with <span class="mono">no-sync</span> so replicated states are not synced back.</p>
+      <label class="form-check"><input type="checkbox" name="pfsync_enabled" value="1"{% if pfsync_enabled %} checked{% endif %}><span>Enable pfsync</span></label>
+      <div class="form-grid" data-show-when="pfsync_enabled:checked" data-disable-when-hidden>
+        <div class="form-group">
+          <label class="form-label" for="pfsync_device">pfsync device</label>
+          <input class="form-control mono" type="text" id="pfsync_device" name="pfsync_device" value="{{ pfsync_device }}" placeholder="pfsync0">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="pfsync_syncdev">Sync interface (syncdev)</label>
+          <select class="form-control mono" id="pfsync_syncdev" name="pfsync_syncdev">
+            <option value=""{% if pfsync_syncdev.is_empty() %} selected{% endif %}>None</option>
+            {% for d in pfsync_syncdev_options %}<option value="{{ d.name }}"{% if d.selected %} selected{% endif %}>{{ d.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="pfsync_syncpeer">Sync peer address (syncpeer, optional)</label>
+          <input class="form-control mono" type="text" id="pfsync_syncpeer" name="pfsync_syncpeer" value="{{ pfsync_syncpeer }}" placeholder="192.0.2.2">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="pfsync_maxupd">maxupd (optional)</label>
+          <input class="form-control mono" type="number" id="pfsync_maxupd" name="pfsync_maxupd" min="0" max="255" value="{{ pfsync_maxupd }}">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="pfsync_description">Description</label>
+          <input class="form-control" type="text" id="pfsync_description" name="pfsync_description" value="{{ pfsync_description }}" maxlength="128">
+        </div>
+        <div class="form-group">
+          <label class="form-label">&nbsp;</label>
+          <label class="form-check"><input type="checkbox" name="pfsync_defer" value="1"{% if pfsync_defer %} checked{% endif %}><span>Defer packet transmission until state is synced</span></label>
+        </div>
+      </div>
+    </fieldset>
+    <fieldset class="form-fieldset">
+      <legend>Peer configuration synchronization</legend>
+      <label class="form-check"><input type="checkbox" name="config_sync_enabled" value="1"{% if config_sync_enabled %} checked{% endif %}><span>Enable config sync</span></label>
+      <div class="form-grid" data-show-when="config_sync_enabled:checked" data-disable-when-hidden>
+        <div class="form-group">
+          <label class="form-label" for="config_sync_peer_url">Peer URL</label>
+          <input class="form-control mono" type="url" id="config_sync_peer_url" name="config_sync_peer_url" value="{{ config_sync_peer_url }}" placeholder="https://peer.example.test">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="config_sync_peer_token">Peer API token</label>
+          <input class="form-control" type="password" id="config_sync_peer_token" name="config_sync_peer_token" autocomplete="new-password" placeholder="{% if config_sync_peer_token_set %}stored (leave blank to keep){% else %}not set{% endif %}">
+          <div class="form-help">Write-only. The stored token is never rendered into this page.</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="config_sync_timeout_secs">Timeout (seconds)</label>
+          <input class="form-control mono" type="number" id="config_sync_timeout_secs" name="config_sync_timeout_secs" min="1" value="{{ config_sync_timeout_secs }}">
+        </div>
+        <div class="form-group">
+          <label class="form-label">&nbsp;</label>
+          <label class="form-check"><input type="checkbox" name="config_sync_auto_push" value="1"{% if config_sync_auto_push %} checked{% endif %}><span>Push configuration automatically after apply</span></label>
+          <label class="form-check"><input type="checkbox" name="config_sync_verify_tls" value="1"{% if config_sync_verify_tls %} checked{% endif %}><span>Verify peer TLS certificate</span></label>
+        </div>
+      </div>
+    </fieldset>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save HA settings</button>
+  </div>
+</form>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">CARP Virtual Interfaces</h2></div>
+  <div class="panel-body flush">
+    {% if carp_rows.len() == 0 %}
+    <div class="empty-state">No CARP interfaces configured.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Device</th><th>Parent</th><th>Address</th><th>VHID</th><th>advbase</th><th>advskew</th><th>Passphrase</th><th>Description</th><th>Status</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for c in carp_rows %}
+      <tr>
+        <td class="mono"><strong>{{ c.device }}</strong></td>
+        <td class="mono">{{ c.parent }}</td>
+        <td class="mono">{{ c.address }}/{{ c.prefix_len }}</td>
+        <td class="mono">{{ c.vhid }}</td>
+        <td class="mono">{{ c.advbase }}</td>
+        <td class="mono">{{ c.advskew }}</td>
+        <td>{% if c.pass_set %}<span class="badge badge-info">stored</span>{% else %}<span class="badge badge-muted">none</span>{% endif %}</td>
+        <td>{{ c.description }}</td>
+        <td>{% if c.enabled %}<span class="badge badge-success">enabled</span>{% else %}<span class="badge badge-muted">disabled</span>{% endif %}</td>
+        <td class="table-actions">
+          <form method="post" action="/interfaces/ha/carp/{{ c.id }}/delete" class="inline-form js-confirm" data-confirm="Delete CARP interface {{ c.device }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+</div>
+
+<form method="post" action="/interfaces/ha/carp" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Add CARP Interface</h2></div>
+  <div class="panel-body">
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="carp_device">Device</label>
+        <input class="form-control mono" type="text" id="carp_device" name="device" required maxlength="15" pattern="carp[0-9]+" placeholder="carp0">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="carp_parent">Parent interface</label>
+        <select class="form-control mono" id="carp_parent" name="parent" required>
+          {% for p in parents %}<option value="{{ p }}">{{ p }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="carp_address">Virtual address</label>
+        <input class="form-control mono" type="text" id="carp_address" name="address" required placeholder="192.0.2.50">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="carp_prefix_len">Prefix length</label>
+        <input class="form-control mono" type="number" id="carp_prefix_len" name="prefix_len" min="1" max="128" value="24" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="carp_vhid">VHID (1&ndash;255)</label>
+        <input class="form-control mono" type="number" id="carp_vhid" name="vhid" min="1" max="255" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="carp_advbase">advbase (1&ndash;254)</label>
+        <input class="form-control mono" type="number" id="carp_advbase" name="advbase" min="1" max="254" value="1">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="carp_advskew">advskew (0&ndash;254)</label>
+        <input class="form-control mono" type="number" id="carp_advskew" name="advskew" min="0" max="254" value="0">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="carp_pass">Passphrase (optional)</label>
+        <input class="form-control" type="password" id="carp_pass" name="pass" autocomplete="new-password" placeholder="Write-only; never displayed">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="carp_description">Description</label>
+        <input class="form-control" type="text" id="carp_description" name="description" maxlength="128">
+      </div>
+    </div>
+    <label class="form-check"><input type="checkbox" name="enabled" value="1" checked><span>Enabled</span></label>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Add CARP interface</button>
+  </div>
+</form>
+{% endblock %}

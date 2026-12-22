@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Interfaces{% endblock %}
+{% block content %}
+{% if errors.len() > 0 %}
+<div class="alert alert-warning" role="alert">Some status commands failed ({{ errors.len() }}). Live interface data may be incomplete.</div>
+{% endif %}
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Interface Status</h2></div>
+  <div class="panel-body flush">
+    {% if rows.len() == 0 %}
+    <div class="empty-state">No interface information available.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Interface</th><th>Description</th><th>Addresses</th><th>Link</th><th>Media</th><th>MTU</th><th>MAC</th><th>Flags</th></tr></thead>
+      <tbody>
+      {% for i in rows %}
+      <tr>
+        <td class="mono"><strong>{{ i.name }}</strong></td>
+        <td>{{ i.description }}</td>
+        <td class="mono">{% for a in i.addresses %}<span class="pill">{{ a }}</span>{% endfor %}</td>
+        <td><span class="status-dot {% if i.status.as_str() == "active" %}status-ok{% else %}status-warn{% endif %}"></span>{{ i.status }}</td>
+        <td>{{ i.media }}</td>
+        <td class="mono">{{ i.mtu }}</td>
+        <td class="mono">{{ i.mac }}</td>
+        <td class="mono small">{{ i.flags }}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

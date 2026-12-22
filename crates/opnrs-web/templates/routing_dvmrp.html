@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}DVMRP{% endblock %}
+{% block content %}
+<form method="post" action="/routing/dvmrp/settings" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">DVMRP Global Settings</h2></div>
+  <div class="panel-body">
+    <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enable DVMRP (dvmrpd)</span></label>
+    <label class="form-check"><input type="checkbox" name="mfc_update" value="1"{% if mfc_update %} checked{% endif %}><span>Update kernel multicast forwarding cache (mfc-update)</span></label>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="robustness">Robustness (optional, 1-4)</label>
+        <input class="form-control mono" type="number" id="robustness" name="robustness" value="{{ robustness }}" min="1" max="4" placeholder="2">
+        <div class="form-help">DVMRP requires multicast forwarding; applying the configuration sets the multicast sysctls.</div>
+      </div>
+    </div>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save settings</button>
+  </div>
+</form>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">DVMRP Interfaces</h2></div>
+  <div class="panel-body flush">
+    {% if interfaces.len() == 0 %}
+    <div class="empty-state">No DVMRP interfaces configured.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Interface</th><th>Passive</th><th>Metric</th><th>IGMP version</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for i in interfaces %}
+      <tr>
+        <td class="mono">{{ i.name }}</td>
+        <td>{% if i.passive %}yes{% else %}no{% endif %}</td>
+        <td class="mono">{% if i.metric.is_empty() %}<span class="muted">&mdash;</span>{% else %}{{ i.metric }}{% endif %}</td>
+        <td class="mono">{% if i.igmp_version.is_empty() %}<span class="muted">&mdash;</span>{% else %}{{ i.igmp_version }}{% endif %}</td>
+        <td class="table-actions">
+          <form method="post" action="/routing/dvmrp/interfaces/{{ i.index }}/delete" class="inline-form js-confirm" data-confirm="Delete DVMRP interface {{ i.name }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  <div class="panel-body">
+    <h3 class="sub-title">Add DVMRP interface</h3>
+    <form method="post" action="/routing/dvmrp/interfaces" class="form-grid">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <div class="form-group"><label class="form-label" for="dvmrp-interface">Interface</label><select class="form-control mono" id="dvmrp-interface" name="name" required><option value="">Select interface</option>{% for d in common.devices %}<option value="{{ d }}">{{ d }}</option>{% endfor %}</select></div>
+      <div class="form-group"><label class="form-label">Metric (optional, 1-31)</label><input class="form-control mono" type="number" name="metric" min="1" max="31"></div>
+      <div class="form-group"><label class="form-label">IGMP version (optional, 1 or 2)</label><input class="form-control mono" type="number" name="igmp_version" min="1" max="2"></div>
+      <div class="form-group"><label class="form-check"><input type="checkbox" name="passive" value="1"><span>Passive</span></label></div>
+      <div class="form-group"><button type="submit" class="btn btn-default">Add interface</button></div>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+{% block title %}NAT Settings{% endblock %}
+{% block page_actions %}
+<a class="btn btn-default" href="/firewall/nat/port_forward">Port Forward</a>
+<a class="btn btn-default" href="/firewall/nat/outbound">Outbound NAT</a>
+{% endblock %}
+{% block content %}
+<form method="post" action="/firewall/nat/settings" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Outbound NAT Mode</h2></div>
+  <div class="panel-body">
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="mode">Mode</label>
+        <select class="form-control" id="mode" name="mode">
+          <option value="manual"{% if mode.as_str() == "manual" %} selected{% endif %}>Manual (explicit outbound rules only)</option>
+          <option value="automatic"{% if mode.as_str() == "automatic" %} selected{% endif %}>Automatic</option>
+          <option value="hybrid"{% if mode.as_str() == "hybrid" %} selected{% endif %}>Hybrid (manual then automatic)</option>
+          <option value="disabled"{% if mode.as_str() == "disabled" %} selected{% endif %}>Disabled (no outbound NAT)</option>
+        </select>
+        <div class="form-help">Controls how outbound NAT rules are rendered into pf.conf.</div>
+      </div>
+    </div>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save mode</button>
+  </div>
+</form>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">1:1 NAT (binat)</h2></div>
+  <div class="panel-body flush">
+    {% if one_rows.len() == 0 %}
+    <div class="empty-state">No 1:1 NAT rules configured.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Internal / source</th><th>External / target</th><th>Interface</th><th>Description</th><th>Status</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for r in one_rows %}
+      <tr>
+        <td class="mono">{{ r.source }}</td>
+        <td class="mono">{{ r.target }}</td>
+        <td class="mono">{{ r.interface }}</td>
+        <td>{{ r.description }}</td>
+        <td>{% if r.enabled %}<span class="badge badge-success">enabled</span>{% else %}<span class="badge badge-muted">disabled</span>{% endif %}</td>
+        <td class="table-actions">
+          <form method="post" action="/firewall/nat/one_to_one/{{ r.id }}/delete" class="inline-form js-confirm" data-confirm="Delete this 1:1 NAT rule?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+</div>
+
+<form method="post" action="/firewall/nat/one_to_one" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Add 1:1 NAT Rule</h2></div>
+  <div class="panel-body">
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="one_source_type">Source address type</label>
+        <select class="form-control" id="one_source_type" name="source_type">
+          <option value="host">Host</option>
+          <option value="network" selected>Network</option>
+          <option value="alias">Alias</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="one_source_value">Source address value</label>
+        <input class="form-control mono" type="text" id="one_source_value" name="source_value" required placeholder="10.0.0.10 or 10.0.0.0/24">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="one_target_type">Target address type</label>
+        <select class="form-control" id="one_target_type" name="target_type">
+          <option value="host">Host</option>
+          <option value="network" selected>Network</option>
+          <option value="alias">Alias</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="one_target_value">Target address value</label>
+        <input class="form-control mono" type="text" id="one_target_value" name="target_value" required placeholder="198.51.100.10 or 198.51.100.0/24">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="one_interface">Interface (optional)</label>
+        <select class="form-control mono" id="one_interface" name="interface">
+          <option value="">None</option>
+          {% for d in interface_options %}<option value="{{ d.name }}">{{ d.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="one_description">Description</label>
+        <input class="form-control" type="text" id="one_description" name="description" maxlength="128">
+      </div>
+    </div>
+    <label class="form-check"><input type="checkbox" name="enabled" value="1" checked><span>Enabled</span></label>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Add 1:1 NAT rule</button>
+  </div>
+</form>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">NPTv6</h2></div>
+  <div class="panel-body flush">
+    {% if npt_rows.len() == 0 %}
+    <div class="empty-state">No NPTv6 rules configured.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Internal prefix</th><th>External prefix</th><th>Interface</th><th>Description</th><th>Status</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for r in npt_rows %}
+      <tr>
+        <td class="mono">{{ r.internal }}</td>
+        <td class="mono">{{ r.external }}</td>
+        <td class="mono">{{ r.interface }}</td>
+        <td>{{ r.description }}</td>
+        <td>{% if r.enabled %}<span class="badge badge-success">enabled</span>{% else %}<span class="badge badge-muted">disabled</span>{% endif %}</td>
+        <td class="table-actions">
+          <form method="post" action="/firewall/nat/nptv6/{{ r.id }}/delete" class="inline-form js-confirm" data-confirm="Delete this NPTv6 rule?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+</div>
+
+<form method="post" action="/firewall/nat/nptv6" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Add NPTv6 Rule</h2></div>
+  <div class="panel-body">
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="npt_internal_type">Internal prefix type</label>
+        <select class="form-control" id="npt_internal_type" name="internal_type">
+          <option value="network" selected>Network (IPv6 CIDR)</option>
+          <option value="alias">Network alias</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="npt_internal_value">Internal prefix</label>
+        <input class="form-control mono" type="text" id="npt_internal_value" name="internal_value" required placeholder="2001:db8:1::/64">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="npt_external_type">External prefix type</label>
+        <select class="form-control" id="npt_external_type" name="external_type">
+          <option value="network" selected>Network (IPv6 CIDR)</option>
+          <option value="alias">Network alias</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="npt_external_value">External prefix</label>
+        <input class="form-control mono" type="text" id="npt_external_value" name="external_value" required placeholder="2001:db8:2::/64">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="npt_interface">Interface (optional)</label>
+        <select class="form-control mono" id="npt_interface" name="interface">
+          <option value="">None</option>
+          {% for d in interface_options %}<option value="{{ d.name }}">{{ d.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="npt_description">Description</label>
+        <input class="form-control" type="text" id="npt_description" name="description" maxlength="128">
+      </div>
+    </div>
+    <label class="form-check"><input type="checkbox" name="enabled" value="1" checked><span>Enabled</span></label>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Add NPTv6 rule</button>
+  </div>
+</form>
+{% endblock %}

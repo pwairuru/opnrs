@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}System Logs{% endblock %}
+{% block content %}
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">System Logs</h2></div>
+  <div class="panel-body">
+    <form method="get" action="/diagnostics/logs" class="form-grid">
+      <div class="form-group"><label class="form-label" for="source">Source</label>
+        <select class="form-control" id="source" name="source">
+        {% for s in sources %}<option value="{{ s.value }}"{% if s.selected %} selected{% endif %}>{{ s.value }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group"><label class="form-label" for="lines">Lines</label><input class="form-control mono" type="number" id="lines" name="lines" value="{{ limit }}" min="1" max="2000"></div>
+      <div class="form-group form-group-end"><button type="submit" class="btn btn-primary">Show log</button></div>
+    </form>
+    <p class="form-help mono">{{ path }}</p>
+  </div>
+  <div class="panel-body">
+    {% if exists %}<pre class="code-output">{{ lines|join("\n") }}</pre>{% else %}<div class="alert alert-warning" role="alert">Log file not found.</div>{% endif %}
+  </div>
+</div>
+{% endblock %}

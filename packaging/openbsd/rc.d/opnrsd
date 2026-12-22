@@ -1,0 +1,34 @@
+#!/bin/ksh
+#
+# $OpenBSD-style rc.d script for opnrsd (OPNrs firewall/router control daemon)
+#
+# Install as /etc/rc.d/opnrsd (mode 0555). Enable for boot with
+#   rcctl enable opnrsd
+# which adds opnrsd to pkg_scripts in /etc/rc.conf.local. OPNrs writes
+# opnrsd_flags="" and pkg_scripts (opnrsd plus managed package services) itself when applying.
+
+daemon="/usr/local/sbin/opnrsd"
+daemon_flags="serve --root / --config /etc/opnrs/config.toml"
+daemon_logger="daemon.info"
+daemon_user="root"
+# opnrsd runs in the foreground, so rc.subr starts it as a background job and
+# waits for rc_check. OpenBSD 8.0 rc.subr also requires rc_bg=YES whenever
+# daemon_logger is set.
+rc_bg=YES
+
+. /etc/rc.d/rc.subr
+
+rc_pre() {
+	if [[ ! -x ${daemon} ]]; then
+		echo "${daemon} is not installed" >&2
+		return 1
+	fi
+	# Do not refuse to start when /etc/opnrs/config.toml is missing or corrupt.
+	# opnrsd serve restores the last-known-good copy or newest valid revision
+	# automatically, and bootstraps a fresh configuration only when no
+	# recovery source exists. Keeping the router up matters more than refusing
+	# to start on a missing configuration file.
+	return 0
+}
+
+rc_cmd $1

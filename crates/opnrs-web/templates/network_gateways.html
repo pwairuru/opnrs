@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}Gateways{% endblock %}
+{% block content %}
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Gateways</h2></div>
+  <div class="panel-body flush">
+    {% if rows.len() == 0 %}
+    <div class="empty-state">No gateways configured.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Name</th><th>Interface</th><th>Family</th><th>Address</th><th>Routing table</th><th>Default</th><th>Status</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for g in rows %}
+      <tr>
+        <td><strong>{{ g.name }}</strong>{% if !g.description.is_empty() %}<div class="form-help">{{ g.description }}</div>{% endif %}</td>
+        <td class="mono">{{ g.interface }}</td>
+        <td class="mono">{{ g.family }}</td>
+        <td class="mono">{{ g.address }}</td>
+        <td class="mono">{{ g.rtable }}</td>
+        <td>{% if g.default_gateway %}<span class="badge badge-info">default</span>{% endif %}</td>
+        <td>{% if g.enabled %}<span class="badge badge-success">enabled</span>{% else %}<span class="badge badge-muted">disabled</span>{% endif %}</td>
+        <td class="table-actions">
+          <a class="btn btn-default btn-xs" href="/interfaces/gateways/edit/{{ g.id }}">Edit</a>
+          <form method="post" action="/interfaces/gateways/{{ g.id }}/delete" class="inline-form js-confirm" data-confirm="Delete gateway {{ g.name }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+</div>
+
+<form method="post" action="/interfaces/gateways" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Add Gateway</h2></div>
+  <div class="panel-body">
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="name">Gateway name</label>
+        <input class="form-control" type="text" id="name" name="name" required placeholder="WAN_GW" maxlength="31" pattern="[A-Za-z][A-Za-z0-9_]{0,30}">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="interface">Interface</label>
+        <select class="form-control" id="interface" name="interface" required>
+          {% for d in devices %}<option value="{{ d }}">{{ d }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="family">Address family</label>
+        <select class="form-control" id="family" name="family">
+          <option value="inet">IPv4 (inet)</option>
+          <option value="inet6">IPv6 (inet6)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="address">Gateway address</label>
+        <input class="form-control mono" type="text" id="address" name="address" required placeholder="192.0.2.1">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="rtable">Routing table</label>
+        <select class="form-control" id="rtable" name="rtable">
+          <option value="">Default (use interface routing domain)</option>
+          <option value="0">0 - default table</option>
+          {% for r in rdomains %}<option value="{{ r.id }}">{{ r.id }} - {{ r.name }}</option>{% endfor %}
+        </select>
+        <div class="form-help">Optional route table for this gateway (<span class="mono">route -T N</span>).</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="description">Description</label>
+        <input class="form-control" type="text" id="description" name="description" maxlength="128">
+      </div>
+      <div class="form-group">
+        <label class="form-check"><input type="checkbox" name="default_gateway" value="1"><span>Default gateway</span></label>
+        <div data-show-when="!enabled:checked" data-disable-when-hidden>
+          <label class="form-check"><input type="checkbox" name="far" value="1"><span>Far gateway (off-link)</span></label>
+        </div>
+        <label class="form-check"><input type="checkbox" name="enabled" value="1" checked><span>Enabled</span></label>
+      </div>
+    </div>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Add gateway</button>
+  </div>
+</form>
+{% endblock %}

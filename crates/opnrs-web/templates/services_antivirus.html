@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Antivirus{% endblock %}
+{% block content %}
+<div class="panel">
+  <div class="panel-heading">
+    <h2 class="panel-title">Antivirus Capability Status</h2>
+    <span class="badge {% if ready %}badge-success{% else %}badge-warning{% endif %}">{% if ready %}ready{% else %}not ready{% endif %}</span>
+  </div>
+  <div class="panel-body">
+    <table class="table table-striped">
+      <tbody>
+        <tr>
+          <th>ClamAV package (clamav-*)</th>
+          <td>{% if clamd_installed %}<span class="badge badge-success">installed</span>{% else %}<span class="badge badge-danger">not installed</span>{% endif %}</td>
+        </tr>
+        <tr>
+          <th>c-icap package (c-icap-*)</th>
+          <td>{% if c_icap_installed %}<span class="badge badge-success">installed</span>{% else %}<span class="badge badge-danger">not installed</span>{% endif %}</td>
+        </tr>
+        <tr>
+          <th>Physical memory</th>
+          <td>
+            {% if let Some(mb) = memory_mb %}<span class="mono">{{ mb }} MB</span>{% else %}<span class="muted">unknown</span>{% endif %}
+            {% if memory_ok %}<span class="badge badge-success">meets {{ memory_required_mb }} MB minimum</span>{% else %}<span class="badge badge-warning">below {{ memory_required_mb }} MB minimum</span>{% endif %}
+          </td>
+        </tr>
+        <tr>
+          <th>Scanning enabled</th>
+          <td>{% if enabled %}<span class="badge badge-info">enabled</span>{% else %}<span class="badge badge-muted">disabled</span>{% endif %}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="alert alert-warning" role="alert">
+  ClamAV, c-icap and the SquidClamAV service are optional OpenBSD packages and are not bundled with OPNrs. Signature databases and daemons are memory-heavy: at least 1.5 GB of RAM is recommended in addition to the rest of the system. Antivirus scanning only inspects proxied traffic and requires the Squid plugin with an enabled Squid proxy. Enabling the antivirus plugin lets OPNrs install the required packages.
+</div>
+
+<form method="post" action="/services/antivirus/settings" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Antivirus Settings</h2></div>
+  <div class="panel-body">
+    <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enable antivirus scanning</span></label>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="antivirus_fail_open">Failure mode</label>
+        <label class="form-check"><input type="checkbox" name="fail_open" value="1"{% if fail_open %} checked{% endif %}><span>Fail open (allow traffic when scanner or ICAP fails; unchecked fails closed)</span></label>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="antivirus_min_memory_mb">Minimum memory (MB)</label>
+        <input class="form-control mono" type="number" id="antivirus_min_memory_mb" name="min_memory_mb" value="{{ min_memory_mb }}" min="512" max="1048576" required>
+        <div class="form-help">Must be at least 512 MB; 1536 MB or more is recommended.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="antivirus_max_file_size_mb">Maximum scan file size (MB)</label>
+        <input class="form-control mono" type="number" id="antivirus_max_file_size_mb" name="max_file_size_mb" value="{{ max_file_size_mb }}" min="1" max="1024" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="antivirus_max_archive_depth">Maximum archive depth</label>
+        <input class="form-control mono" type="number" id="antivirus_max_archive_depth" name="max_archive_depth" value="{{ max_archive_depth }}" min="0" max="16" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="antivirus_scan_timeout_secs">Scan timeout (seconds)</label>
+        <input class="form-control mono" type="number" id="antivirus_scan_timeout_secs" name="scan_timeout_secs" value="{{ scan_timeout_secs }}" min="1" max="300" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="antivirus_signature_update_interval_secs">Signature update interval (seconds)</label>
+        <input class="form-control mono" type="number" id="antivirus_signature_update_interval_secs" name="signature_update_interval_secs" value="{{ signature_update_interval_secs }}" min="60" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="antivirus_clamd_socket">clamd socket path</label>
+        <input class="form-control mono" id="antivirus_clamd_socket" name="clamd_socket" value="{{ clamd_socket }}" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="antivirus_icap_host">ICAP listen address</label>
+        <input class="form-control mono" id="antivirus_icap_host" name="icap_host" value="{{ icap_host }}" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="antivirus_icap_port">ICAP port</label>
+        <input class="form-control mono" type="number" id="antivirus_icap_port" name="icap_port" value="{{ icap_port }}" min="1" max="65535" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="antivirus_icap_service">ICAP service name</label>
+        <input class="form-control mono" id="antivirus_icap_service" name="icap_service" value="{{ icap_service }}" required maxlength="64">
+      </div>
+      <div class="form-group form-group-full">
+        <div class="form-check-row">
+          <label class="form-check"><input type="checkbox" name="scan_executables" value="1"{% if scan_executables %} checked{% endif %}><span>Scan executables (PE/ELF)</span></label>
+          <label class="form-check"><input type="checkbox" name="scan_documents" value="1"{% if scan_documents %} checked{% endif %}><span>Scan documents (OLE2/PDF/HTML)</span></label>
+          <label class="form-check"><input type="checkbox" name="scan_archives" value="1"{% if scan_archives %} checked{% endif %}><span>Scan archives</span></label>
+          <label class="form-check"><input type="checkbox" name="block_encrypted_archives" value="1"{% if block_encrypted_archives %} checked{% endif %}><span>Block encrypted archives</span></label>
+        </div>
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="antivirus_description">Description</label>
+        <input class="form-control" type="text" id="antivirus_description" name="description" value="{{ description }}" maxlength="128">
+      </div>
+    </div>
+    <p class="form-help">Saving writes the clamd, c-icap and SquidClamAV service configuration and the Squid ICAP adaptation settings. Apply changes after saving.</p>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save settings</button>
+  </div>
+</form>
+{% endblock %}

@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Firewall Log{% endblock %}
+{% block content %}
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Firewall Log (pflog)</h2></div>
+  <div class="panel-body">
+    <form method="get" action="/diagnostics/firewall-log" class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="limit">Lines (1&ndash;2000)</label>
+        <input class="form-control mono" type="number" id="limit" name="limit" value="{{ limit }}" min="1" max="2000">
+      </div>
+      <div class="form-group form-group-end"><button type="submit" class="btn btn-primary">Reload</button></div>
+    </form>
+    {% if !error.is_empty() %}<div class="alert alert-warning" role="alert">{{ error }}</div>{% endif %}
+    <p class="form-help">Read from <code>/var/log/pflog</code> with tcpdump. Only lines matching logged pf rules appear here.</p>
+  </div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Timestamp</th><th>Rule</th><th>Action</th><th>Dir</th><th>Interface</th><th>Packet</th></tr></thead>
+      <tbody>
+      {% for e in entries %}
+        <tr>
+          <td class="mono">{{ e.timestamp.as_deref().unwrap_or("") }}</td>
+          <td class="mono">{{ e.rule.as_deref().unwrap_or("") }}</td>
+          <td>{% if let Some(a) = e.action.as_deref() %}<span class="badge badge-info">{{ a }}</span>{% endif %}</td>
+          <td>{{ e.direction.as_deref().unwrap_or("") }}</td>
+          <td class="mono">{{ e.interface.as_deref().unwrap_or("") }}</td>
+          <td class="mono">{{ e.raw }}</td>
+        </tr>
+      {% endfor %}
+      {% if entries.is_empty() %}<tr><td colspan="6">No firewall log entries available.</td></tr>{% endif %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

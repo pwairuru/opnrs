@@ -1,0 +1,9 @@
+OPNrs is an OpenBSD firewall, router and gateway control plane written in
+Rust.  It drives the native OpenBSD base system daemons (pf, ifconfig, route,
+dhcpd, unbound, rad, ntpd, wireguard, bgpd, ospfd, relayd, nsd and others)
+through shell-free argument vectors rather than importing third-party
+daemons.
+
+The package provides the opnrsd daemon and CLI, the opnrsd rc.d service
+script and the OPNrs documentation.  The initial configuration is created with
+opnrsd init after installation.

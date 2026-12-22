@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Edit Bridge{% endblock %}
+{% block content %}
+<form method="post" action="/interfaces/bridges/edit/{{ id }}" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Edit Bridge: <span class="mono">{{ device }}</span></h2></div>
+  <div class="panel-body">
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="device">Bridge device</label>
+        <input class="form-control mono" type="text" id="device" name="device" value="{{ device }}" required maxlength="15">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="description">Description</label>
+        <input class="form-control" type="text" id="description" name="description" value="{{ description }}" maxlength="128">
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="members">Member interfaces</label>
+        <select class="form-control mono" id="members" name="members" multiple size="6" required>
+          {% for m in member_options %}<option value="{{ m.name }}"{% if m.selected %} selected{% endif %}>{{ m.name }}</option>{% endfor %}
+        </select>
+        <div class="form-help">Select one or more interfaces, VLANs, trunks or aggr interfaces (Ctrl/Cmd-click). Configured devices: {{ candidates.join(", ") }}</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="rdomain">Routing domain</label>
+        <select class="form-control" id="rdomain" name="rdomain">
+          <option value=""{% if rdomain.is_empty() || rdomain.as_str() == "0" %} selected{% endif %}>Default routing domain (0)</option>
+          {% for r in rdomains %}<option value="{{ r.id }}"{% if r.selected %} selected{% endif %}>{{ r.id }} - {{ r.name }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="form-grid">
+      {% include "partials/ip_fields.html" %}
+    </div>
+    <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enabled</span></label>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save changes</button>
+    <a class="btn btn-default" href="/interfaces/bridges">Cancel</a>
+  </div>
+</form>
+{% endblock %}

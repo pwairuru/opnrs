@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Edit Alias{% endblock %}
+{% block content %}
+<form method="post" action="/firewall/aliases/{{ id }}/edit" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Edit Alias: <span class="mono">{{ name }}</span></h2></div>
+  <div class="panel-body">
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="name">Name</label>
+        <input class="form-control mono" type="text" id="name" name="name" value="{{ name }}" required maxlength="31">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="kind">Type</label>
+        <select class="form-control" id="kind" name="kind">
+          <option value="host"{% if kind.as_str() == "host" %} selected{% endif %}>Host(s)</option>
+          <option value="network"{% if kind.as_str() == "network" %} selected{% endif %}>Network(s)</option>
+          <option value="port"{% if kind.as_str() == "port" %} selected{% endif %}>Port(s)</option>
+          <option value="url"{% if kind.as_str() == "url" %} selected{% endif %}>URL table</option>
+          <option value="geoip"{% if kind.as_str() == "geoip" %} selected{% endif %}>GeoIP country codes</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="description">Description</label>
+        <input class="form-control" type="text" id="description" name="description" value="{{ description }}" maxlength="128">
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="content">Content (one entry per line)</label>
+        <textarea class="form-control mono" id="content" name="content" rows="6" required>{{ content }}</textarea>
+      </div>
+    </div>
+    <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enabled</span></label>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save changes</button>
+    <a class="btn btn-default" href="/firewall/aliases">Cancel</a>
+  </div>
+</form>
+{% endblock %}

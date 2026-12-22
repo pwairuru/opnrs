@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}OSPF{% endblock %}
+{% block content %}
+<form method="post" action="/routing/ospf/settings" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">OSPF Global Settings</h2></div>
+  <div class="panel-body">
+    <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enable OSPF (ospfd/ospf6d)</span></label>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="router_id">Router ID (IPv4)</label>
+        <input class="form-control mono" id="router_id" name="router_id" value="{{ router_id }}" placeholder="192.0.2.2">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ospf-rdomain">Routing domain (optional, 0-255)</label>
+        <input class="form-control mono" id="ospf-rdomain" name="rdomain" type="number" min="0" max="255" value="{{ rdomain }}" placeholder="0">
+        <div class="form-help">Renders <span class="mono">rdomain N</span> in ospfd.conf and ospf6d.conf.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-check"><input type="checkbox" name="fib_update" value="1"{% if fib_update %} checked{% endif %}><span>Update kernel FIB (fib-update)</span></label>
+      </div>
+    </div>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save settings</button>
+  </div>
+</form>
+
+{% for a in areas %}
+<div class="panel">
+  <div class="panel-heading">
+    <h2 class="panel-title">Area: <span class="mono">{{ a.area_id }}</span></h2>
+    <form method="post" action="/routing/ospf/areas/{{ a.index }}/delete" class="inline-form js-confirm" data-confirm="Delete OSPF area {{ a.area_id }}?">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <button type="submit" class="btn btn-danger btn-xs">Delete area</button>
+    </form>
+  </div>
+  <div class="panel-body flush">
+    {% if a.interfaces.len() == 0 %}
+    <div class="empty-state">No interfaces in this area.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Interface</th><th>Family</th><th>Passive</th><th>Metric</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for i in a.interfaces %}
+      <tr>
+        <td class="mono">{{ i.name }}</td>
+        <td>{% if i.family.as_str() == "inet6" %}IPv6 (inet6){% else %}IPv4 (inet){% endif %}</td>
+        <td>{% if i.passive %}yes{% else %}no{% endif %}</td>
+        <td class="mono">{{ i.metric }}</td>
+        <td class="table-actions">
+          <form method="post" action="/routing/ospf/areas/{{ a.index }}/interfaces/{{ i.index }}/delete" class="inline-form js-confirm" data-confirm="Remove interface {{ i.name }} from area {{ a.area_id }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  <div class="panel-body">
+    <h3 class="sub-title">Add interface to area {{ a.area_id }}</h3>
+    <form method="post" action="/routing/ospf/areas/{{ a.index }}/interfaces" class="form-grid">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <div class="form-group"><label class="form-label" for="ospf-family-{{ a.index }}">Address family</label><select class="form-control" id="ospf-family-{{ a.index }}" name="family"><option value="inet">IPv4 (ospfd)</option><option value="inet6">IPv6 (ospf6d)</option></select></div>
+      <div class="form-group"><label class="form-label">Interface</label><select class="form-control mono" name="name" required><option value="">Select interface</option>{% for d in devices %}<option value="{{ d }}">{{ d }}</option>{% endfor %}</select></div>
+      <div class="form-group"><label class="form-label">Metric (optional)</label><input class="form-control mono" type="number" name="metric" min="1" max="65535" placeholder="10"></div>
+      <div class="form-group"><label class="form-check"><input type="checkbox" name="passive" value="1"><span>Passive</span></label></div>
+      <div class="form-group"><button type="submit" class="btn btn-default">Add interface</button></div>
+    </form>
+  </div>
+</div>
+{% endfor %}
+
+<form method="post" action="/routing/ospf/areas" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Add OSPF Area</h2></div>
+  <div class="panel-body">
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="area_id">Area ID (IPv4 notation)</label>
+        <input class="form-control mono" id="area_id" name="area_id" value="0.0.0.0" required>
+      </div>
+    </div>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Add area</button>
+  </div>
+</form>
+{% endblock %}

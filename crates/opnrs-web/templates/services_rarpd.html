@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Reverse ARP (rarpd){% endblock %}
+{% block content %}
+<form method="post" action="/services/rarpd/settings" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">RARP Server Settings</h2></div>
+  <div class="panel-body">
+    <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enable OpenBSD rarpd(8) Reverse ARP daemon</span></label>
+    <p class="form-help"><strong>Warning:</strong> RARP is a legacy, unauthenticated protocol and is disabled by default. Diskless boot over DHCP and TFTP is preferred for new deployments. RARP answers only clients listed below.</p>
+    <p class="form-help">OPNrs generates <span class="mono">/etc/ethers</span> from these entries and merges a managed block delimited by <span class="mono"># BEGIN OPNRS RARPD</span> and <span class="mono"># END OPNRS RARPD</span> into <span class="mono">/etc/hosts</span>. <span class="mono">check_tftp</span> requires the tftpd plugin with an enabled TFTP server.</p>
+    <div class="form-grid">
+      <div class="form-group form-group-full">
+        <label class="form-check"><input type="checkbox" name="all_interfaces" value="1"{% if all_interfaces %} checked{% endif %}><span>Listen on all attached Ethernet interfaces (-a)</span></label>
+        <label class="form-check"><input type="checkbox" name="log_requests" value="1"{% if log_requests %} checked{% endif %}><span>Log every request to syslog (-l)</span></label>
+        <label class="form-check"><input type="checkbox" name="check_tftp" value="1"{% if check_tftp %} checked{% endif %}><span>Only respond when the boot file exists under /tftpboot (-t)</span></label>
+        <label class="form-check"><input type="checkbox" name="debug" value="1"{% if debug %} checked{% endif %}><span>Debug mode to stderr (-d)</span></label>
+        <label class="form-check"><input type="checkbox" name="foreground" value="1"{% if foreground %} checked{% endif %}><span>Stay in the foreground (-f)</span></label>
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="rarpd-interfaces">Interfaces to listen on (when not using -a)</label>
+        <select class="form-control mono" id="rarpd-interfaces" name="interfaces" multiple size="4">
+          {% for d in interface_options %}<option value="{{ d.name }}"{% if d.selected %} selected{% endif %}>{{ d.name }}</option>{% endfor %}
+        </select>
+        <div class="form-help">At least one interface is required when rarpd is enabled and <span class="mono">-a</span> is not selected. Ctrl/Cmd-click to select multiple interfaces.</div>
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="rarpd-description">Description</label>
+        <input class="form-control" type="text" id="rarpd-description" name="description" value="{{ description }}" maxlength="128">
+      </div>
+      <div class="form-group form-group-full">
+        <p class="form-help">Rendered flags preview: <span class="mono">rarpd {{ flags_preview }}</span></p>
+      </div>
+    </div>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save settings</button>
+  </div>
+</form>
+
+<div class="panel">
+  <div class="panel-heading">
+    <h2 class="panel-title">RARP Entries</h2>
+    <span class="badge badge-muted">{{ entries.len() }} entry(ies)</span>
+  </div>
+  <div class="panel-body flush">
+    {% if entries.len() == 0 %}
+    <div class="empty-state">No RARP entries configured.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>MAC address</th><th>Hostname</th><th>IPv4 address</th><th>Description</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for e in entries %}
+      <tr>
+        <td class="mono">{{ e.mac }}</td>
+        <td class="mono">{{ e.hostname }}</td>
+        <td class="mono">{{ e.ip }}</td>
+        <td>{% if !e.description.is_empty() %}{{ e.description }}{% else %}<span class="muted">&mdash;</span>{% endif %}</td>
+        <td class="table-actions">
+          <form method="post" action="/services/rarpd/entries/{{ e.index }}/delete" class="inline-form js-confirm" data-confirm="Delete RARP entry {{ e.mac }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  <div class="panel-body">
+    <h3 class="sub-title">Add entry</h3>
+    <form method="post" action="/services/rarpd/entries" class="form-grid">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <div class="form-group">
+        <label class="form-label" for="rarpd-entry-mac">MAC address</label>
+        <input class="form-control mono" id="rarpd-entry-mac" name="mac" required placeholder="aa:bb:cc:dd:ee:ff">
+        <div class="form-help">Six colon- or hyphen-separated hex octets, unicast and non-zero.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="rarpd-entry-hostname">Hostname</label>
+        <input class="form-control mono" id="rarpd-entry-hostname" name="hostname" required placeholder="diskless1.example.test">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="rarpd-entry-ip">IPv4 address</label>
+        <input class="form-control mono" id="rarpd-entry-ip" name="ip" required placeholder="192.168.100.140">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="rarpd-entry-description">Description (optional)</label>
+        <input class="form-control" id="rarpd-entry-description" name="description" maxlength="128">
+      </div>
+      <div class="form-group form-group-full">
+        <button type="submit" class="btn btn-default">Add entry</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

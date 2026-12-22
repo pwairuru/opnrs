@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}TFTP Server{% endblock %}
+{% block content %}
+<form method="post" action="/services/tftpd/settings" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">TFTP Server Settings</h2></div>
+  <div class="panel-body">
+    <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enable OpenBSD tftpd(8) server</span></label>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="tftpd-directory">Root directory</label>
+        <input class="form-control mono" id="tftpd-directory" name="directory" value="{{ directory }}" required placeholder="/tftpboot">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="tftpd-listen-address">Listen address (optional)</label>
+        <input class="form-control mono" id="tftpd-listen-address" name="listen_address" value="{{ listen_address }}" placeholder="0.0.0.0 or ::">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="tftpd-port">Listen port (optional)</label>
+        <input class="form-control mono" id="tftpd-port" name="port" type="number" min="1" max="65535" value="{{ port }}" placeholder="6969">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="tftpd-rewrite-socket">Rewrite socket (optional)</label>
+        <input class="form-control mono" id="tftpd-rewrite-socket" name="rewrite_socket" value="{{ rewrite_socket }}" placeholder="/var/run/tftpd.sock">
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-check"><input type="checkbox" name="ipv4_only" value="1"{% if ipv4_only %} checked{% endif %}><span>IPv4 only (-4)</span></label>
+        <label class="form-check"><input type="checkbox" name="ipv6_only" value="1"{% if ipv6_only %} checked{% endif %}><span>IPv6 only (-6)</span></label>
+        <label class="form-check"><input type="checkbox" name="create_files" value="1"{% if create_files %} checked{% endif %}><span>Allow file creation (-c, implies -w)</span></label>
+        <label class="form-check"><input type="checkbox" name="write" value="1"{% if write %} checked{% endif %}><span>Allow writes to existing files (-w)</span></label>
+        <label class="form-check"><input type="checkbox" name="ip_subdirs" value="1"{% if ip_subdirs %} checked{% endif %}><span>Use per-client IP subdirectories (-i)</span></label>
+        <label class="form-check"><input type="checkbox" name="verbose" value="1"{% if verbose %} checked{% endif %}><span>Verbose logging (-v)</span></label>
+        <label class="form-check"><input type="checkbox" name="foreground" value="1"{% if foreground %} checked{% endif %}><span>Stay in foreground (-d)</span></label>
+      </div>
+    </div>
+    <p class="form-help">Rendered flags preview: <span class="mono">tftpd {{ flags_preview }}</span>. <span class="mono">-4</span> and <span class="mono">-6</span> cannot be combined, and <span class="mono">-i</span> cannot be combined with <span class="mono">-r</span>. <span class="mono">-c</span> implies <span class="mono">-w</span>.</p>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save settings</button>
+  </div>
+</form>
+{% endblock %}

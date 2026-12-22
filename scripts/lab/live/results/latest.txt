@@ -1,0 +1,683 @@
+===== test_aaa_radius
+2026-12-17T18:04:46.392214Z  INFO opnrsd: initializing OPNrs configuration root=/tmp/opnrs-aaa-live/root config=/tmp/opnrs-aaa-live/root/etc/opnrs/config.toml force=false
+2026-12-17T18:04:46.424425Z  INFO opnrsd: created initial administrator admin_user=admin generated_password=false
+2026-12-17T18:04:46.427393Z  INFO opnrs_config::store: saved configuration event="config.saved" path=/tmp/opnrs-aaa-live/root/etc/opnrs/config.toml revision_id=20261217T180446426Z-BPtjYQ version=1 bytes=6318
+2026-12-17T18:04:46.427413Z  INFO opnrsd: configuration saved config=/tmp/opnrs-aaa-live/root/etc/opnrs/config.toml hostname=aaa listen=127.0.0.1:18094
+PASS: test_aaa_radius: AAA RADIUS config saved
+PASS: test_aaa_radius: AAA API redacts RADIUS secret
+PASS: test_aaa_radius: external RADIUS login succeeded
+PASS: test_aaa_radius: RADIUS default role mapped
+PASS: test_aaa_radius: wrong RADIUS password rejected
+PASS: test_aaa_radius: AAA test endpoint authenticated via radiusd
+PASS: test_aaa_radius: AAA test reports RADIUS backend
+PASS: test_aaa_radius: local admin fallback still works
+PASS: test_aaa_radius: AAA RADIUS live test complete
+===== test_acme
+[test_acme] opnrsd apply (acme.toml) succeeded
+PASS: test_acme: acme config renders domain
+PASS: test_acme: acme-client -n accepts rendered config
+PASS: test_acme: ACME live config test complete
+===== test_auth_backup
+2026-12-17T18:04:50.488881Z  INFO opnrsd: initializing OPNrs configuration root=/tmp/opnrs-authbackup-live config=/tmp/opnrs-authbackup-live/etc/opnrs/config.toml force=false
+2026-12-17T18:04:50.523691Z  INFO opnrsd: created initial administrator admin_user=admin generated_password=false
+2026-12-17T18:04:50.528674Z  INFO opnrs_config::store: saved configuration event="config.saved" path=/tmp/opnrs-authbackup-live/etc/opnrs/config.toml revision_id=20261217T180450528Z-t8R_3w version=1 bytes=6319
+2026-12-17T18:04:50.528698Z  INFO opnrsd: configuration saved config=/tmp/opnrs-authbackup-live/etc/opnrs/config.toml hostname=auth listen=127.0.0.1:18099
+PASS: test_auth_backup: encrypted backup restored over API
+PASS: test_auth_backup: wrong backup passphrase rejected
+PASS: test_auth_backup: password-only login rejected for TOTP user
+PASS: test_auth_backup: TOTP login succeeded with current code
+PASS: test_auth_backup: auth/TOTP/backup live test complete
+===== test_bgp
+[test_bgp] opnrsd apply (bgp.toml) succeeded
+PASS: test_bgp: service bgpd is running
+PASS: test_bgp: bgpctl shows configured IPv4 neighbor
+PASS: test_bgp: bgpctl shows configured IPv6 neighbor
+PASS: test_bgp: bgpd.conf announces prefix-set
+PASS: test_bgp: bgpd.conf generated v4 network
+PASS: test_bgp: bgpd.conf generated v6 network
+PASS: test_bgp: bgpd live apply/control test complete (real BGP session needs peer VM)
+===== test_captiveportal
+[test_captiveportal] opnrsd apply (captiveportal.toml) succeeded
+PASS: test_captiveportal: captive portal redirect rule loaded
+PASS: test_captiveportal: captive portal block label loaded
+PASS: test_captiveportal: captive portal table defined in pf.conf
+PASS: test_captiveportal: portal page served publicly
+PASS: test_captiveportal: portal click-through authorized
+PASS: test_captiveportal: client IP added to pf portal table
+PASS: test_captiveportal: API lists active portal session
+PASS: test_captiveportal: API kicked portal session
+PASS: test_captiveportal: captive portal live test complete
+===== test_ddns
+[test_ddns] opnrsd apply (ddns_http.toml) succeeded
+PASS: test_ddns: DDNS update reported ok
+PASS: test_ddns: DDNS update used supplied address
+PASS: test_ddns: native HTTP DDNS request hit mock endpoint
+PASS: test_ddns: DDNS status API recorded success
+PASS: test_ddns: DDNS live test complete
+===== test_dhcpclient
+[test_dhcpclient] opnrsd apply (dhcpclient.toml) succeeded
+PASS: test_dhcpclient: service dhcpleased is running
+PASS: test_dhcpclient: service dhcp6leased is running
+PASS: test_dhcpclient: service slaacd is running
+PASS: test_dhcpclient: service resolvd is running
+PASS: test_dhcpclient: dhcpleased.conf generated interface block
+PASS: test_dhcpclient: dhcpleased.conf generated ignore dns
+PASS: test_dhcpclient: dhcpleased.conf generated client id
+PASS: test_dhcpclient: dhcp6leased.conf generated prefix delegation
+PASS: test_dhcpclient: dhcp6leased.conf generated rapid commit
+PASS: test_dhcpclient: rc.conf.local dhcpleased flags
+PASS: test_dhcpclient: rc.conf.local dhcp6leased flags
+PASS: test_dhcpclient: dhcpleased control tool responded (dhcpleasectl: unknown interface)
+PASS: test_dhcpclient: dhcp6leased control tool responded (dhcp6leasectl: unknown interface)
+PASS: test_dhcpclient: DHCP/SLAAC client daemons live apply/start test complete (lease acquisition needs peer VM)
+===== test_dhcpd
+[test_dhcpd] opnrsd apply (dhcpd.toml) succeeded
+PASS: test_dhcpd: service dhcpd is running
+PASS: test_dhcpd: dhcpd.conf generated for vether0 subnet
+PASS: test_dhcpd: dhcpd process running with generated config
+PASS: test_dhcpd: dhcpd live apply/start test complete (DHCP lease needs peer VM, see docs/MULTI_VM_LAB.md)
+===== test_dhcrelay
+[test_dhcrelay] opnrsd apply (dhcrelay.toml) succeeded
+PASS: test_dhcrelay: service dhcrelay is running
+PASS: test_dhcrelay: service dhcrelay6 is running
+PASS: test_dhcrelay: dhcrelay flags in rc.conf.local
+PASS: test_dhcrelay: dhcrelay6 flags in rc.conf.local
+PASS: test_dhcrelay: DHCPv4/DHCPv6 relay daemons live apply/start test complete (relayed exchange needs peer VM)
+===== test_dns_dhcp_advanced
+[test_dns_dhcp_advanced] opnrsd apply (dns_advanced.toml) succeeded
+PASS: test_dns_dhcp_advanced: service unbound is running
+PASS: test_dns_dhcp_advanced: unbound includes generated blocklist
+PASS: test_dns_dhcp_advanced: unbound includes generated lease records
+PASS: test_dns_dhcp_advanced: unbound config has DNS64 prefix
+PASS: test_dns_dhcp_advanced: blocklist file contains blocked zone
+PASS: test_dns_dhcp_advanced: blocked domain returns NXDOMAIN
+PASS: test_dns_dhcp_advanced: Unbound resolves DHCP lease hostname from live dhcpd.leases
+[test_dns_dhcp_advanced] opnrsd apply (dhcpd_advanced.toml) succeeded
+PASS: test_dns_dhcp_advanced: service dhcpd is running
+PASS: test_dns_dhcp_advanced: dhcpd.conf has domain-search
+PASS: test_dns_dhcp_advanced: dhcpd.conf has next-server
+PASS: test_dns_dhcp_advanced: dhcpd.conf has boot filename
+PASS: test_dns_dhcp_advanced: dhcpd.conf has TFTP server
+PASS: test_dns_dhcp_advanced: advanced DNS/DHCP live test complete
+===== test_dvmrp
+[test_dvmrp] opnrsd apply (dvmrp.toml) succeeded
+PASS: test_dvmrp: service dvmrpd is running
+PASS: test_dvmrp: multicast forwarding enabled for dvmrpd
+PASS: test_dvmrp: dvmrpctl shows em0 interface
+PASS: test_dvmrp: dvmrpd live apply/control test complete
+===== test_eigrp
+[test_eigrp] opnrsd apply (eigrp.toml) succeeded
+PASS: test_eigrp: service eigrpd is running
+PASS: test_eigrp: eigrpctl shows IPv4 interface
+PASS: test_eigrp: eigrpctl shows IPv6 interface
+PASS: test_eigrp: eigrpd dual-stack live apply/control test complete
+===== test_ha
+[test_ha] opnrsd apply (ha.toml) succeeded
+PASS: test_ha: carp hostname has vhid
+PASS: test_ha: pfsync hostname has syncdev
+PASS: test_ha: carp0 live interface has vhid 42
+PASS: test_ha: carp0 live interface attached to vether0
+PASS: test_ha: carp0 entered a CARP state
+PASS: test_ha: pfsync0 live interface syncdev
+PASS: test_ha: net.inet.carp.preempt enabled
+PASS: test_ha: HA pf anchor allows CARP
+PASS: test_ha: HA pf anchor allows pfsync
+PASS: test_ha: HA CARP/pfsync live test complete
+===== test_ha_sync
+[test_ha_sync] opnrsd apply (ha_sync.toml) succeeded
+PASS: test_ha_sync: HA config_sync saved via API
+PASS: test_ha_sync: HA sync-now succeeded
+PASS: test_ha_sync: peer receiver returned 200
+PASS: test_ha_sync: peer saved synced configuration as new revision (3 -> 4)
+PASS: test_ha_sync: audit log records peer config sync
+PASS: test_ha_sync: HA config sync live test complete
+===== test_httpd
+[test_httpd] opnrsd apply (httpd.toml) succeeded
+PASS: test_httpd: service httpd is running
+PASS: test_httpd: httpd.conf generated listener
+PASS: test_httpd: httpd generated index document
+PASS: test_httpd: httpd served generated index over HTTP
+PASS: test_httpd: httpd location redirect returned 302
+PASS: test_httpd: httpd live apply/serve test complete
+===== test_ifstated
+[test_ifstated] opnrsd apply (ifstated.toml) succeeded
+PASS: test_ifstated: service ifstated is running
+PASS: test_ifstated: ifstated.conf generated state machine
+PASS: test_ifstated: ifstated live apply/start test complete
+===== test_iked
+[test_iked] opnrsd apply (iked.toml) succeeded
+PASS: test_iked: service iked is running
+PASS: test_iked: iked.conf is private 0600
+PASS: test_iked: iked.conf generated
+PASS: test_iked: iked live apply/start test complete (real SA needs peer VM)
+===== test_inetd
+[test_inetd] opnrsd apply (inetd.toml) succeeded
+PASS: test_inetd: service inetd is running
+PASS: test_inetd: inetd internal daytime service answered: Thu Dec 17 18:05:42 2026
+PASS: test_inetd: inetd live apply/functional test complete
+===== test_ipsec_native
+[test_ipsec_native] opnrsd apply (ipsec_native.toml) succeeded
+PASS: test_ipsec_native: service iked is running
+PASS: test_ipsec_native: iked.conf mode 0600 (contains RADIUS secret)
+PASS: test_ipsec_native: iked.conf radius server
+PASS: test_ipsec_native: iked.conf identities
+PASS: test_ipsec_native: iked.conf EAP-RADIUS policy
+PASS: test_ipsec_native: iked.conf config mode address pool
+PASS: test_ipsec_native: iked.conf DNS server config payload
+PASS: test_ipsec_native: iked -n accepts rendered cert/mobile config
+PASS: test_ipsec_native: IPsec native cert/mobile/RADIUS live test complete
+===== test_isakmpd
+[test_isakmpd] opnrsd apply (isakmpd.toml) succeeded
+PASS: test_isakmpd: service isakmpd is running
+PASS: test_isakmpd: isakmpd.conf is private 0600
+PASS: test_isakmpd: isakmpd.conf generated
+PASS: test_isakmpd: isakmpd live apply/start test complete (real SA needs peer VM)
+===== test_ldp
+[test_ldp] opnrsd apply (ldp.toml) succeeded
+PASS: test_ldp: service ldpd is running
+PASS: test_ldp: ldpctl shows vether0 interface
+PASS: test_ldp: ldpd dual-stack live apply/control test complete
+===== test_lldpd
+[test_lldpd] opnrsd apply (lldpd.toml) succeeded
+PASS: test_lldpd: service lldpd is running
+PASS: test_lldpd: lldp control tool responded (IFACE    SYSTEM                   PORTID                   C)
+PASS: test_lldpd: lldpd live apply/control test complete
+===== test_monitoring
+[test_monitoring] opnrsd apply (monitoring.toml) succeeded
+PASS: test_monitoring: public Prometheus endpoint exposes pf states
+PASS: test_monitoring: public Prometheus endpoint exposes load average
+PASS: test_monitoring: public Prometheus endpoint exposes interface metrics
+PASS: test_monitoring: monitoring series API returns stored points
+PASS: test_monitoring: persistent monitoring live test complete
+===== test_mrouted
+[test_mrouted] opnrsd apply (mrouted.toml) succeeded
+PASS: test_mrouted: service mrouted is running
+PASS: test_mrouted: multicast forwarding enabled for mrouted
+PASS: test_mrouted: mrouted.conf generated
+PASS: test_mrouted: mrouted.conf second interface
+PASS: test_mrouted: mrouted live apply/start test complete
+===== test_nat_full
+[test_nat_full] opnrsd apply (nat_full.toml) succeeded
+PASS: test_nat_full: port forward rendered
+PASS: test_nat_full: NAT reflection hairpin received-on rule rendered
+PASS: test_nat_full: NAT reflection hairpin nat-to rendered
+PASS: test_nat_full: 1:1 binat-to rendered as nat-to
+PASS: test_nat_full: 1:1 binat-to rendered as rdr-to
+PASS: test_nat_full: NPTv6 prefix nat-to rendered
+PASS: test_nat_full: NPTv6 prefix rdr-to rendered
+PASS: test_nat_full: outbound NAT rendered
+PASS: test_nat_full: NAT completeness live test complete
+===== test_network
+[test_network] opnrsd apply (rad.toml) succeeded
+PASS: test_network: hostname.vether0 IPv4 static rendered
+PASS: test_network: hostname.vether0 IPv6 static rendered
+PASS: test_network: network hostname.if apply test complete
+===== test_npppd
+[test_npppd] opnrsd apply (npppd.toml) succeeded
+PASS: test_npppd: service npppd is running
+PASS: test_npppd: pipex enabled for npppd
+PASS: test_npppd: npppd users file is private 0600
+PASS: test_npppd: npppd.conf generated
+PASS: test_npppd: npppctl control socket responds
+PASS: test_npppd: npppd live apply/control test complete (tunnel session needs peer VM)
+===== test_nsd
+[test_nsd] opnrsd apply (nsd.toml) succeeded
+PASS: test_nsd: service nsd is running
+PASS: test_nsd: NSD authoritative A record answered
+PASS: test_nsd: NSD authoritative AAAA record answered
+PASS: test_nsd: nsd-control status responds
+PASS: test_nsd: nsd live apply/query test complete
+===== test_ntpd
+[test_ntpd] opnrsd apply (ntpd.toml) succeeded
+PASS: test_ntpd: service ntpd is running
+PASS: test_ntpd: ntpd.conf generated
+PASS: test_ntpd: ntpd live apply/start test complete
+===== test_ospf
+[test_ospf] opnrsd apply (ospf.toml) succeeded
+PASS: test_ospf: service ospfd is running
+PASS: test_ospf: service ospf6d is running
+PASS: test_ospf: ospfctl shows vether0 interface
+PASS: test_ospf: ospf6ctl shows vether0 interface
+PASS: test_ospf: OSPFv2/v3 unified live apply/control test complete
+===== test_parity_aaa_security
+2026-12-17T18:06:50.407248Z  INFO opnrsd: initializing OPNrs configuration root=/tmp/opnrs-parity-aaa/root config=/tmp/opnrs-parity-aaa/root/etc/opnrs/config.toml force=false
+2026-12-17T18:06:50.439351Z  INFO opnrsd: created initial administrator admin_user=admin generated_password=false
+2026-12-17T18:06:50.443567Z  INFO opnrs_config::store: saved configuration event="config.saved" path=/tmp/opnrs-parity-aaa/root/etc/opnrs/config.toml revision_id=20261217T180650442Z-iD9Ztg version=1 bytes=6318
+2026-12-17T18:06:50.443587Z  INFO opnrsd: configuration saved config=/tmp/opnrs-parity-aaa/root/etc/opnrs/config.toml hostname=aaa listen=127.0.0.1:18168
+PASS: test_parity_aaa_security: created operator with firewall-only section permission
+PASS: test_parity_aaa_security: user view exposes section permissions
+PASS: test_parity_aaa_security: section-limited user logged in
+PASS: test_parity_aaa_security: section-limited user can read firewall API
+PASS: test_parity_aaa_security: section-limited user denied DNS API
+PASS: test_parity_aaa_security: section-limited user can open firewall UI page
+PASS: test_parity_aaa_security: section-limited user denied DNS UI page
+PASS: test_parity_aaa_security: RBAC section permissions enforced for UI and API
+PASS: test_parity_aaa_security: API token list hides raw secret
+PASS: test_parity_aaa_security: API token bearer authenticated config read without CSRF
+PASS: test_parity_aaa_security: viewer API token cannot apply configuration
+PASS: test_parity_aaa_security: API token deleted
+PASS: test_parity_aaa_security: deleted API token rejected
+PASS: test_parity_aaa_security: API token lifecycle verified
+PASS: test_parity_aaa_security: AAA RADIUS accounting config saved
+PASS: test_parity_aaa_security: AAA API redacts RADIUS secret
+PASS: test_parity_aaa_security: external RADIUS admin login succeeded
+PASS: test_parity_aaa_security: RADIUS default external role mapped
+PASS: test_parity_aaa_security: RADIUS admin accounting Start packet captured
+PASS: test_parity_aaa_security: RADIUS admin session logged out
+PASS: test_parity_aaa_security: RADIUS admin accounting Stop packet captured
+PASS: test_parity_aaa_security: RADIUS admin accounting Start/Stop live verified
+PASS: test_parity_aaa_security: automatic backup config saved
+PASS: test_parity_aaa_security: automatic backup API redacts passphrase
+PASS: test_parity_aaa_security: automatic backup run created encrypted file
+PASS: test_parity_aaa_security: automatic encrypted backup run verified
+2026-12-17T18:06:51.751773Z  INFO opnrsd: initializing OPNrs configuration root=/tmp/opnrs-parity-aaa/tlsroot config=/tmp/opnrs-parity-aaa/tlsroot/etc/opnrs/config.toml force=false
+2026-12-17T18:06:51.780150Z  INFO opnrsd: created initial administrator admin_user=admin generated_password=false
+2026-12-17T18:06:51.784401Z  INFO opnrs_config::store: saved configuration event="config.saved" path=/tmp/opnrs-parity-aaa/tlsroot/etc/opnrs/config.toml revision_id=20261217T180651783Z-ZB-rZA version=1 bytes=6318
+2026-12-17T18:06:51.784420Z  INFO opnrsd: configuration saved config=/tmp/opnrs-parity-aaa/tlsroot/etc/opnrs/config.toml hostname=tls listen=127.0.0.1:18169
+PASS: test_parity_aaa_security: mTLS web settings saved
+PASS: test_parity_aaa_security: mTLS HTTPS health responded with client certificate
+PASS: test_parity_aaa_security: mTLS HTTPS rejected request without client certificate
+PASS: test_parity_aaa_security: mTLS HTTPS admin login succeeded
+PASS: test_parity_aaa_security: mTLS listener and AAA/security live test complete
+===== test_parity_captiveportal_advanced
+[test_parity_captiveportal_advanced] opnrsd apply (parity_captiveportal_advanced.toml) succeeded
+PASS: test_parity_captiveportal_advanced: captive portal redirect rule loaded
+PASS: test_parity_captiveportal_advanced: captive portal table defined in pf.conf
+PASS: test_parity_captiveportal_advanced: portal voucher created via UI form
+PASS: test_parity_captiveportal_advanced: portal settings saved via UI form
+PASS: test_parity_captiveportal_advanced: portal local user created via API
+PASS: test_parity_captiveportal_advanced: portal API redacts password hash
+PASS: test_parity_captiveportal_advanced: portal API redacts RADIUS secret
+PASS: test_parity_captiveportal_advanced: portal API redacts voucher code
+PASS: test_parity_captiveportal_advanced: portal settings UI renders configured title
+PASS: test_parity_captiveportal_advanced: portal API/UI redaction verified
+PASS: test_parity_captiveportal_advanced: portal API rejected script injection in header HTML
+PASS: test_parity_captiveportal_advanced: script injection error code present
+PASS: test_parity_captiveportal_advanced: portal API rejected unsafe custom CSS
+PASS: test_parity_captiveportal_advanced: unsafe custom CSS error code present
+PASS: test_parity_captiveportal_advanced: portal template sanitization rejected script injection
+PASS: test_parity_captiveportal_advanced: public portal renders custom title
+PASS: test_parity_captiveportal_advanced: public portal renders banner layout
+PASS: test_parity_captiveportal_advanced: public portal renders accent color
+PASS: test_parity_captiveportal_advanced: public portal renders background color
+PASS: test_parity_captiveportal_advanced: public portal renders custom header HTML
+PASS: test_parity_captiveportal_advanced: public portal renders custom footer HTML
+PASS: test_parity_captiveportal_advanced: public portal renders custom CSS
+PASS: test_parity_captiveportal_advanced: public portal renders terms text
+PASS: test_parity_captiveportal_advanced: portal offers click-through method
+PASS: test_parity_captiveportal_advanced: portal offers password method
+PASS: test_parity_captiveportal_advanced: portal offers voucher method
+PASS: test_parity_captiveportal_advanced: portal offers local user method
+PASS: test_parity_captiveportal_advanced: portal offers RADIUS method
+PASS: test_parity_captiveportal_advanced: portal click-through authorized client
+PASS: test_parity_captiveportal_advanced: portal rendered custom success text
+PASS: test_parity_captiveportal_advanced: click-through client added to pf portal table
+PASS: test_parity_captiveportal_advanced: API lists click-through portal session
+PASS: test_parity_captiveportal_advanced: API session has client loopback IP
+PASS: test_parity_captiveportal_advanced: API kicked portal session
+PASS: test_parity_captiveportal_advanced: portal click-through, session listing and kick verified
+PASS: test_parity_captiveportal_advanced: portal password authentication succeeded
+PASS: test_parity_captiveportal_advanced: portal password session logged out
+PASS: test_parity_captiveportal_advanced: portal password method verified
+PASS: test_parity_captiveportal_advanced: portal rejected invalid voucher
+PASS: test_parity_captiveportal_advanced: portal voucher failure message
+PASS: test_parity_captiveportal_advanced: portal voucher authentication succeeded
+PASS: test_parity_captiveportal_advanced: portal voucher method verified
+PASS: test_parity_captiveportal_advanced: portal local user authentication succeeded
+PASS: test_parity_captiveportal_advanced: portal local user method verified
+PASS: test_parity_captiveportal_advanced: portal RADIUS authentication succeeded
+PASS: test_parity_captiveportal_advanced: portal RADIUS accounting Start packet captured
+PASS: test_parity_captiveportal_advanced: portal RADIUS session logged out
+PASS: test_parity_captiveportal_advanced: portal RADIUS accounting Stop packet captured
+PASS: test_parity_captiveportal_advanced: captive portal advanced live test complete
+===== test_parity_dns_feeds
+[test_parity_dns_feeds] opnrsd apply (parity_dns_feeds.toml) succeeded
+PASS: test_parity_dns_feeds: bad feed URL rejected
+PASS: test_parity_dns_feeds: bad feed URL error code validation_failed
+PASS: test_parity_dns_feeds: short feed refresh interval rejected
+PASS: test_parity_dns_feeds: adblock feed synced and cached domains
+PASS: test_parity_dns_feeds: adblock feed recorded ok status
+PASS: test_parity_dns_feeds: hosts feed synced and cached domain
+PASS: test_parity_dns_feeds: hosts feed recorded ok status
+PASS: test_parity_dns_feeds: domain-list feed synced and cached domain
+PASS: test_parity_dns_feeds: domain-list feed recorded ok status
+PASS: test_parity_dns_feeds: API created and synced adblock, hosts and domain-list feeds
+PASS: test_parity_dns_feeds: subscription API lists three feeds
+PASS: test_parity_dns_feeds: DNS UI lists configured feed subscription
+PASS: test_parity_dns_feeds: DNS feed sync configuration applied
+PASS: test_parity_dns_feeds: service unbound is running
+PASS: test_parity_dns_feeds: rendered blocklist contains ads.feed.test
+PASS: test_parity_dns_feeds: rendered blocklist contains tracker.feed.test
+PASS: test_parity_dns_feeds: rendered blocklist contains hostsblock.feed.test
+PASS: test_parity_dns_feeds: rendered blocklist contains plainblock.feed.test
+PASS: test_parity_dns_feeds: unbound.conf includes rendered feed blocklist
+PASS: test_parity_dns_feeds: unbound resolved allowed override after feed apply
+PASS: test_parity_dns_feeds: unbound refuses synced blocklisted domain ads.feed.test
+PASS: test_parity_dns_feeds: unbound refuses synced blocklisted domain tracker.feed.test
+PASS: test_parity_dns_feeds: unbound refuses synced blocklisted domain hostsblock.feed.test
+PASS: test_parity_dns_feeds: unbound refuses synced blocklisted domain plainblock.feed.test
+PASS: test_parity_dns_feeds: DNS security feeds live test complete
+===== test_parity_geoip
+[test_parity_geoip] opnrsd apply (parity_geoip.toml) succeeded
+PASS: test_parity_geoip: GeoLite2 GeoIP table contains France network
+PASS: test_parity_geoip: pf table GEO_FR populated in kernel
+PASS: test_parity_geoip: GeoLite2 CSV rendered and loaded GeoIP pf table
+PASS: test_parity_geoip: UI created GeoIP alias GEO_US
+PASS: test_parity_geoip: GeoIP status API lists new alias
+PASS: test_parity_geoip: GeoIP status API reports two aliases
+PASS: test_parity_geoip: GeoIP UI lists new alias
+PASS: test_parity_geoip: UI rejected invalid ISO country code
+PASS: test_parity_geoip: invalid country error message shown
+PASS: test_parity_geoip: UI accepted syntactically valid unknown country alias
+PASS: test_parity_geoip: configuration with unknown-country alias applied
+PASS: test_parity_geoip: unknown country produced apply warning
+PASS: test_parity_geoip: unknown country produced warning and empty GeoIP table
+PASS: test_parity_geoip: GeoIP API accepted simple CSV configuration
+PASS: test_parity_geoip: simple CSV GeoIP configuration applied
+PASS: test_parity_geoip: simple CSV France table updated
+PASS: test_parity_geoip: simple CSV US table includes IPv6 network
+PASS: test_parity_geoip: pf table GEO_US populated from simple CSV
+PASS: test_parity_geoip: simple CSV GeoIP configuration applied and populated tables
+PASS: test_parity_geoip: missing GeoIP CSV rejected with clear render error
+PASS: test_parity_geoip: GeoIP live test complete
+===== test_parity_openvpn
+PASS: test_parity_openvpn: openvpn plugin disabled before bundle install
+PASS: test_parity_openvpn: openvpn plugin enable installed package from bundle
+[test_parity_openvpn] packages newly installed by test: lz4-1.10.0 lzo2-2.10p2 mbedtls-3.6.7 openvpn-2.7.7-mbedtls 
+PASS: test_parity_openvpn: openvpn configuration applied
+PASS: test_parity_openvpn: openvpn.conf has server mode
+PASS: test_parity_openvpn: openvpn.conf has tunnel network
+PASS: test_parity_openvpn: openvpn.conf has tls-server
+PASS: test_parity_openvpn: openvpn.conf pushes route
+PASS: test_parity_openvpn: openvpn.conf pushes DNS
+PASS: test_parity_openvpn: openvpn.conf enables client-to-client
+PASS: test_parity_openvpn: openvpn --config ... --test-crypto accepted rendered server config
+PASS: test_parity_openvpn: rc.d wrapper names service
+PASS: test_parity_openvpn: rc.d wrapper points at openvpn binary
+PASS: test_parity_openvpn: rc.d wrapper passes rendered config
+PASS: test_parity_openvpn: per-instance OpenVPN rc.d wrapper generated
+PASS: test_parity_openvpn: service opnrs_openvpn_livevpn is running
+PASS: test_parity_openvpn: openvpn service wrapper is running
+PASS: test_parity_openvpn: openvpn live test complete
+[test_parity_openvpn] cleanup: removing packages installed by this test: lz4-1.10.0 lzo2-2.10p2 mbedtls-3.6.7 openvpn-2.7.7-mbedtls
+===== test_parity_packages
+[test_parity_packages] testing package lifecycle with catalog package: openvpn
+2026-12-17T18:07:10.709613Z  INFO opnrsd: initializing OPNrs configuration root=/tmp/opnrs-parity-packages config=/tmp/opnrs-parity-packages/etc/opnrs/config.toml force=false
+2026-12-17T18:07:10.738372Z  INFO opnrsd: created initial administrator admin_user=admin generated_password=false
+2026-12-17T18:07:10.742876Z  INFO opnrs_config::store: saved configuration event="config.saved" path=/tmp/opnrs-parity-packages/etc/opnrs/config.toml revision_id=20261217T180710742Z-dIFAIw version=1 bytes=6318
+2026-12-17T18:07:10.742915Z  INFO opnrsd: configuration saved config=/tmp/opnrs-parity-packages/etc/opnrs/config.toml hostname=pkg listen=127.0.0.1:18160
+PASS: test_parity_packages: package API lists openvpn
+PASS: test_parity_packages: package API reports offline bundle availability
+PASS: test_parity_packages: package API shows catalog count, uninstalled state and bundle state
+PASS: test_parity_packages: packages UI lists openvpn
+PASS: test_parity_packages: packages UI mentions offline ISO bundle
+PASS: test_parity_packages: packages UI offers install action
+PASS: test_parity_packages: firmware API check command
+PASS: test_parity_packages: firmware API update command
+PASS: test_parity_packages: firmware UI shows check command
+PASS: test_parity_packages: firmware UI shows check action
+PASS: test_parity_packages: firmware check API returned command status
+PASS: test_parity_packages: firmware check API returned command output
+PASS: test_parity_packages: firmware check API returned command stderr
+PASS: test_parity_packages: firmware check UI redirected with result
+PASS: test_parity_packages: plugin enable installed package from bundle
+PASS: test_parity_packages: plugin enable response marked enabled
+[test_parity_packages] packages newly installed by test: lz4-1.10.0 lzo2-2.10p2 mbedtls-3.6.7 openvpn-2.7.7-mbedtls 
+PASS: test_parity_packages: pkg_info confirms openvpn installed
+PASS: test_parity_packages: package API reports installed and required by enabled plugin
+PASS: test_parity_packages: package remove rejected while plugin enabled
+PASS: test_parity_packages: package remove conflict explains plugin dependency
+PASS: test_parity_packages: plugin disable removed package
+PASS: test_parity_packages: plugin disable response marked disabled
+PASS: test_parity_packages: pkg_info confirms openvpn removed
+PASS: test_parity_packages: audit records plugin enable
+PASS: test_parity_packages: audit records plugin disable
+PASS: test_parity_packages: offline package/plugin lifecycle and firmware check live test complete
+[test_parity_packages] cleanup: removing packages installed by this test: lz4-1.10.0 lzo2-2.10p2 mbedtls-3.6.7
+===== test_parity_squid
+PASS: test_parity_squid: squid plugin disabled before bundle install
+PASS: test_parity_squid: squid plugin enable installed package from bundle
+[test_parity_squid] packages newly installed by test: cyrus-sasl-2.1.28p3 e2fsprogs-1.47.3 gettext-runtime-1.0 gmp-6.3.0p0 heimdal-libs-7.8.0 libiconv-1.19 nettle-4.0p0 openldap-client-2.6.15v0 squid-7.7p0v0-krb5 tdb-1.4.15 
+PASS: test_parity_squid: squid configuration applied
+PASS: test_parity_squid: squid.conf has configured listen port
+PASS: test_parity_squid: squid.conf has blocked domain ACL
+PASS: test_parity_squid: squid.conf denies blocked domain ACL
+PASS: test_parity_squid: squid.conf has allowed client network
+PASS: test_parity_squid: squid -k parse accepted rendered configuration
+PASS: test_parity_squid: service squid is running
+PASS: test_parity_squid: squid is listening on port 18128
+PASS: test_parity_squid: HTTP request through Squid proxy reached local backend
+PASS: test_parity_squid: squid forwarded proxied request to the allowed network
+PASS: test_parity_squid: squid denied blocked domain through ACL
+PASS: test_parity_squid: squid live test complete
+[test_parity_squid] cleanup: removing packages installed by this test: cyrus-sasl-2.1.28p3 e2fsprogs-1.47.3 gettext-runtime-1.0 gmp-6.3.0p0 heimdal-libs-7.8.0 libiconv-1.19 nettle-4.0p0 openldap-client-2.6.15v0 squid-7.7p0v0-krb5 tdb-1.4.15
+===== test_parity_suricata
+PASS: test_parity_suricata: suricata plugin disabled before bundle install
+PASS: test_parity_suricata: suricata plugin enable installed package from bundle
+[test_parity_suricata] packages newly installed by test: bzip2-1.0.8p0 dbip-country-lite-2026.09 gettext-runtime-1.0 jansson-2.15.1 libffi-3.8.0 libiconv-1.19 libmagic-5.48 libmaxminddb-1.14.1 libnet-1.1.6v0 libyaml-0.2.5 lz4-1.10.0 pcre2-10.48 py3-yaml-6.0.3p0 python-3.14.7p0 sqlite3-3.53.2 suricata-7.0.7p0 xz-5.8.4 zstd-1.5.7p0 
+PASS: test_parity_suricata: suricata configuration applied
+PASS: test_parity_suricata: suricata.yaml captures vether0
+PASS: test_parity_suricata: suricata.yaml includes test rule file
+PASS: test_parity_suricata: suricata.yaml configures EVE log
+PASS: test_parity_suricata: suricata -T accepted rendered configuration
+PASS: test_parity_suricata: service suricata is running
+PASS: test_parity_suricata: suricata daemon is running
+[test_parity_suricata] EVE log not written within wait window; daemon is running
+PASS: test_parity_suricata: suricata live test complete
+[test_parity_suricata] cleanup: removing packages installed by this test: bzip2-1.0.8p0 dbip-country-lite-2026.09 gettext-runtime-1.0 jansson-2.15.1 libffi-3.8.0 libiconv-1.19 libmagic-5.48 libmaxminddb-1.14.1 libnet-1.1.6v0 libyaml-0.2.5 lz4-1.10.0 pcre2-10.48 py3-yaml-6.0.3p0 python-3.14.7p0 sqlite3-3.53.2 suricata-7.0.7p0 xz-5.8.4 zstd-1.5.7p0
+===== test_parity_wireless
+PASS: test_parity_wireless: wireless API lists configured radio
+PASS: test_parity_wireless: wireless API redacts PSK
+PASS: test_parity_wireless: wireless UI page renders
+PASS: test_parity_wireless: wireless UI lists radio
+PASS: test_parity_wireless: wireless UI marks stored PSK without showing it
+PASS: test_parity_wireless: config plan includes hostname.wlan0 artifact
+PASS: test_parity_wireless: config plan marks hostname.wlan0 mode 600
+PASS: test_parity_wireless: config plan marks PSK artifact sensitive
+PASS: test_parity_wireless: config plan includes ifconfig create command
+PASS: test_parity_wireless: config plan redacts sensitive ifconfig command carrying PSK
+PASS: test_parity_wireless: rendered hostname.wlan0 is mode 600
+PASS: test_parity_wireless: hostname.wlan0 creates wlan on parent
+PASS: test_parity_wireless: hostname.wlan0 sets SSID
+PASS: test_parity_wireless: hostname.wlan0 carries WPA PSK
+PASS: test_parity_wireless: hostname.wlan0 sets WPA2 protocol
+PASS: test_parity_wireless: hostname.wlan0 enables hostap mode
+PASS: test_parity_wireless: hostname.wlan0 sets band mode
+PASS: test_parity_wireless: hostname.wlan0 sets channel
+PASS: test_parity_wireless: hostname.wlan0 sets country
+PASS: test_parity_wireless: hostname.wlan0 sets txpower
+PASS: test_parity_wireless: hostname.wlan0 sets static IPv4
+PASS: test_parity_wireless: hostname.wlan0 brings interface up
+PASS: test_parity_wireless: rendered hostname.wlan0 artifact and redacted render plan verified
+PASS: test_parity_wireless: invalid channel rejected
+PASS: test_parity_wireless: invalid channel error code present
+PASS: test_parity_wireless: invalid SSID rejected
+PASS: test_parity_wireless: invalid SSID error code present
+PASS: test_parity_wireless: invalid WPA PSK rejected
+PASS: test_parity_wireless: invalid WPA PSK error code present
+PASS: test_parity_wireless: invalid channel, SSID and WPA PSK rejected cleanly
+PASS: test_parity_wireless: wireless API round trip updated description
+PASS: test_parity_wireless: wireless API round trip keeps PSK redacted
+PASS: test_parity_wireless: round trip stored updated radio description
+PASS: test_parity_wireless: round trip preserved stored PSK
+PASS: test_parity_wireless: wireless API round trip with redacted PSK preserves stored secret
+PASS: test_parity_wireless: wireless settings UI form saved
+PASS: test_parity_wireless: wireless radio UI form added wlan1
+PASS: test_parity_wireless: wireless API lists UI-added radio
+PASS: test_parity_wireless: wireless API shows UI-added SSID
+PASS: test_parity_wireless: wireless API redacts UI-added PSK
+PASS: test_parity_wireless: wireless UI lists added radio
+PASS: test_parity_wireless: wireless UI shows added security mode
+PASS: test_parity_wireless: rendered hostname.wlan1 is mode 600
+PASS: test_parity_wireless: hostname.wlan1 creates wlan on second parent
+PASS: test_parity_wireless: hostname.wlan1 sets SSID
+PASS: test_parity_wireless: hostname.wlan1 carries mixed-mode PSK
+PASS: test_parity_wireless: hostname.wlan1 sets WPA1/WPA2 protocols
+PASS: test_parity_wireless: hostname.wlan1 sets 5 GHz mode
+PASS: test_parity_wireless: hostname.wlan1 sets 5 GHz channel
+PASS: test_parity_wireless: hostname.wlan1 sets static IPv4
+PASS: test_parity_wireless: wireless hostap control-plane live test complete
+===== test_pf
+[test_pf] opnrsd apply (pf_allow.toml) succeeded
+PASS: test_pf: PF kernel filter anchor contains live-allow rule
+PASS: test_pf: PF filter anchor has implicit default-deny
+PASS: test_pf: PF loaded SSH guard rule
+PASS: test_pf: PF is enabled in kernel
+[test_pf] opnrsd apply (pf_deny.toml) succeeded
+PASS: test_pf: PF loaded updated ruleset: disabled rule removed
+PASS: test_pf: default-deny still loaded
+PASS: test_pf: pf apply/load verification complete (external probe: scripts/lab/live/pf_external.sh from workstation)
+===== test_pflow
+[test_pflow] opnrsd apply (pflow.toml) succeeded
+PASS: test_pflow: pf filter rule contains pflow state option
+PASS: test_pflow: pflow0 interface exists
+PASS: test_pflow: pflow0 flow destination configured
+PASS: test_pflow: pflow0 uses IPFIX (10)
+PASS: test_pflow: pflow0 flow source configured
+PASS: test_pflow: pflow live test complete
+===== test_proxies
+[test_proxies] opnrsd apply (proxies.toml) succeeded
+PASS: test_proxies: service ftpproxy is running
+PASS: test_proxies: service tftpproxy is running
+PASS: test_proxies: ftp-proxy flags in rc.conf.local
+PASS: test_proxies: tftp-proxy flags in rc.conf.local
+PASS: test_proxies: PF proxies anchor has FTP divert rule
+PASS: test_proxies: PF proxies anchor has TFTP divert rule
+PASS: test_proxies: tftp-proxy bound UDP 127.0.0.1:16969
+PASS: test_proxies: FTP/TFTP proxy daemons live apply/pf-anchor test complete
+===== test_rad
+[test_rad] opnrsd apply (rad.toml) succeeded
+PASS: test_rad: service rad is running
+PASS: test_rad: rad.conf generated
+PASS: test_rad: rad live apply/start test complete (SLAAC client needs peer VM, see docs/MULTI_VM_LAB.md)
+===== test_relayd
+[test_relayd] opnrsd apply (relayd.toml) succeeded
+PASS: test_relayd: service relayd is running
+PASS: test_relayd: HTTP request relayed through relayd
+PASS: test_relayd: relayctl shows liveweb relay
+PASS: test_relayd: relayd live apply/relay test complete
+===== test_rip
+[test_rip] opnrsd apply (rip.toml) succeeded
+PASS: test_rip: service ripd is running
+PASS: test_rip: ripctl shows vether0 interface
+PASS: test_rip: service route6d is running
+PASS: test_rip: service route6d is running
+PASS: test_rip: route6d ServiceSpec flags applied
+PASS: test_rip: RIP/RIPng live apply/control test complete
+===== test_sasyncd
+[test_sasyncd] opnrsd apply (sasyncd.toml) succeeded
+PASS: test_sasyncd: service sasyncd is running
+PASS: test_sasyncd: service iked is running
+PASS: test_sasyncd: sasyncd.conf is private 0600
+PASS: test_sasyncd: sasyncd.conf targets iked control
+PASS: test_sasyncd: sasyncd live apply/start test complete
+===== test_schedule
+[test_schedule] opnrsd apply (schedule.toml) succeeded
+PASS: test_schedule: scheduled rule initially in anchor before scheduler tick
+PASS: test_schedule: scheduler removed inactive scheduled rule from kernel anchor
+PASS: test_schedule: anchor file rewritten without inactive scheduled rule
+PASS: test_schedule: unscheduled SSH guard rule preserved
+PASS: test_schedule: default-deny rule preserved
+PASS: test_schedule: schedule reload audited
+PASS: test_schedule: schedule enforcement live test complete
+===== test_service_control
+2026-12-17T18:09:10.191487Z  INFO opnrsd: initializing OPNrs configuration root=/tmp/opnrs-svc-live config=/tmp/opnrs-svc-live/etc/opnrs/config.toml force=false
+2026-12-17T18:09:10.219317Z  INFO opnrsd: created initial administrator admin_user=admin generated_password=false
+2026-12-17T18:09:10.223962Z  INFO opnrs_config::store: saved configuration event="config.saved" path=/tmp/opnrs-svc-live/etc/opnrs/config.toml revision_id=20261217T180910223Z-jyoErA version=1 bytes=6318
+2026-12-17T18:09:10.223986Z  INFO opnrsd: configuration saved config=/tmp/opnrs-svc-live/etc/opnrs/config.toml hostname=svc listen=127.0.0.1:18095
+PASS: test_service_control: API service restart response
+PASS: test_service_control: API service restart action
+PASS: test_service_control: pflogd still running after API restart
+PASS: test_service_control: API lists enabled service pflogd
+PASS: test_service_control: API marks pf as managed service
+PASS: test_service_control: service control API live test complete
+===== test_shaper
+[test_shaper] opnrsd apply (shaper.toml) succeeded
+PASS: test_shaper: PF filter anchor has shaped rule
+PASS: test_shaper: PF rule renders set delay
+PASS: test_shaper: PF rule renders set prio
+PASS: test_shaper: PF rule references state limiter
+PASS: test_shaper: PF rule references source limiter
+PASS: test_shaper: state limiter id 1 loaded in kernel
+PASS: test_shaper: source limiter id 2 loaded in kernel
+PASS: test_shaper: pf.conf defines state limiter
+PASS: test_shaper: pf.conf defines source limiter
+PASS: test_shaper: traffic shaping live test complete
+===== test_smtpd
+[test_smtpd] opnrsd apply (smtpd.toml) succeeded
+PASS: test_smtpd: service smtpd is running
+PASS: test_smtpd: smtpd.conf generated listener
+PASS: test_smtpd: smtpd returned SMTP banner
+PASS: test_smtpd: smtpd banner uses configured hostname
+PASS: test_smtpd: smtpd live apply/SMTP banner test complete
+===== test_snmpd
+[test_snmpd] opnrsd apply (snmpd.toml) succeeded
+PASS: test_snmpd: service snmpd is running
+PASS: test_snmpd: snmpd.conf is private 0600
+PASS: test_snmpd: snmpd.conf generated community
+PASS: test_snmpd: snmpd.conf generated custom OID
+PASS: test_snmpd: snmpd answered SNMPv2c query for custom OID
+PASS: test_snmpd: snmpd answered SNMPv3 authPriv query
+PASS: test_snmpd: snmpd live apply/query test complete
+===== test_syslog
+[test_syslog] opnrsd apply (syslog.toml) succeeded
+PASS: test_syslog: syslog.conf has filter
+PASS: test_syslog: syslog.conf remote UDP destination
+PASS: test_syslog: service syslogd is running
+PASS: test_syslog: rc.conf.local sets syslogd flags
+PASS: test_syslog: syslog live test complete
+===== test_unbound
+[test_unbound] opnrsd apply (unbound.toml) succeeded
+PASS: test_unbound: service unbound is running
+PASS: test_unbound: unbound answered live local override
+PASS: test_unbound: unbound live apply/query test complete
+===== test_unwind
+[test_unwind] opnrsd apply (unwind.toml) succeeded
+PASS: test_unwind: service unbound is running
+PASS: test_unwind: service unwind is running
+PASS: test_unwind: unwind.conf generated forwarder
+PASS: test_unwind: unwind.conf generated blocklist reference
+unwind(ok)
+unwind(ok)
+PASS: test_unwind: unwindctl reports forwarder resolver ready
+PASS: test_unwind: unwind.conf generated forced forwarder rule
+PASS: test_unwind: unwind resolved local override through forced forwarder
+PASS: test_unwind: unwind refused blocklisted domain
+PASS: test_unwind: unwind blocklist artifact generated
+PASS: test_unwind: unwind live apply/forward/blocklist test complete
+===== test_visibility
+[test_visibility] opnrsd apply (visibility.toml) succeeded
+PASS: test_visibility: API lists live pf table
+PASS: test_visibility: API shows table entries from kernel
+PASS: test_visibility: API table add response
+PASS: test_visibility: kernel table contains added entry
+PASS: test_visibility: API table delete response
+PASS: test_visibility: pf table add/delete reached the kernel
+PASS: test_visibility: API states response
+PASS: test_visibility: API state kill by address
+PASS: test_visibility: API neighbor response
+PASS: test_visibility: API activity uses real uptime
+PASS: test_visibility: API packet capture returns live packets
+PASS: test_visibility: API firewall log read succeeds
+PASS: test_visibility: API system log viewer reads whitelisted log
+PASS: test_visibility: firewall visibility live test complete
+===== test_wan_types
+[test_wan_types] opnrsd apply (wan_types.toml) succeeded
+PASS: test_wan_types: IP alias present on vether0
+PASS: test_wan_types: hostname.if contains alias line
+PASS: test_wan_types: pppoe0 interface exists
+PASS: test_wan_types: pppoe0 attached to em0
+PASS: test_wan_types: gif0 tunnel interface exists
+PASS: test_wan_types: vxlan0 tunnel interface exists
+PASS: test_wan_types: vxlan0 has vnetid 42
+PASS: test_wan_types: tunnel/PPPoE hostname files written
+PASS: test_wan_types: hostname.pppoe0 mode 0600 (contains auth key)
+PASS: test_wan_types: WAN/virtual interface live test complete
+===== test_wireguard
+[test_wireguard] opnrsd apply (wireguard.toml) succeeded
+PASS: test_wireguard: wireguard live interface has configured peer
+PASS: test_wireguard: wireguard live interface listen port applied
+PASS: test_wireguard: wireguard live interface address applied
+PASS: test_wireguard: wireguard live apply/ifconfig test complete
+===== summary
+passed=57 failed=0

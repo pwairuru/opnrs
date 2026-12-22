@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Edit Static Route{% endblock %}
+{% block content %}
+<form method="post" action="/interfaces/routes/edit/{{ id }}" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Edit Static Route: <span class="mono">{{ network }}</span></h2></div>
+  <div class="panel-body">
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="network">Destination network (CIDR)</label>
+        <input class="form-control mono" type="text" id="network" name="network" value="{{ network }}" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="gateway">Gateway</label>
+        <select class="form-control" id="gateway" name="gateway" required>
+          {% for g in gateways %}<option value="{{ g }}"{% if g.as_str() == gateway.as_str() %} selected{% endif %}>{{ g }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="rtable">Routing table</label>
+        <select class="form-control" id="rtable" name="rtable">
+          <option value=""{% if rtable.is_empty() %} selected{% endif %}>Default (use gateway routing table)</option>
+          <option value="0"{% if rtable.as_str() == "0" %} selected{% endif %}>0 - default table</option>
+          {% for r in rdomains %}<option value="{{ r.id }}"{% if r.selected %} selected{% endif %}>{{ r.id }} - {{ r.name }}</option>{% endfor %}
+        </select>
+        <div class="form-help">Optional route table for this route (<span class="mono">route -T N</span>).</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="description">Description</label>
+        <input class="form-control" type="text" id="description" name="description" value="{{ description }}" maxlength="128">
+      </div>
+      <div class="form-group">
+        <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enabled</span></label>
+      </div>
+    </div>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save changes</button>
+    <a class="btn btn-default" href="/interfaces/routes">Cancel</a>
+  </div>
+</form>
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}NTP{% endblock %}
+{% block content %}
+<form method="post" action="/services/ntp" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Network Time (ntpd)</h2></div>
+  <div class="panel-body">
+    <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enable NTP daemon</span></label>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="servers">Time servers (one per line)</label>
+        <textarea class="form-control mono" id="servers" name="servers" rows="4" placeholder="0.pool.ntp.org&#10;1.pool.ntp.org">{{ servers }}</textarea>
+        <div class="form-help">Each entry is rendered as <span class="mono">servers &lt;host&gt;</span>.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="listen">Listen addresses (one per line)</label>
+        <textarea class="form-control mono" id="listen" name="listen" rows="4" placeholder="*">{{ listen }}</textarea>
+        <div class="form-help">Use <span class="mono">*</span> for all addresses.</div>
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="constraints">HTTPS time constraints (one per line)</label>
+        <textarea class="form-control mono" id="constraints" name="constraints" rows="2" placeholder="https://www.google.com/">{{ constraints }}</textarea>
+      </div>
+    </div>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save settings</button>
+  </div>
+</form>
+{% endblock %}

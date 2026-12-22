@@ -1,0 +1,54 @@
+[test_ha_failover_sasyncd] copying /run/media/wairuru/filos/projects/opnrs/scripts/lab/multi-vpn to /tmp/opnrs-multi-vpn.3d430dcd3a7a08b7 on gateway and peer
+[test_ha_failover_sasyncd] ===== CARP failover phase =====
+[multi-vpn:gw] backup snapshot saved in /tmp/opnrs-multi-vpn-state/backup
+[multi-vpn:peer] backup snapshot saved in /tmp/opnrs-multi-vpn-peer-state/backup
+[multi-vpn:peer] created interface carp0
+PASS: test_ha_failover_sasyncd: peer carp0 becomes MASTER before gateway applies HA config
+[multi-vpn:gw] opnrsd apply (ha_failover.toml) succeeded
+PASS: test_ha_failover_sasyncd: gateway carp0 is MASTER after opnrsd HA apply
+PASS: test_ha_failover_sasyncd: gateway carp0 has VHID 100
+PASS: test_ha_failover_sasyncd: gateway carp0 is attached to transit parent em3
+PASS: test_ha_failover_sasyncd: gateway carp0 carries shared VIP 10.30.0.100
+PASS: test_ha_failover_sasyncd: gateway hostname.carp0 has VHID 100
+PASS: test_ha_failover_sasyncd: gateway hostname.carp0 has advskew 10
+PASS: test_ha_failover_sasyncd: gateway CARP preemption enabled by HA plugin
+PASS: test_ha_failover_sasyncd: gateway HA pf anchor allows proto carp
+PASS: test_ha_failover_sasyncd: peer carp0 transitions to BACKUP when gateway preempts
+PASS: test_ha_failover_sasyncd: peer pings CARP VIP 10.30.0.100 owned by gateway MASTER
+PASS: test_ha_failover_sasyncd: peer carp0 transitions to MASTER when gateway carp0 goes down
+PASS: test_ha_failover_sasyncd: gateway carp0 is no longer MASTER after forced down
+PASS: test_ha_failover_sasyncd: gateway carp0 returns to MASTER when brought back up with preemption
+PASS: test_ha_failover_sasyncd: peer carp0 returns to BACKUP after gateway preemption
+[multi-vpn:peer] original system state restored
+[multi-vpn:gw] original system state restored
+PASS: test_ha_failover_sasyncd: CARP MASTER/BACKUP failover transitions complete
+[test_ha_failover_sasyncd] ===== sasyncd + IPsec phase =====
+[multi-vpn:gw] backup snapshot saved in /tmp/opnrs-multi-vpn-state/backup
+[multi-vpn:peer] backup snapshot saved in /tmp/opnrs-multi-vpn-peer-state/backup
+net.inet.carp.preempt: 0 -> 1
+PASS: test_ha_failover_sasyncd: gateway manual carp0 is MASTER before sasyncd apply
+[multi-vpn:peer] created interface carp0
+iked(ok)
+[multi-vpn:peer] started service iked with flags '-f /tmp/opnrs-multi-vpn-peer/iked.conf'
+sasyncd(ok)
+[multi-vpn:peer] started service sasyncd with flags '-c /tmp/opnrs-multi-vpn-peer/sasyncd.conf'
+PASS: test_ha_failover_sasyncd: peer carp0 is BACKUP while gateway is MASTER
+PASS: test_ha_failover_sasyncd: peer service sasyncd is running
+PASS: test_ha_failover_sasyncd: peer service iked is running
+PASS: test_ha_failover_sasyncd: peer sasyncd.conf runs control none for receive-only SA sync
+[multi-vpn:gw] opnrsd apply (sasyncd_live.toml) succeeded
+PASS: test_ha_failover_sasyncd: gateway service iked is running
+PASS: test_ha_failover_sasyncd: gateway service sasyncd is running
+PASS: test_ha_failover_sasyncd: rendered sasyncd.conf lists peer 10.30.0.2
+PASS: test_ha_failover_sasyncd: rendered sasyncd.conf tracks carp0
+PASS: test_ha_failover_sasyncd: rendered sasyncd.conf controls iked
+PASS: test_ha_failover_sasyncd: sasyncd.conf is private 0600
+PASS: test_ha_failover_sasyncd: gateway sasyncd-controlled iked establishes IKEv2 SA to peer
+PASS: test_ha_failover_sasyncd: gateway pings peer loopback through sasyncd-controlled IKEv2 SA
+PASS: test_ha_failover_sasyncd: peer backup kernel SAD contains IPsec SA synchronized by sasyncd
+PASS: test_ha_failover_sasyncd: peer carp0 becomes MASTER during sasyncd failover
+PASS: test_ha_failover_sasyncd: gateway carp0 becomes MASTER again after sasyncd failover
+[multi-vpn:peer] original system state restored
+[multi-vpn:gw] original system state restored
+PASS: test_ha_failover_sasyncd: sasyncd + IPsec control-plane phase complete
+PASS: test_ha_failover_sasyncd: HA CARP failover and sasyncd live multi-VM suite complete

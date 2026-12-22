@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Edit VLAN{% endblock %}
+{% block content %}
+<form method="post" action="/interfaces/vlans/edit/{{ id }}" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Edit VLAN: <span class="mono">{{ device }}</span></h2></div>
+  <div class="panel-body">
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="device">VLAN device</label>
+        <input class="form-control mono" type="text" id="device" name="device" value="{{ device }}" required maxlength="15" pattern="(vlan|svlan)[0-9]+">
+        <div class="form-help"><span class="mono">vlanN</span> for 802.1Q, <span class="mono">svlanN</span> for 802.1ad.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="parent">Parent interface</label>
+        <select class="form-control" id="parent" name="parent" required>
+          {% for p in parents %}<option value="{{ p }}"{% if p.as_str() == parent.as_str() %} selected{% endif %}>{{ p }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="tag">VLAN tag (1&ndash;4094)</label>
+        <input class="form-control mono" type="number" id="tag" name="tag" min="1" max="4094" value="{{ tag }}" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="description">Description</label>
+        <input class="form-control" type="text" id="description" name="description" value="{{ description }}" maxlength="128">
+      </div>
+    </div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="rxprio">Receive priority (rxprio)</label>
+        <select class="form-control" id="rxprio" name="rxprio">
+          <option value=""{% if rxprio.is_empty() %} selected{% endif %}>Unset (default)</option>
+          <option value="packet"{% if rxprio.as_str() == "packet" %} selected{% endif %}>packet</option>
+          <option value="outer"{% if rxprio.as_str() == "outer" %} selected{% endif %}>outer</option>
+          <option value="0"{% if rxprio.as_str() == "0" %} selected{% endif %}>0</option>
+          <option value="1"{% if rxprio.as_str() == "1" %} selected{% endif %}>1</option>
+          <option value="2"{% if rxprio.as_str() == "2" %} selected{% endif %}>2</option>
+          <option value="3"{% if rxprio.as_str() == "3" %} selected{% endif %}>3</option>
+          <option value="4"{% if rxprio.as_str() == "4" %} selected{% endif %}>4</option>
+          <option value="5"{% if rxprio.as_str() == "5" %} selected{% endif %}>5</option>
+          <option value="6"{% if rxprio.as_str() == "6" %} selected{% endif %}>6</option>
+          <option value="7"{% if rxprio.as_str() == "7" %} selected{% endif %}>7</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="txprio">Transmit priority (txprio)</label>
+        <select class="form-control" id="txprio" name="txprio">
+          <option value=""{% if txprio.is_empty() %} selected{% endif %}>Unset (default)</option>
+          <option value="packet"{% if txprio.as_str() == "packet" %} selected{% endif %}>packet</option>
+          <option value="0"{% if txprio.as_str() == "0" %} selected{% endif %}>0</option>
+          <option value="1"{% if txprio.as_str() == "1" %} selected{% endif %}>1</option>
+          <option value="2"{% if txprio.as_str() == "2" %} selected{% endif %}>2</option>
+          <option value="3"{% if txprio.as_str() == "3" %} selected{% endif %}>3</option>
+          <option value="4"{% if txprio.as_str() == "4" %} selected{% endif %}>4</option>
+          <option value="5"{% if txprio.as_str() == "5" %} selected{% endif %}>5</option>
+          <option value="6"{% if txprio.as_str() == "6" %} selected{% endif %}>6</option>
+          <option value="7"{% if txprio.as_str() == "7" %} selected{% endif %}>7</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="rdomain">Routing domain</label>
+        <select class="form-control" id="rdomain" name="rdomain">
+          <option value=""{% if rdomain.is_empty() || rdomain.as_str() == "0" %} selected{% endif %}>Default routing domain (0)</option>
+          {% for r in rdomains %}<option value="{{ r.id }}"{% if r.selected %} selected{% endif %}>{{ r.id }} - {{ r.name }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="form-grid">
+      {% include "partials/ip_fields.html" %}
+    </div>
+    <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enabled</span></label>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save changes</button>
+    <a class="btn btn-default" href="/interfaces/vlans">Cancel</a>
+  </div>
+</form>
+{% endblock %}

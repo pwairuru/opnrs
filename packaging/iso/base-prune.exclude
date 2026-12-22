@@ -1,0 +1,52 @@
+# Paths removed from the official base80.tgz before building the OPNrs ISO.
+# Relative to the root of the base set. Globs are evaluated by the build
+# script with the shell; one path per line.
+#
+# Removing the compiler, LLVM, linker and kernel/userland relink data drops
+# about 670 MiB of uncompressed files that a firewall/router appliance does
+# not need. The custom OPNRS kernel is installed as bsd and bsd.mp instead of
+# being relinked from usr/share/relink/kernel.tgz. The firmware tooling
+# (fw_update and firmware_patterns) and the firmware files shipped in
+# /etc/firmware are kept so unknown hardware can still fetch firmware.
+usr/share/relink
+usr/bin/c++
+usr/bin/cc
+usr/bin/clang
+usr/bin/clang++
+usr/bin/clang-cpp
+usr/bin/cpp
+usr/lib/libLLVM.so.*
+usr/lib/clang
+usr/lib/libLTO.so*
+usr/lib/libRemarks.so*
+usr/bin/ld
+usr/bin/ld.lld
+usr/bin/ld.bfd
+usr/bin/ar
+usr/bin/ranlib
+usr/bin/strip
+usr/bin/clang-scan-deps
+usr/bin/lldb
+usr/bin/lldb-server
+usr/bin/llvm-*
+# Sound userspace and its rc script are not needed on a headless firewall.
+usr/bin/sndiod
+usr/bin/sndioctl
+usr/bin/aucat
+usr/bin/cdio
+usr/bin/midicat
+usr/bin/mixerctl
+usr/lib/libsndio.so.*
+usr/lib/pkgconfig/sndio.pc
+etc/rc.d/sndiod
+# Host virtual-machine manager is not used on a firewall/router appliance.
+usr/sbin/vmd
+usr/sbin/vmctl
+etc/rc.d/vmd
+# OSS audio compatibility and console mouse daemon.
+usr/bin/audioctl
+usr/lib/libossaudio.*
+usr/sbin/wsmoused
+etc/rc.d/wsmoused
+# Manual pages are documentation only and add ~46 MiB uncompressed to the image.
+usr/share/man

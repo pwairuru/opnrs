@@ -1,0 +1,50 @@
+[test_openvpn_live] copying /run/media/wairuru/filos/projects/opnrs/scripts/lab/multi-vpn to /tmp/opnrs-multi-vpn.5ff2fb1cc8513160 on gateway and peer
+[multi-vpn:gw] backup snapshot saved in /tmp/opnrs-multi-vpn-state/backup
+[multi-vpn:peer] backup snapshot saved in /tmp/opnrs-multi-vpn-peer-state/backup
+[multi-vpn:gw] recorded 7 installed packages
+[multi-vpn:peer] recorded 7 installed packages
+[multi-vpn:gw] OpenVPN installed through /api/v1/plugins/openvpn/enable
+PASS: test_openvpn_live: openvpn package installed on gateway through OPNrs plugin enable API
+PASS: test_openvpn_live: gateway openvpn binary is present at /usr/local/sbin/openvpn
+[multi-vpn:peer] installing openvpn from offline bundle files: lz4-1.10.0.tgz lzo2-2.10p2.tgz mbedtls-3.6.7.tgz openvpn-2.7.7-mbedtls.tgz
+The following new rcscripts were installed: /etc/rc.d/openvpn
+See rcctl(8) for details.
+New and changed readme(s):
+	/usr/local/share/doc/pkg-readmes/openvpn
+[multi-vpn:peer] installed bundle package openvpn
+PASS: test_openvpn_live: openvpn installed on peer from copied offline bundle
+[multi-vpn:gw] generated OpenVPN test PKI in /etc/opnrs/openvpn-lab/pki
+[multi-vpn:gw] opnrsd apply (openvpn.toml) succeeded
+PASS: test_openvpn_live: gateway service opnrs_openvpn_labserver is running
+PASS: test_openvpn_live: rendered OpenVPN server config uses server mode
+PASS: test_openvpn_live: rendered OpenVPN server config declares tunnel network 10.40.9.0/24
+PASS: test_openvpn_live: rendered OpenVPN server config enables TLS server
+PASS: test_openvpn_live: generated rc.d service /etc/rc.d/opnrs_openvpn_labserver exists and is executable
+PASS: test_openvpn_live: gateway OpenVPN server is listening on UDP/1194
+PASS: test_openvpn_live: gateway OpenVPN server process is running with generated config
+2026-12-20 23:39:15 DEPRECATED OPTION: --persist-key option ignored. Keys are now always persisted across restarts. 
+[multi-vpn:peer] OpenVPN client started with pid 74515
+PASS: test_openvpn_live: peer OpenVPN client log reports Initialization Sequence Completed
+PASS: test_openvpn_live: peer tun3 received an address from 10.40.9.0/24
+[test_openvpn_live] peer OpenVPN tunnel address: 10.40.9.2
+PASS: test_openvpn_live: gateway pings peer OpenVPN tunnel address 10.40.9.2
+PASS: test_openvpn_live: peer pings gateway OpenVPN tunnel address 10.40.9.1
+[test_openvpn_live] gateway OpenVPN syslog lines: /var/log/daemon:Dec 20 22:09:13 opnrs openvpn[52786]: opnrs-peer.lab.test/udp4:10.30.0.2:3305 MULTI: primary virtual IP for opnrs-peer.lab.test/udp4:10.30.0.2:3305: 10.40.9.2
+/var/log/daemon:Dec 20 22:09:13 opnrs openvpn[52786]: opnrs-peer.lab.test/udp4:10.30.0.2:3305 SENT CONTROL [opnrs-peer.lab.test]: 'PUSH_REPLY,route-gateway 10.40.9.1,topology subnet,ping 10,ping-restart 120,ifconfig 10.40.9.2 255.255.255.0,peer-id 0,cipher AES-256-GCM,protocol-flags cc-exit tls-ekm dyn-tls-crypt aead-epoch,tun-mtu 1500' (status=1)
+/var/log/daemon:Dec 20 22:09:14 opnrs openvpn[52786]: opnrs-peer.lab.test/udp4:10.30.0.2:3305 Data Channel: cipher 'AES-256-GCM', peer-id: 0
+/var/log/daemon:Dec 20 22:09:14 opnrs openvpn[52786]: opnrs-peer.lab.test/udp4:10.30.0.2:3305 Timers: ping 10, ping-restart 240
+/var/log/daemon:Dec 20 22:09:14 opnrs openvpn[52786]: opnrs-peer.lab.test/udp4:10.30.0.2:3305 Protocol options: protocol-flags cc-exit tls-ekm dyn-tls-crypt aead-epoch
+PASS: test_openvpn_live: gateway syslog contains OpenVPN server log lines
+PASS: test_openvpn_live: OpenVPN live server/client tunnel complete
+[multi-vpn:peer] original system state restored
+[multi-vpn:gw] original system state restored
+[multi-vpn:gw] removing packages installed during test: lz4-1.10.0 lzo2-2.10p2 mbedtls-3.6.7 openvpn-2.7.7-mbedtls
+[multi-vpn:gw] removed package openvpn-2.7.7-mbedtls
+[multi-vpn:gw] removed package lz4-1.10.0
+[multi-vpn:gw] removed package lzo2-2.10p2
+[multi-vpn:gw] removed package mbedtls-3.6.7
+[multi-vpn:peer] removing packages installed during test: lz4-1.10.0 lzo2-2.10p2 mbedtls-3.6.7 openvpn-2.7.7-mbedtls
+[multi-vpn:peer] removed package openvpn-2.7.7-mbedtls
+[multi-vpn:peer] removed package lz4-1.10.0
+[multi-vpn:peer] removed package lzo2-2.10p2
+[multi-vpn:peer] removed package mbedtls-3.6.7

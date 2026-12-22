@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Aliases{% endblock %}
+{% block content %}
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Aliases</h2></div>
+  <div class="panel-body flush">
+    {% if rows.len() == 0 %}
+    <div class="empty-state">No aliases defined. Aliases become pf(4) tables (addresses/networks) or inline port lists (ports).</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Name</th><th>Type</th><th>Content</th><th>Description</th><th>Status</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for a in rows %}
+      <tr>
+        <td class="mono"><strong>{{ a.name }}</strong></td>
+        <td><span class="badge badge-muted">{{ a.kind }}</span></td>
+        <td class="mono">{{ a.content }}</td>
+        <td>{{ a.description }}</td>
+        <td>{% if a.enabled %}<span class="badge badge-success">enabled</span>{% else %}<span class="badge badge-muted">disabled</span>{% endif %}</td>
+        <td class="table-actions">
+          <a class="btn btn-default btn-xs" href="/firewall/aliases/{{ a.id }}/edit">Edit</a>
+          <form method="post" action="/firewall/aliases/{{ a.id }}/delete" class="inline-form js-confirm" data-confirm="Delete alias {{ a.name }}? Rules referencing it will become invalid.">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+</div>
+
+<form method="post" action="/firewall/aliases" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Add Alias</h2></div>
+  <div class="panel-body">
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="name">Name</label>
+        <input class="form-control mono" type="text" id="name" name="name" required maxlength="31" pattern="[A-Za-z][A-Za-z0-9_]{0,30}" placeholder="LAN_NET">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="kind">Type</label>
+        <select class="form-control" id="kind" name="kind">
+          <option value="host">Host(s)</option>
+          <option value="network" selected>Network(s)</option>
+          <option value="port">Port(s)</option>
+          <option value="url">URL table</option>
+          <option value="geoip">GeoIP country codes</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="description">Description</label>
+        <input class="form-control" type="text" id="description" name="description" maxlength="128">
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="content">Content (one entry per line)</label>
+        <textarea class="form-control mono" id="content" name="content" rows="4" required placeholder="192.168.1.0/24"></textarea>
+        <div class="form-help">Hosts: IP or DNS name &middot; Networks: CIDR &middot; Ports: port or start:end &middot; URL: http(s) URL &middot; GeoIP: ISO alpha-2 country codes such as US or DE</div>
+      </div>
+    </div>
+    <label class="form-check"><input type="checkbox" name="enabled" value="1" checked><span>Enabled</span></label>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Add alias</button>
+  </div>
+</form>
+{% endblock %}

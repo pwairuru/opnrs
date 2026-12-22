@@ -1,0 +1,217 @@
+# Multi-VM live lab fixture: DHCP on LAN, WAN to DMZ port forward, outbound
+# NAT on em0, and explicit LAN to DMZ isolation.  em0 is management/WAN and
+# is not listed in network.interfaces so apply never reconfigures it.
+
+[[firewall.rules]]
+id = "multi-ssh"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em0"
+family = "inet"
+protocol = "tcp"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "port", value = 22 } }
+state = "keep"
+log = true
+quick = true
+label = "multi-ssh"
+description = "keep lab management SSH reachable"
+
+[[firewall.rules]]
+id = "multi-out"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "em0"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "multi-out"
+description = "allow gateway outbound management traffic"
+
+[[firewall.rules]]
+id = "multi-dhcp-in"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em1"
+family = "inet"
+protocol = "udp"
+source = { address = { type = "any" }, port = { type = "port", value = 68 } }
+destination = { address = { type = "any" }, port = { type = "port", value = 67 } }
+state = "keep"
+quick = true
+label = "multi-dhcp-in"
+description = "allow DHCP client requests on LAN"
+
+[[firewall.rules]]
+id = "multi-dhcp-out"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "em1"
+family = "inet"
+protocol = "udp"
+source = { address = { type = "any" }, port = { type = "port", value = 67 } }
+destination = { address = { type = "any" }, port = { type = "port", value = 68 } }
+state = "keep"
+quick = true
+label = "multi-dhcp-out"
+description = "allow DHCP server replies on LAN"
+
+[[firewall.rules]]
+id = "multi-lan-ping"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em1"
+family = "inet"
+protocol = "icmp"
+source = { address = { type = "network", value = "10.10.0.0/24" }, port = { type = "any" } }
+destination = { address = { type = "host", value = "10.10.0.1" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "multi-lan-ping"
+description = "allow LAN clients to ping the gateway LAN address"
+
+[[firewall.rules]]
+id = "multi-lan-dmz-block"
+enabled = true
+action = "block"
+direction = "in"
+interface = "em1"
+family = "inet"
+protocol = "any"
+source = { address = { type = "network", value = "10.10.0.0/24" }, port = { type = "any" } }
+destination = { address = { type = "network", value = "10.20.0.0/24" }, port = { type = "any" } }
+state = "none"
+quick = true
+label = "multi-lan-dmz-block"
+description = "isolate LAN clients from the DMZ"
+
+[[firewall.rules]]
+id = "multi-lan-wan"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em1"
+family = "inet"
+protocol = "any"
+source = { address = { type = "network", value = "10.10.0.0/24" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "multi-lan-wan"
+description = "allow LAN clients to route to WAN with outbound NAT"
+
+[[firewall.rules]]
+id = "multi-wan-dmz-http"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em0"
+family = "inet"
+protocol = "tcp"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "host", value = "10.20.0.10" }, port = { type = "port", value = 80 } }
+state = "keep"
+quick = true
+label = "multi-wan-dmz-http"
+description = "allow port-forwarded HTTP to the DMZ server"
+
+[[firewall.rules]]
+id = "multi-wan-dmz-out"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "em2"
+family = "inet"
+protocol = "tcp"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "host", value = "10.20.0.10" }, port = { type = "port", value = 80 } }
+state = "keep"
+quick = true
+label = "multi-wan-dmz-out"
+description = "allow translated port-forward sessions out to the DMZ server"
+
+[[firewall.rules]]
+id = "multi-dmz-http-in"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em2"
+family = "inet"
+protocol = "tcp"
+source = { address = { type = "host", value = "10.20.0.10" }, port = { type = "port", value = 80 } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "multi-dmz-http-in"
+description = "allow DMZ HTTP backend replies for port-forwarded sessions"
+
+[[network.interfaces]]
+name = "em1"
+enabled = true
+ipv4 = { mode = "static", address = "10.10.0.1", subnet_bits = 24 }
+ipv6 = { mode = "none" }
+
+[[network.interfaces]]
+name = "em2"
+enabled = true
+ipv4 = { mode = "static", address = "10.20.0.1", subnet_bits = 24 }
+ipv6 = { mode = "none" }
+
+[[network.interfaces]]
+name = "em3"
+enabled = true
+ipv4 = { mode = "static", address = "10.30.0.1", subnet_bits = 24 }
+ipv6 = { mode = "none" }
+
+[dhcp]
+enabled = true
+authoritative = true
+default_lease_time = 600
+max_lease_time = 1200
+
+[[dhcp.interfaces]]
+interface = "em1"
+subnet = "10.10.0.0"
+subnet_bits = 24
+range_start = "10.10.0.100"
+range_end = "10.10.0.200"
+routers = ["10.10.0.1"]
+dns_servers = ["10.10.0.1"]
+domain = "multi.test"
+description = "multi lab LAN DHCP pool"
+
+[nat]
+mode = "manual"
+
+[[nat.port_forwards]]
+id = "multi-wan-http"
+enabled = true
+interface = "em0"
+family = "inet"
+protocol = "tcp"
+source = { type = "any" }
+destination = { type = "host", value = "192.168.100.144" }
+destination_port = 8080
+redirect_target = "10.20.0.10"
+redirect_port = 80
+description = "publish DMZ HTTP server on gateway WAN port 8080"
+
+[[nat.outbound]]
+id = "multi-outbound-em0"
+enabled = true
+interface = "em0"
+family = "inet"
+protocol = "any"
+source = { address = { type = "network", value = "10.10.0.0/24" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+target = { interface_address = "em0" }
+static_port = false
+description = "source NAT LAN clients to the gateway WAN address"

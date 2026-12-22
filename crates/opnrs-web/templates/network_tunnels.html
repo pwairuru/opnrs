@@ -1,0 +1,224 @@
+{% extends "base.html" %}
+{% block title %}Tunnels{% endblock %}
+{% block content %}
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Tunnel Interfaces</h2></div>
+  <div class="panel-body flush">
+    {% if rows.len() == 0 %}
+    <div class="empty-state">No tunnel interfaces configured.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Device</th><th>Kind</th><th>Mode</th><th>Local</th><th>Remote</th><th>Parent</th><th>VXLAN</th><th>Endpoints</th><th>TTL</th><th>MTU</th><th>Rdomain</th><th>Tunnel domain</th><th>Keepalive</th><th>DF</th><th>Priority</th><th>Flow ID</th><th>IPv4</th><th>IPv6</th><th>Description</th><th>Status</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+      <tr>
+        <td class="mono"><strong>{{ r.device }}</strong></td>
+        <td><span class="badge badge-muted">{{ r.kind }}</span></td>
+        <td>{% if !r.mode.is_empty() %}<span class="badge badge-info">{{ r.mode }}</span>{% endif %}</td>
+        <td class="mono">{{ r.local }}</td>
+        <td class="mono">{{ r.remote }}</td>
+        <td class="mono">{{ r.parent }}</td>
+        <td class="mono">{{ r.vxlan }}</td>
+        <td>{% if r.endpoints_count > 0 %}<span class="badge badge-info">{{ r.endpoints_count }} endpoints</span>{% endif %}</td>
+        <td class="mono">{{ r.ttl }}</td>
+        <td class="mono">{{ r.mtu }}</td>
+        <td class="mono">{{ r.rdomain }}</td>
+        <td class="mono">{{ r.tunneldomain }}</td>
+        <td class="mono">{{ r.keepalive }}</td>
+        <td>{% if r.df %}<span class="badge badge-info">df</span>{% endif %}</td>
+        <td class="mono">{{ r.prio }}</td>
+        <td>{% if r.vnetflowid %}<span class="badge badge-info">vnetflowid</span>{% endif %}</td>
+        <td class="mono">{{ r.ipv4 }}</td>
+        <td class="mono">{{ r.ipv6 }}</td>
+        <td>{{ r.description }}</td>
+        <td>{% if r.enabled %}<span class="badge badge-success">enabled</span>{% else %}<span class="badge badge-muted">disabled</span>{% endif %}</td>
+        <td class="table-actions">
+          <form method="post" action="/interfaces/tunnels/{{ r.id }}/delete" class="inline-form js-confirm" data-confirm="Delete tunnel {{ r.device }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+</div>
+
+<form method="post" action="/interfaces/tunnels" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Add Tunnel</h2></div>
+  <div class="panel-body">
+    <p class="form-help">
+      gif, gre and egre are point-to-point tunnels with a unicast remote address. mgre uses
+      <span class="mono">tunneladdr</span> and leaves remote empty. nvgre requires a parent interface, a multicast
+      remote address and a VNET ID. VXLAN has three modes: point-to-point uses a unicast remote without a parent,
+      learning uses a multicast remote with an optional parent, and endpoint mode leaves remote empty, uses
+      <span class="mono">tunneladdr</span> and lists endpoints. Keepalive is supported for gre, mgre, egre and nvgre.
+    </p>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="tunnel_kind">Tunnel kind</label>
+        <select class="form-control" id="tunnel_kind" name="kind">
+          <option value="gif" selected>gif</option>
+          <option value="gre">gre</option>
+          <option value="mgre">mgre</option>
+          <option value="egre">egre</option>
+          <option value="nvgre">nvgre</option>
+          <option value="vxlan">vxlan</option>
+        </select>
+        <div class="form-help">gif/gre/egre need a unicast remote. mgre has no remote. nvgre needs parent, multicast remote and VNET ID. VXLAN mode follows remote: unicast = p2p, multicast = learning, empty = endpoint.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="tunnel_device">Device</label>
+        <input class="form-control mono" type="text" id="tunnel_device" name="device" required maxlength="15" placeholder="gif0 / gre0 / vxlan0">
+        <div class="form-help">Use the matching prefix: gifN, greN, mgreN, egreN, nvgreN or vxlanN.</div>
+      </div>
+      <div class="form-group" data-show-when="kind:nvgre,vxlan" data-disable-when-hidden>
+        <label class="form-label" for="tunnel_parent">Parent interface (VXLAN learning / NVGRE)</label>
+        <select class="form-control mono" id="tunnel_parent" name="parent">
+          <option value="">None</option>
+          {% for p in parents %}<option value="{{ p }}">{{ p }}</option>{% endfor %}
+        </select>
+        <div class="form-help">Optional only for VXLAN learning mode (multicast remote); required for NVGRE and rejected for other modes.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="tunnel_local">Local address</label>
+        <input class="form-control mono" type="text" id="tunnel_local" name="local" required placeholder="192.0.2.1">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="tunnel_remote">Remote address (optional for VXLAN endpoint / MGRE)</label>
+        <input class="form-control mono" type="text" id="tunnel_remote" name="remote" placeholder="198.51.100.2">
+        <div class="form-help">Unicast for gif/gre/egre and VXLAN p2p. Multicast for NVGRE and VXLAN learning. Leave empty for MGRE and VXLAN endpoint mode.</div>
+      </div>
+      <div class="form-group" data-show-when="kind:vxlan" data-disable-when-hidden>
+        <label class="form-label" for="tunnel_remote_port">Remote port (VXLAN, optional)</label>
+        <input class="form-control mono" type="number" id="tunnel_remote_port" name="remote_port" min="1" max="65535" placeholder="4789">
+        <div class="form-help">Requires a VXLAN remote address.</div>
+      </div>
+      <div class="form-group" data-show-when="kind:nvgre,vxlan" data-disable-when-hidden>
+        <label class="form-label" for="tunnel_vnetid">VNET ID (VXLAN / NVGRE, optional)</label>
+        <input class="form-control mono" type="number" id="tunnel_vnetid" name="vnetid" min="0" max="16777215">
+        <div class="form-help">Required for NVGRE and not supported for gif.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="tunnel_rdomain">Routing domain (optional)</label>
+        <select class="form-control" id="tunnel_rdomain" name="rdomain">
+          <option value="" selected>Default routing domain</option>
+          {% for r in rdomains %}<option value="{{ r.id }}">{{ r.label }}</option>{% endfor %}
+        </select>
+        <div class="form-help">Routing domain assigned to the tunnel interface itself.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="tunnel_tunneldomain">Tunnel domain (optional)</label>
+        <select class="form-control" id="tunnel_tunneldomain" name="tunneldomain">
+          <option value="" selected>Default routing domain</option>
+          {% for r in rdomains %}<option value="{{ r.id }}">{{ r.label }}</option>{% endfor %}
+        </select>
+        <div class="form-help">Underlay routing domain (tunneldomain) used to send encapsulated packets.</div>
+      </div>
+      <div class="form-group" data-show-when="kind:gre,mgre,egre,nvgre" data-disable-when-hidden>
+        <label class="form-label" for="tunnel_keepalive_period">Keepalive period (optional)</label>
+        <input class="form-control mono" type="number" id="tunnel_keepalive_period" name="keepalive_period" min="1" max="65535" placeholder="10">
+      </div>
+      <div class="form-group" data-show-when="kind:gre,mgre,egre,nvgre" data-disable-when-hidden>
+        <label class="form-label" for="tunnel_keepalive_count">Keepalive count (optional)</label>
+        <input class="form-control mono" type="number" id="tunnel_keepalive_count" name="keepalive_count" min="2" max="65535" placeholder="3">
+        <div class="form-help">Set both keepalive fields together. Supported for gre, mgre, egre and nvgre; count must be at least 2.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="tunnel_rxprio">Receive priority (rxprio, optional)</label>
+        <select class="form-control" id="tunnel_rxprio" name="rxprio">
+          <option value="" selected>Unset</option>
+          <option value="packet">packet</option>
+          <option value="outer">outer</option>
+          <option value="payload">payload</option>
+          <option value="0">0</option>
+          <option value="1">1</option>
+          <option value="2">2</option>
+          <option value="3">3</option>
+          <option value="4">4</option>
+          <option value="5">5</option>
+          <option value="6">6</option>
+          <option value="7">7</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="tunnel_txprio">Transmit priority (txprio, optional)</label>
+        <select class="form-control" id="tunnel_txprio" name="txprio">
+          <option value="" selected>Unset</option>
+          <option value="packet">packet</option>
+          <option value="payload">payload</option>
+          <option value="0">0</option>
+          <option value="1">1</option>
+          <option value="2">2</option>
+          <option value="3">3</option>
+          <option value="4">4</option>
+          <option value="5">5</option>
+          <option value="6">6</option>
+          <option value="7">7</option>
+        </select>
+        <div class="form-help">Priority accepts 0-7, packet or payload. outer is receive-side only and is rejected for txprio.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="tunnel_ttl">TTL (optional)</label>
+        <input class="form-control mono" type="number" id="tunnel_ttl" name="ttl" min="1" max="255" placeholder="64">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="tunnel_mtu">MTU (optional)</label>
+        <input class="form-control mono" type="number" id="tunnel_mtu" name="mtu" min="576" max="9000" placeholder="1500">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="tunnel_description">Description</label>
+        <input class="form-control" type="text" id="tunnel_description" name="description" maxlength="128">
+      </div>
+      <div class="form-group" data-show-when="kind:vxlan && !remote:*" data-disable-when-hidden>
+        <label class="form-label" for="tunnel_endpoints">VXLAN endpoints (optional)</label>
+        <textarea class="form-control mono" id="tunnel_endpoints" name="endpoints" rows="3" placeholder="203.0.113.20 02:00:00:00:00:20"></textarea>
+        <div class="form-help">Only for VXLAN endpoint mode (no remote address). One endpoint per line as <span class="mono">dest_address dest_mac</span>.</div>
+      </div>
+    </div>
+    <div class="form-check-row">
+      <label class="form-check"><input type="checkbox" name="df" value="1"><span>Set IPv4 Don't Fragment (tunneldf)</span></label>
+      <label class="form-check"><input type="checkbox" name="vnetflowid" value="1"><span>Virtual network flow ID (vnetflowid)</span></label>
+      <label class="form-check"><input type="checkbox" name="enabled" value="1" checked><span>Enabled</span></label>
+    </div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="tunnel_ipv4_mode">IPv4 configuration</label>
+        <select class="form-control" id="tunnel_ipv4_mode" name="ipv4_mode">
+          <option value="none" selected>None</option>
+          <option value="static">Static</option>
+        </select>
+      </div>
+      <div class="form-group" data-show-when="ipv4_mode:static" data-disable-when-hidden>
+        <label class="form-label" for="tunnel_ipv4_address">IPv4 address</label>
+        <input class="form-control mono" type="text" id="tunnel_ipv4_address" name="ipv4_address" placeholder="10.10.0.1">
+      </div>
+      <div class="form-group" data-show-when="ipv4_mode:static" data-disable-when-hidden>
+        <label class="form-label" for="tunnel_ipv4_bits">IPv4 prefix length</label>
+        <input class="form-control mono" type="number" id="tunnel_ipv4_bits" name="ipv4_subnet_bits" value="24" min="1" max="32">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="tunnel_ipv6_mode">IPv6 configuration</label>
+        <select class="form-control" id="tunnel_ipv6_mode" name="ipv6_mode">
+          <option value="none" selected>None</option>
+          <option value="static">Static</option>
+        </select>
+      </div>
+      <div class="form-group" data-show-when="ipv6_mode:static" data-disable-when-hidden>
+        <label class="form-label" for="tunnel_ipv6_address">IPv6 address</label>
+        <input class="form-control mono" type="text" id="tunnel_ipv6_address" name="ipv6_address" placeholder="2001:db8::1">
+      </div>
+      <div class="form-group" data-show-when="ipv6_mode:static" data-disable-when-hidden>
+        <label class="form-label" for="tunnel_ipv6_prefix">IPv6 prefix length</label>
+        <input class="form-control mono" type="number" id="tunnel_ipv6_prefix" name="ipv6_prefix_len" value="64" min="1" max="128">
+      </div>
+    </div>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Add tunnel</button>
+  </div>
+</form>
+{% endblock %}

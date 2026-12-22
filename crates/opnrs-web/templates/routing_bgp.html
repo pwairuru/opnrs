@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}BGP{% endblock %}
+{% block content %}
+<form method="post" action="/routing/bgp/settings" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">BGP Global Settings</h2></div>
+  <div class="panel-body">
+    <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enable bgpd</span></label>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="asn">Local AS number</label>
+        <input class="form-control mono" type="number" id="asn" name="asn" value="{{ asn }}" min="1" max="4294967295" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="router_id">Router ID (IPv4)</label>
+        <input class="form-control mono" id="router_id" name="router_id" value="{{ router_id }}" placeholder="192.0.2.1">
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="networks">Announced networks (CIDR, one per line)</label>
+        <textarea class="form-control mono" id="networks" name="networks" rows="3" placeholder="203.0.113.0/24">{{ networks }}</textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="bgp-rtable">Routing table rtable (optional, 0-255)</label>
+        <input class="form-control mono" id="bgp-rtable" name="rtable" type="number" min="0" max="255" value="{{ rtable }}" placeholder="0">
+        <div class="form-help">Renders <span class="mono">rtable N</span> in bgpd.conf so BGP uses kernel routing table N.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-check"><input type="checkbox" name="fib_update" value="1"{% if fib_update %} checked{% endif %}><span>Update kernel FIB (fib-update)</span></label>
+      </div>
+    </div>
+    <label class="form-check"><input type="checkbox" name="log_updates" value="1"{% if log_updates %} checked{% endif %}><span>Log BGP updates</span></label>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save settings</button>
+  </div>
+</form>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">BGP Neighbors</h2></div>
+  <div class="panel-body flush">
+    {% if neighbors.len() == 0 %}
+    <div class="empty-state">No BGP neighbors configured.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Address</th><th>Remote AS</th><th>Description</th><th>Multihop</th><th>Passive</th><th>MD5 password</th><th>Status</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for n in neighbors %}
+      <tr>
+        <td class="mono">{{ n.address }}</td>
+        <td class="mono">{{ n.remote_as }}</td>
+        <td>{{ n.description }}</td>
+        <td class="mono">{{ n.multihop }}</td>
+        <td>{% if n.passive %}yes{% else %}no{% endif %}</td>
+        <td>{% if n.password_set %}<span class="badge badge-info">set</span>{% else %}<span class="muted">&mdash;</span>{% endif %}</td>
+        <td>{% if n.enabled %}<span class="badge badge-success">enabled</span>{% else %}<span class="badge badge-muted">disabled</span>{% endif %}</td>
+        <td class="table-actions">
+          <form method="post" action="/routing/bgp/neighbors/{{ n.index }}/delete" class="inline-form js-confirm" data-confirm="Delete BGP neighbor {{ n.address }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  <div class="panel-body">
+    <h3 class="sub-title">Add BGP neighbor</h3>
+    <form method="post" action="/routing/bgp/neighbors" class="form-grid">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <div class="form-group"><label class="form-label">Neighbor address</label><input class="form-control mono" name="address" required placeholder="192.0.2.2"></div>
+      <div class="form-group"><label class="form-label">Remote AS</label><input class="form-control mono" type="number" name="remote_as" min="1" max="4294967295" required></div>
+      <div class="form-group"><label class="form-label">Description</label><input class="form-control" name="description"></div>
+      <div class="form-group"><label class="form-label">Multihop (optional)</label><input class="form-control mono" type="number" name="multihop" min="1" max="255"></div>
+      <div class="form-group"><label class="form-label">TCP MD5 password (optional)</label><input class="form-control mono" type="password" name="password" autocomplete="off"></div>
+      <div class="form-group">
+        <label class="form-check"><input type="checkbox" name="passive" value="1"><span>Passive</span></label>
+        <label class="form-check"><input type="checkbox" name="enabled" value="1" checked><span>Enabled</span></label>
+      </div>
+      <div class="form-group form-group-full"><button type="submit" class="btn btn-default">Add neighbor</button></div>
+    </form>
+  </div>
+</div>
+{% endblock %}

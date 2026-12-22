@@ -1,0 +1,77 @@
+[[firewall.rules]]
+id = "live-ssh"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em0"
+family = "inet"
+protocol = "tcp"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "port", value = 22 } }
+state = "keep"
+log = true
+quick = true
+label = "live-ssh"
+description = "keep lab SSH reachable"
+
+[[firewall.rules]]
+id = "live-out"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "em0"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "live-out"
+description = "allow lab outbound traffic"
+
+[[firewall.rules]]
+id = "transit-rdomain-in"
+enabled = true
+action = "pass"
+direction = "in"
+rdomain = 1
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "transit-rdomain-in"
+description = "pass inbound packets in rdomain 1"
+
+[[firewall.rules]]
+id = "transit-rdomain-out"
+enabled = true
+action = "pass"
+direction = "out"
+rdomain = 1
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "transit-rdomain-out"
+description = "pass outbound packets in rdomain 1"
+
+[[network.rdomains]]
+id = 1
+name = "transit"
+description = "Transit routing domain to peer"
+enabled = true
+
+[[network.interfaces]]
+name = "em3"
+description = "Transit underlay in rdomain 1"
+enabled = true
+ipv4 = { mode = "static", address = "10.30.0.1", subnet_bits = 24 }
+ipv6 = { mode = "none" }
+rdomain = 1
+
+[service_rtables]
+ntpd = 1

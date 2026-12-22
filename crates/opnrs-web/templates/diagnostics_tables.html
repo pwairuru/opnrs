@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Firewall Tables{% endblock %}
+{% block content %}
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">PF Tables</h2></div>
+  <div class="panel-body">{% if !error.is_empty() %}<div class="alert alert-warning" role="alert">{{ error }}</div>{% endif %}</div>
+  {% for t in tables %}
+  <div class="panel-heading"><h3 class="panel-title mono">&lt;{{ t.name }}&gt;</h3></div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Entry</th>{% if can_write %}<th>Action</th>{% endif %}</tr></thead>
+      <tbody>
+      {% for e in t.entries %}
+        <tr>
+          <td class="mono">{{ e }}</td>
+          {% if can_write %}
+          <td><form method="post" action="/diagnostics/tables/{{ t.name }}/delete" class="inline-form">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <input type="hidden" name="entry" value="{{ e }}">
+            <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+          </form></td>
+          {% endif %}
+        </tr>
+      {% endfor %}
+      {% if t.entries.is_empty() %}<tr><td colspan="2">Empty table.</td></tr>{% endif %}
+      </tbody>
+    </table>
+  </div>
+  {% if can_write %}
+  <div class="panel-body">
+    <form method="post" action="/diagnostics/tables/{{ t.name }}/add" class="inline-form">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <input class="form-control mono" name="entry" required placeholder="192.168.1.10">
+      <button type="submit" class="btn btn-sm btn-primary">Add entry</button>
+    </form>
+    <form method="post" action="/diagnostics/tables/{{ t.name }}/flush" class="inline-form js-confirm" data-confirm="Flush all entries from table {{ t.name }}?">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <button type="submit" class="btn btn-sm btn-danger">Flush</button>
+    </form>
+  </div>
+  {% endif %}
+  {% endfor %}
+  {% if tables.is_empty() %}<div class="panel-body">No pf tables defined.</div>{% endif %}
+</div>
+{% endblock %}

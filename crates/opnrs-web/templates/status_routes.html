@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Routes{% endblock %}
+{% block content %}
+{% if errors.len() > 0 %}
+<div class="alert alert-warning" role="alert">Some status commands failed ({{ errors.len() }}).</div>
+{% endif %}
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Routing Table</h2></div>
+  <div class="panel-body flush">
+    {% if rows.len() == 0 %}
+    <div class="empty-state">No routes available.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Family</th><th>Destination</th><th>Gateway</th><th>Flags</th><th>Interface</th><th>MTU</th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+      <tr>
+        <td>{{ r.family }}</td>
+        <td class="mono">{{ r.destination }}</td>
+        <td class="mono">{{ r.gateway }}</td>
+        <td class="mono">{{ r.flags }}</td>
+        <td class="mono">{{ r.interface }}</td>
+        <td class="mono">{{ r.mtu }}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

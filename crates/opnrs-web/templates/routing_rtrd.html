@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}RPKI-to-Router (rtrd){% endblock %}
+{% block content %}
+<form method="post" action="/routing/rtrd/settings" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">RPKI-to-Router Cache Settings</h2></div>
+  <div class="panel-body">
+    <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enable OpenBSD rtrd(8) RPKI-to-Router cache server</span></label>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="rtrd-bind-address">Bind address</label>
+        <input class="form-control mono" id="rtrd-bind-address" name="bind_address" value="{{ bind_address }}" required placeholder="0.0.0.0 or ::">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="rtrd-max-version">Maximum RTR protocol version</label>
+        <select class="form-control" id="rtrd-max-version" name="max_version">
+          <option value="0"{% if max_version == 0 %} selected{% endif %}>0 (RFC 8210 version 0)</option>
+          <option value="1"{% if max_version == 1 %} selected{% endif %}>1</option>
+          <option value="2"{% if max_version == 2 %} selected{% endif %}>2</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="rtrd-port">Listen port</label>
+        <input class="form-control mono" id="rtrd-port" name="port" type="number" min="1" max="65535" value="{{ port }}" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="rtrd-socket">Control socket (optional)</label>
+        <input class="form-control mono" id="rtrd-socket" name="socket" value="{{ socket }}" placeholder="/var/run/rtrd.sock">
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-check"><input type="checkbox" name="verbose" value="1"{% if verbose %} checked{% endif %}><span>Verbose logging (-v)</span></label>
+        <label class="form-check"><input type="checkbox" name="foreground" value="1"{% if foreground %} checked{% endif %}><span>Stay in foreground (-f)</span></label>
+      </div>
+    </div>
+    <p class="form-help">rtrd serves RPKI-to-Router data to BGP speakers on the bind address and port (default 323) and exposes management through the control socket used by <span class="mono">rtrctl(8)</span>. Rendered flags: <span class="mono">rtrd {{ flags_preview }}</span>.</p>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save settings</button>
+  </div>
+</form>
+{% endblock %}

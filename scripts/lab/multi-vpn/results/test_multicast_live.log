@@ -1,0 +1,37 @@
+[test_multicast_live] copying /run/media/wairuru/filos/projects/opnrs/scripts/lab/multi-vpn to /tmp/opnrs-multi-vpn.68d53e26a7344a57 on gateway and peer
+[test_multicast_live] ===== DVMRP phase =====
+[multi-vpn:gw] backup snapshot saved in /tmp/opnrs-multi-vpn-state/backup
+[multi-vpn:peer] backup snapshot saved in /tmp/opnrs-multi-vpn-peer-state/backup
+[multi-vpn:gw] opnrsd apply (dvmrp.toml) succeeded
+dvmrpd(ok)
+[multi-vpn:peer] started service dvmrpd with flags '-f /tmp/opnrs-multi-vpn-peer/dvmrpd.conf'
+PASS: test_multicast_live: gateway service dvmrpd is running
+PASS: test_multicast_live: peer service dvmrpd is running
+PASS: test_multicast_live: gateway multicast forwarding enabled by opnrsd apply
+PASS: test_multicast_live: peer multicast forwarding enabled for dvmrpd
+PASS: test_multicast_live: gateway dvmrpctl reports em3
+PASS: test_multicast_live: peer dvmrpctl reports em1
+PASS: test_multicast_live: gateway DVMRP neighbor table contains peer 10.30.0.2
+PASS: test_multicast_live: peer DVMRP neighbor table contains gateway 10.30.0.1
+PASS: test_multicast_live: DVMRP live adjacency complete
+[multi-vpn:peer] original system state restored
+[multi-vpn:gw] original system state restored
+[test_multicast_live] ===== mrouted phase =====
+[multi-vpn:gw] backup snapshot saved in /tmp/opnrs-multi-vpn-state/backup
+[multi-vpn:peer] backup snapshot saved in /tmp/opnrs-multi-vpn-peer-state/backup
+[multi-vpn:gw] opnrsd apply (mrouted.toml) succeeded
+[multi-vpn:peer] created interface vether0
+mrouted(ok)
+[multi-vpn:peer] started service mrouted with flags '-c /tmp/opnrs-multi-vpn-peer/mrouted.conf'
+PASS: test_multicast_live: gateway service mrouted is running
+PASS: test_multicast_live: peer service mrouted is running
+PASS: test_multicast_live: gateway multicast forwarding enabled for mrouted
+PASS: test_multicast_live: peer multicast forwarding enabled for mrouted
+PASS: test_multicast_live: gateway rendered mrouted.conf includes phyint em3
+PASS: test_multicast_live: gateway rendered mrouted.conf includes phyint vether0
+PASS: test_multicast_live: gateway mrouted process runs with generated configuration
+PASS: test_multicast_live: peer mrouted process runs with peer configuration
+PASS: test_multicast_live: mrouted live gateway/peer startup complete (no native mrouted control tool)
+[multi-vpn:peer] original system state restored
+[multi-vpn:gw] original system state restored
+PASS: test_multicast_live: DVMRP and mrouted live multicast phases complete

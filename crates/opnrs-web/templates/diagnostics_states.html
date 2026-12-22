@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Firewall States{% endblock %}
+{% block content %}
+{% if can_write %}
+<form method="post" action="/diagnostics/states/kill" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Kill States</h2></div>
+  <div class="panel-body">
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="state-kind">Selector</label>
+        <select class="form-control" id="state-kind" name="kind">
+          <option value="address">All states from host/address</option>
+          <option value="id">Specific state ID (hex)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="state-value">IP address or state ID</label>
+        <input class="form-control mono" id="state-value" name="value" required placeholder="192.168.1.50">
+      </div>
+    </div>
+  </div>
+  <div class="panel-footer form-actions"><button type="submit" class="btn btn-danger">Kill states</button></div>
+</form>
+{% endif %}
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">PF State Table</h2></div>
+  <div class="panel-body">{% if !error.is_empty() %}<div class="alert alert-warning" role="alert">{{ error }}</div>{% endif %}</div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>State</th></tr></thead>
+      <tbody>
+      {% for e in entries %}<tr><td class="mono">{{ e }}</td></tr>{% endfor %}
+      {% if entries.is_empty() %}<tr><td>No states.</td></tr>{% endif %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

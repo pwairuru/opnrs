@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}System Activity{% endblock %}
+{% block content %}
+{% if !errors.is_empty() %}<div class="alert alert-warning" role="alert">{{ errors|join("; ") }}</div>{% endif %}
+<div class="panel"><div class="panel-heading"><h2 class="panel-title">Uptime and Load</h2></div><div class="panel-body"><pre class="code-output">{{ uptime }}</pre></div></div>
+<div class="panel"><div class="panel-heading"><h2 class="panel-title">Virtual Memory / CPU</h2></div><div class="panel-body"><pre class="code-output">{{ vmstat }}</pre></div></div>
+<div class="panel"><div class="panel-heading"><h2 class="panel-title">Disk Usage</h2></div><div class="panel-body"><pre class="code-output">{{ df }}</pre></div></div>
+<div class="panel"><div class="panel-heading"><h2 class="panel-title">Processes</h2></div><div class="panel-body"><pre class="code-output">{{ ps }}</pre></div></div>
+{% endblock %}

@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}SMTP Server{% endblock %}
+{% block content %}
+<form method="post" action="/services/smtpd/settings" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">SMTP Server Settings</h2></div>
+  <div class="panel-body">
+    <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enable OpenBSD smtpd(8)</span></label>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="smtpd-address">Listen address</label>
+        <input class="form-control mono" id="smtpd-address" name="listen_address" required value="{{ listen_address }}">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="smtpd-port">Listen port</label>
+        <input class="form-control mono" id="smtpd-port" name="listen_port" type="number" min="1" max="65535" required value="{{ listen_port }}">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="smtpd-hostname">Banner hostname (optional)</label>
+        <input class="form-control mono" id="smtpd-hostname" name="hostname" value="{{ hostname }}" placeholder="mail.example.test">
+      </div>
+    </div>
+    <label class="form-check"><input type="checkbox" name="local_delivery" value="1"{% if local_delivery %} checked{% endif %}><span>Enable local delivery (mbox) for local users</span></label>
+    <label class="form-check"><input type="checkbox" name="relay_enabled" value="1"{% if relay_enabled %} checked{% endif %}><span>Relay mail from local users to an outbound SMTP server</span></label>
+    <div class="form-grid" data-show-when="relay_enabled:checked">
+      <div class="form-group">
+        <label class="form-label" for="smtpd-relay-host">Relay host</label>
+        <input class="form-control mono" id="smtpd-relay-host" name="relay_host" value="{{ relay_host }}" placeholder="smtp.example.test">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="smtpd-relay-port">Relay port</label>
+        <input class="form-control mono" id="smtpd-relay-port" name="relay_port" type="number" min="1" max="65535" value="{{ relay_port }}">
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-check"><input type="checkbox" name="relay_tls" value="1"{% if relay_tls %} checked{% endif %}><span>Use SMTP over TLS (smtp+tls) for relay</span></label>
+      </div>
+    </div>
+    <p class="form-help">Generates <span class="mono">/etc/opnrs/smtpd.conf</span>. Relay rules only accept mail from local users; no open relay is generated.</p>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save settings</button>
+  </div>
+</form>
+{% endblock %}

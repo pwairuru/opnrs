@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Rules{% endblock %}
+{% block page_actions %}<a class="btn btn-default" href="/firewall/ddos">DDoS Protection</a><a class="btn btn-default" href="/firewall/settings">Settings</a><a class="btn btn-default" href="/firewall/shaper">Traffic Shaping</a><a class="btn btn-primary" href="/firewall/rules/new">Add rule</a>{% endblock %}
+{% block content %}
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Firewall Rules</h2></div>
+  <div class="panel-body flush">
+    {% if rows.len() == 0 %}
+    <div class="empty-state">No firewall rules configured. The default-deny rule blocks all traffic until pass rules are added.</div>
+    {% else %}
+    <table class="table table-striped rules-table">
+      <thead><tr><th>#</th><th>State</th><th>Action</th><th>Interface</th><th>Proto / Family</th><th>Source</th><th>Destination</th><th>Protection</th><th>Label</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+      <tr class="{% if !r.enabled %}row-disabled{% endif %}">
+        <td class="mono">{{ r.position }}</td>
+        <td>{% if r.enabled %}<span class="badge badge-success">on</span>{% else %}<span class="badge badge-muted">off</span>{% endif %}</td>
+        <td><span class="badge {{ r.action_class }}">{{ r.action }}</span></td>
+        <td class="mono">{{ r.interface }}</td>
+        <td class="mono">{{ r.protocol }} / {{ r.family }}</td>
+        <td class="mono">{{ r.source }}</td>
+        <td class="mono">{{ r.destination }}</td>
+        <td class="mono">{{ r.protection }}</td>
+        <td>{% if !r.label.is_empty() %}<span class="pill">{{ r.label }}</span>{% endif %}{% if !r.description.is_empty() %}<div class="form-help">{{ r.description }}</div>{% endif %}</td>
+        <td class="table-actions">
+          <form method="post" action="/firewall/rules/{{ r.id }}/move/up" class="inline-form">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-default btn-xs" title="Move up" aria-label="Move up">&uarr;</button>
+          </form>
+          <form method="post" action="/firewall/rules/{{ r.id }}/move/down" class="inline-form">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-default btn-xs" title="Move down" aria-label="Move down">&darr;</button>
+          </form>
+          <form method="post" action="/firewall/rules/{{ r.id }}/toggle" class="inline-form">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-default btn-xs">{% if r.enabled %}Disable{% else %}Enable{% endif %}</button>
+          </form>
+          <a class="btn btn-default btn-xs" href="/firewall/rules/{{ r.id }}/edit">Edit</a>
+          <form method="post" action="/firewall/rules/{{ r.id }}/delete" class="inline-form js-confirm" data-confirm="Delete this firewall rule?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  <div class="panel-body">
+    <p class="form-help">Rules are evaluated top to bottom; quick rules (default) stop evaluation on match. A logged default-deny rule is appended to every rendered filter anchor.</p>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,167 @@
+# Multi-VM live lab fixture: pf state/source limiters with delay and priority
+# plus a GeoIP country alias table loaded from a local CSV file.  The shaped
+# rule matches LAN traffic to the GEO_BLOCK table on the peer transit host.
+
+[[firewall.rules]]
+id = "multi-ssh"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em0"
+family = "inet"
+protocol = "tcp"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "port", value = 22 } }
+state = "keep"
+log = true
+quick = true
+label = "multi-ssh"
+description = "keep lab management SSH reachable"
+
+[[firewall.rules]]
+id = "multi-out"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "em0"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "multi-out"
+description = "allow gateway outbound management traffic"
+
+[[firewall.rules]]
+id = "shaper-dhcp-in"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em1"
+family = "inet"
+protocol = "udp"
+source = { address = { type = "any" }, port = { type = "port", value = 68 } }
+destination = { address = { type = "any" }, port = { type = "port", value = 67 } }
+state = "keep"
+quick = true
+label = "shaper-dhcp-in"
+description = "allow DHCP client requests on LAN"
+
+[[firewall.rules]]
+id = "shaper-dhcp-out"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "em1"
+family = "inet"
+protocol = "udp"
+source = { address = { type = "any" }, port = { type = "port", value = 67 } }
+destination = { address = { type = "any" }, port = { type = "port", value = 68 } }
+state = "keep"
+quick = true
+label = "shaper-dhcp-out"
+description = "allow DHCP server replies on LAN"
+
+[[firewall.rules]]
+id = "multi-geo-shaped"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em1"
+family = "inet"
+protocol = "tcp"
+source = { address = { type = "network", value = "10.10.0.0/24" }, port = { type = "any" } }
+destination = { address = { type = "alias", value = "GEO_BLOCK" }, port = { type = "port", value = 18086 } }
+state = "keep"
+log = false
+quick = true
+delay_ms = 50
+prio = 2
+state_limiter = "multi-state"
+source_limiter = "multi-source"
+label = "multi-geo-shaped"
+description = "shaped rule matching destinations in the GeoIP country table"
+
+[[firewall.rules]]
+id = "multi-geo-out"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "em3"
+family = "inet"
+protocol = "tcp"
+source = { address = { type = "network", value = "10.10.0.0/24" }, port = { type = "any" } }
+destination = { address = { type = "host", value = "10.30.0.2" }, port = { type = "port", value = 18086 } }
+state = "keep"
+quick = true
+label = "multi-geo-out"
+description = "allow shaped LAN traffic to reach the peer transit host"
+
+[[firewall.aliases]]
+id = "geo-block-fr"
+name = "GEO_BLOCK"
+kind = "geo_ip"
+content = ["FR"]
+description = "country alias populated from the local GeoIP CSV"
+enabled = true
+
+[firewall.traffic_shaping]
+enabled = true
+
+[[firewall.traffic_shaping.state_limiters]]
+name = "multi-state"
+id = 1
+limit = 1000
+rate = { count = 100, seconds = 10 }
+description = "multi lab state limiter"
+
+[[firewall.traffic_shaping.source_limiters]]
+name = "multi-source"
+id = 2
+entries = 10000
+limit = 1000
+rate = { count = 100, seconds = 10 }
+inet_mask = 32
+inet6_mask = 64
+description = "multi lab source limiter"
+
+[[network.interfaces]]
+name = "em1"
+enabled = true
+ipv4 = { mode = "static", address = "10.10.0.1", subnet_bits = 24 }
+ipv6 = { mode = "none" }
+
+[[network.interfaces]]
+name = "em2"
+enabled = true
+ipv4 = { mode = "static", address = "10.20.0.1", subnet_bits = 24 }
+ipv6 = { mode = "none" }
+
+[[network.interfaces]]
+name = "em3"
+enabled = true
+ipv4 = { mode = "static", address = "10.30.0.1", subnet_bits = 24 }
+ipv6 = { mode = "none" }
+
+[dhcp]
+enabled = true
+authoritative = true
+default_lease_time = 600
+max_lease_time = 1200
+
+[[dhcp.interfaces]]
+interface = "em1"
+subnet = "10.10.0.0"
+subnet_bits = 24
+range_start = "10.10.0.100"
+range_end = "10.10.0.200"
+routers = ["10.10.0.1"]
+dns_servers = ["10.10.0.1"]
+domain = "multi.test"
+description = "multi lab LAN DHCP pool for shaped/GeoIP client"
+
+[geoip]
+enabled = true
+blocks_path = "/tmp/opnrs-multi/geoip-blocks.csv"
+description = "multi lab simple network,country CSV"

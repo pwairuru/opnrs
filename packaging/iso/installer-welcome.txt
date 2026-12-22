@@ -1,0 +1,16 @@
+
+========================================================================
+
+This is the normal interactive OpenBSD installer with OPNrs additions.
+Answer each prompt with your own values.  You will choose the hostname,
+DNS domain, root password, network settings, disk layout, timezone,
+console and optional user account.
+
+The OPNrs site set (site@@OSREV@@.tgz) is selected by default.  Keep it
+selected so the installed system includes opnrsd, the rc.d service,
+documentation and the first-boot setup wizard.
+
+After installation and reboot, OPNrs runs a one-time console wizard to
+create the web administrator password and configure the web listener and
+optional self-signed TLS certificate.
+

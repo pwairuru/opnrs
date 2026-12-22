@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+{% block title %}ACME Certificates{% endblock %}
+{% block content %}
+{% if let Some(r) = report %}
+<div class="panel">
+  <div class="panel-heading">
+    <h2 class="panel-title">ACME Issue Output: <span class="mono">{{ r.handle }}</span></h2>
+    <span class="badge {% if r.ok %}badge-success{% else %}badge-danger{% endif %}">{% if r.ok %}ok{% else %}error{% endif %}</span>
+  </div>
+  <div class="panel-body">
+    <p class="form-help mono">{{ r.command }}</p>
+    <p class="form-help">Exit status: <span class="mono">{{ r.status }}</span></p>
+    {% if !r.stderr.is_empty() %}<div class="alert alert-warning" role="alert">{{ r.stderr }}</div>{% endif %}
+    <pre class="code-output">{{ r.stdout }}</pre>
+  </div>
+</div>
+{% endif %}
+
+<form method="post" action="/system/acme/settings" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">ACME Settings</h2></div>
+  <div class="panel-body">
+    <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enable ACME certificate management</span></label>
+    <div class="form-grid">
+      <div class="form-group form-group-full">
+        <label class="form-label" for="acme_challenge_dir">Default challenge directory (optional, absolute path)</label>
+        <input class="form-control mono" id="acme_challenge_dir" name="challenge_dir" value="{{ challenge_dir }}" placeholder="/var/www/acme">
+      </div>
+    </div>
+    <p class="form-help">Uses <span class="mono">acme-client(1)</span> and <span class="mono">/etc/opnrs/acme-client.conf</span>. Certificate issuance requires a valid authority and an enabled domain.</p>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save settings</button>
+  </div>
+</form>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">ACME Authorities</h2></div>
+  <div class="panel-body flush">
+    {% if authorities.len() == 0 %}
+    <div class="empty-state">No ACME authorities configured.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Name</th><th>API URL</th><th>Account key</th><th>Contact</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for a in authorities %}
+      <tr>
+        <td class="mono">{{ a.name }}</td>
+        <td class="mono">{{ a.api_url }}</td>
+        <td class="mono">{{ a.account_key_path }}</td>
+        <td class="mono">{{ a.contact }}</td>
+        <td class="table-actions">
+          <form method="post" action="/system/acme/authorities/{{ a.id }}/delete" class="inline-form js-confirm" data-confirm="Delete ACME authority {{ a.name }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  <div class="panel-body">
+    <h3 class="sub-title">Add authority</h3>
+    <form method="post" action="/system/acme/authorities" class="form-grid">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <div class="form-group">
+        <label class="form-label" for="acme_authority_name">Name</label>
+        <input class="form-control mono" id="acme_authority_name" name="name" required placeholder="letsencrypt">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="acme_api_url">API URL</label>
+        <input class="form-control mono" id="acme_api_url" name="api_url" required placeholder="https://acme-v02.api.letsencrypt.org/directory">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="acme_account_key_path">Account key path</label>
+        <input class="form-control mono" id="acme_account_key_path" name="account_key_path" required placeholder="/etc/opnrs/acme/account.key">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="acme_contact">Contact (one per line, optional)</label>
+        <textarea class="form-control mono" id="acme_contact" name="contact" rows="2" placeholder="mailto:admin@example.test"></textarea>
+      </div>
+      <div class="form-group form-group-full">
+        <button type="submit" class="btn btn-default">Add authority</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">ACME Domains</h2></div>
+  <div class="panel-body flush">
+    {% if domains.len() == 0 %}
+    <div class="empty-state">No ACME domains configured.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Handle</th><th>Domain / SANs</th><th>Paths</th><th>Authority / profile</th><th>Certificate</th><th>Status</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for d in domains %}
+      <tr>
+        <td class="mono">{{ d.handle }}</td>
+        <td>
+          <div class="mono">{{ d.domain }}</div>
+          {% if !d.alternative_names.is_empty() %}<div class="mono muted">{{ d.alternative_names }}</div>{% endif %}
+          {% if !d.description.is_empty() %}<div class="muted">{{ d.description }}</div>{% endif %}
+        </td>
+        <td class="mono">
+          <div>key: {{ d.domain_key_path }}</div>
+          <div>cert: {{ d.certificate_path }}</div>
+          <div>chain: {{ d.full_chain_path }}</div>
+          {% if !d.challenge_dir.is_empty() %}<div>challenge: {{ d.challenge_dir }}</div>{% endif %}
+        </td>
+        <td class="mono">
+          {% if !d.authority.is_empty() %}<div>authority: {{ d.authority }}</div>{% endif %}
+          {% if !d.profile.is_empty() %}<div>profile: {{ d.profile }}</div>{% endif %}
+        </td>
+        <td>
+          <div class="mono">{{ d.cert_path }}</div>
+          {% if d.cert_exists %}<span class="badge badge-success">present</span>{% else %}<span class="badge badge-muted">missing</span>{% endif %}
+        </td>
+        <td>{% if d.enabled %}<span class="badge badge-success">enabled</span>{% else %}<span class="badge badge-muted">disabled</span>{% endif %}</td>
+        <td class="table-actions">
+          <form method="post" action="/system/acme/issue/{{ d.handle }}" class="inline-form">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <label class="form-check"><input type="checkbox" name="force" value="1"><span>Force</span></label>
+            <button type="submit" class="btn btn-default btn-xs">Issue now</button>
+          </form>
+          <form method="post" action="/system/acme/domains/{{ d.id }}/delete" class="inline-form js-confirm" data-confirm="Delete ACME domain {{ d.handle }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  <div class="panel-body">
+    <h3 class="sub-title">Add domain</h3>
+    <form method="post" action="/system/acme/domains" class="form-grid">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <div class="form-group">
+        <label class="form-label" for="acme_handle">Handle</label>
+        <input class="form-control mono" id="acme_handle" name="handle" required placeholder="www.example.test">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="acme_domain">Domain name (optional)</label>
+        <input class="form-control mono" id="acme_domain" name="domain" placeholder="www.example.test">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="acme_alternative_names">Alternative names (one per line, optional)</label>
+        <textarea class="form-control mono" id="acme_alternative_names" name="alternative_names" rows="2"></textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="acme_authority">Authority (optional)</label>
+        <select class="form-control" id="acme_authority" name="authority">
+          <option value="">(default)</option>
+          {% for a in authorities %}<option value="{{ a.name }}">{{ a.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="acme_domain_key_path">Domain key path</label>
+        <input class="form-control mono" id="acme_domain_key_path" name="domain_key_path" required placeholder="/etc/opnrs/acme/example.key">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="acme_certificate_path">Certificate path</label>
+        <input class="form-control mono" id="acme_certificate_path" name="certificate_path" required placeholder="/etc/opnrs/acme/example.crt">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="acme_full_chain_path">Full chain path</label>
+        <input class="form-control mono" id="acme_full_chain_path" name="full_chain_path" required placeholder="/etc/opnrs/acme/example.fullchain.pem">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="acme_domain_challenge_dir">Challenge directory (optional)</label>
+        <input class="form-control mono" id="acme_domain_challenge_dir" name="challenge_dir" placeholder="/var/www/acme">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="acme_profile">Profile (optional)</label>
+        <input class="form-control mono" id="acme_profile" name="profile" placeholder="default">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="acme_description">Description</label>
+        <input class="form-control" id="acme_description" name="description">
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-check"><input type="checkbox" name="enabled" value="1" checked><span>Enabled</span></label>
+      </div>
+      <div class="form-group form-group-full">
+        <button type="submit" class="btn btn-default">Add domain</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

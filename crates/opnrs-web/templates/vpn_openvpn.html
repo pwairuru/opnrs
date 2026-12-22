@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+{% block title %}OpenVPN{% endblock %}
+{% block content %}
+<form method="post" action="/vpn/openvpn/settings" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">OpenVPN Settings</h2></div>
+  <div class="panel-body">
+    <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enable OpenVPN service</span></label>
+    <p class="form-help">OpenVPN is an optional OpenBSD package. Enabling the OpenVPN plugin from System &gt; Plugins installs the package automatically. At least one enabled instance is required while OpenVPN is enabled.</p>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save settings</button>
+  </div>
+</form>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">OpenVPN Instances</h2></div>
+  <div class="panel-body flush">
+    {% if instances.len() == 0 %}
+    <div class="empty-state">No OpenVPN instances configured.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Name</th><th>Role</th><th>Proto</th><th>Port</th><th>Dev</th><th>Remote / Network</th><th>Secret</th><th>Status</th><th>Description</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for i in instances %}
+      <tr>
+        <td class="mono"><strong>{{ i.name }}</strong></td>
+        <td>{{ i.role }}</td>
+        <td>{{ i.proto }}</td>
+        <td class="mono">{{ i.port }}</td>
+        <td class="mono">{{ i.dev }}</td>
+        <td class="mono">{{ i.endpoint }}</td>
+        <td>{% if i.has_secret %}<span class="badge badge-info">password stored</span>{% else %}<span class="muted">&mdash;</span>{% endif %}</td>
+        <td>{% if i.enabled %}<span class="badge badge-success">enabled</span>{% else %}<span class="badge badge-muted">disabled</span>{% endif %}</td>
+        <td>{{ i.description }}</td>
+        <td class="table-actions">
+          <form method="post" action="/vpn/openvpn/instances/{{ i.id }}/delete" class="inline-form js-confirm" data-confirm="Delete OpenVPN instance {{ i.name }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+</div>
+
+<form method="post" action="/vpn/openvpn/instances" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Add OpenVPN Instance</h2></div>
+  <div class="panel-body">
+    <label class="form-check"><input type="checkbox" name="enabled" value="1" checked><span>Enabled</span></label>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="openvpn_name">Name</label>
+        <input class="form-control mono" type="text" id="openvpn_name" name="name" required maxlength="32" placeholder="office-vpn">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="openvpn_role">Role</label>
+        <select class="form-control" id="openvpn_role" name="role">
+          <option value="server">Server</option>
+          <option value="client">Client</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="openvpn_proto">Protocol</label>
+        <select class="form-control" id="openvpn_proto" name="proto">
+          <option value="udp">UDP</option>
+          <option value="tcp">TCP</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="openvpn_port">Port</label>
+        <input class="form-control mono" type="number" id="openvpn_port" name="port" value="1194" min="1" max="65535">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="openvpn_dev">Device</label>
+        <input class="form-control mono" type="text" id="openvpn_dev" name="dev" value="tun" maxlength="15" list="openvpn-devs">
+        <datalist id="openvpn-devs">
+          <option value="tun"></option>
+          <option value="tap"></option>
+          <option value="tun0"></option>
+          <option value="tun1"></option>
+          <option value="tun2"></option>
+          <option value="tun3"></option>
+          <option value="tun4"></option>
+          <option value="tun5"></option>
+          <option value="tun6"></option>
+          <option value="tun7"></option>
+          <option value="tun8"></option>
+          <option value="tun9"></option>
+          <option value="tap0"></option>
+          <option value="tap1"></option>
+          <option value="tap2"></option>
+          <option value="tap3"></option>
+          <option value="tap4"></option>
+          <option value="tap5"></option>
+          <option value="tap6"></option>
+          <option value="tap7"></option>
+          <option value="tap8"></option>
+          <option value="tap9"></option>
+          {% for d in devices %}<option value="{{ d }}"></option>{% endfor %}
+        </datalist>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="openvpn_cipher">Cipher</label>
+        <select class="form-control mono" id="openvpn_cipher" name="cipher">
+          <option value="AES-256-GCM" selected>AES-256-GCM (default)</option>
+          <option value="AES-128-GCM">AES-128-GCM</option>
+          <option value="CHACHA20-POLY1305">CHACHA20-POLY1305</option>
+          <option value="AES-256-CBC">AES-256-CBC</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="openvpn_auth">Auth digest</label>
+        <select class="form-control mono" id="openvpn_auth" name="auth">
+          <option value="SHA256" selected>SHA256 (default)</option>
+          <option value="SHA512">SHA512</option>
+          <option value="SHA1">SHA1</option>
+        </select>
+      </div>
+      <div class="form-group" data-show-when="role:server" data-disable-when-hidden>
+        <label class="form-label" for="openvpn_server_network">Server tunnel network (CIDR, server mode)</label>
+        <input class="form-control mono" type="text" id="openvpn_server_network" name="server_network" placeholder="10.8.0.0/24">
+      </div>
+      <div class="form-group" data-show-when="role:client" data-disable-when-hidden>
+        <label class="form-label" for="openvpn_remote_host">Remote host (client mode)</label>
+        <input class="form-control mono" type="text" id="openvpn_remote_host" name="remote_host" placeholder="vpn.example.com">
+      </div>
+      <div class="form-group" data-show-when="role:client" data-disable-when-hidden>
+        <label class="form-label" for="openvpn_remote_port">Remote port (client mode, optional)</label>
+        <input class="form-control mono" type="number" id="openvpn_remote_port" name="remote_port" min="1" max="65535" placeholder="1194">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="openvpn_ca_path">CA certificate path</label>
+        <input class="form-control mono" type="text" id="openvpn_ca_path" name="ca_path" placeholder="/etc/opnrs/openvpn/ca.crt">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="openvpn_cert_path">Certificate path</label>
+        <input class="form-control mono" type="text" id="openvpn_cert_path" name="cert_path" placeholder="/etc/opnrs/openvpn/server.crt">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="openvpn_key_path">Private key path</label>
+        <input class="form-control mono" type="text" id="openvpn_key_path" name="key_path" placeholder="/etc/opnrs/openvpn/server.key">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="openvpn_tls_key_path">TLS crypt/auth key path (optional)</label>
+        <input class="form-control mono" type="text" id="openvpn_tls_key_path" name="tls_key_path" placeholder="/etc/opnrs/openvpn/ta.key">
+      </div>
+      <div class="form-group" data-show-when="role:client" data-disable-when-hidden>
+        <label class="form-label" for="openvpn_auth_user">Auth username (optional)</label>
+        <input class="form-control" type="text" id="openvpn_auth_user" name="auth_user" autocomplete="off">
+      </div>
+      <div class="form-group" data-show-when="role:client" data-disable-when-hidden>
+        <label class="form-label" for="openvpn_auth_password">Auth password (optional)</label>
+        <input class="form-control" type="password" id="openvpn_auth_password" name="auth_password" autocomplete="new-password" spellcheck="false">
+        <div class="form-help">Stored as a secret on disk and never displayed after saving.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="openvpn_keepalive_interval">Keepalive interval (seconds)</label>
+        <input class="form-control mono" type="number" id="openvpn_keepalive_interval" name="keepalive_interval" value="10" min="1" max="65535">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="openvpn_keepalive_timeout">Keepalive timeout (seconds)</label>
+        <input class="form-control mono" type="number" id="openvpn_keepalive_timeout" name="keepalive_timeout" value="120" min="1" max="65535">
+      </div>
+      <div class="form-group form-group-full">
+        <div class="form-check-row">
+          <label class="form-check" data-show-when="role:server" data-disable-when-hidden><input type="checkbox" name="client_to_client" value="1"><span>Client-to-client (server mode)</span></label>
+          <label class="form-check" data-show-when="role:client" data-disable-when-hidden><input type="checkbox" name="redirect_gateway" value="1"><span>Redirect gateway (client mode)</span></label>
+        </div>
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="openvpn_push_routes">Push routes (one CIDR per line)</label>
+        <textarea class="form-control mono" id="openvpn_push_routes" name="push_routes" rows="3" placeholder="192.168.50.0/24"></textarea>
+      </div>
+      <div class="form-group form-group-full" data-show-when="role:server" data-disable-when-hidden>
+        <label class="form-label" for="openvpn_push_dns">Push DNS servers (one IP address per line)</label>
+        <textarea class="form-control mono" id="openvpn_push_dns" name="push_dns" rows="2" placeholder="1.1.1.1"></textarea>
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="openvpn_description">Description</label>
+        <input class="form-control" type="text" id="openvpn_description" name="description" maxlength="128">
+      </div>
+    </div>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Add instance</button>
+  </div>
+</form>
+{% endblock %}

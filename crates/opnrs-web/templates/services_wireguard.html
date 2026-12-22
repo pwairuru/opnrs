@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+{% block title %}WireGuard{% endblock %}
+{% block content %}
+<form method="post" action="/vpn/wireguard/settings" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">WireGuard Settings</h2></div>
+  <div class="panel-body">
+    <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enable WireGuard tunnels</span></label>
+    <p class="form-help">Private and preshared keys are stored in the configuration (mode 0600) and are never displayed in the UI or returned by read APIs.</p>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save settings</button>
+  </div>
+</form>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">WireGuard Interface Status</h2></div>
+  <div class="panel-body">
+    {% if wg_status.len() == 0 %}
+    <div class="empty-state">No <span class="mono">wg</span> interfaces present in <span class="mono">ifconfig -a</span>.</div>
+    {% else %}
+    {% for s in wg_status %}
+    <div class="panel-heading">
+      <h3 class="sub-title mono">{{ s.name }}</h3>
+      <span>{% if s.configured %}<span class="badge badge-info">configured</span>{% else %}<span class="badge badge-muted">unmanaged</span>{% endif %} <span class="badge badge-muted">{{ s.peers }} peer(s)</span></span>
+    </div>
+    <pre class="code-output">{{ s.output }}</pre>
+    {% endfor %}
+    {% endif %}
+  </div>
+</div>
+
+{% for i in interfaces %}
+<div class="panel">
+  <div class="panel-heading">
+    <h2 class="panel-title">Interface: <span class="mono">{{ i.name }}</span>{% if !i.description.is_empty() %} &mdash; {{ i.description }}{% endif %}</h2>
+    <form method="post" action="/vpn/wireguard/interfaces/{{ i.id }}/delete" class="inline-form js-confirm" data-confirm="Delete WireGuard interface {{ i.name }} and its peers?">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <button type="submit" class="btn btn-danger btn-xs">Delete interface</button>
+    </form>
+  </div>
+  <div class="panel-body">
+    <dl class="kv">
+      <dt>Status</dt><dd>{% if i.enabled %}<span class="badge badge-success">enabled</span>{% else %}<span class="badge badge-muted">disabled</span>{% endif %}</dd>
+      <dt>Listen port</dt><dd class="mono">{% if !i.listen_port.is_empty() %}{{ i.listen_port }}{% else %}<span class="muted">auto</span>{% endif %}</dd>
+      <dt>Routing table</dt><dd class="mono">{% if !i.rtable.is_empty() %}{{ i.rtable }}{% else %}<span class="muted">default</span>{% endif %}</dd>
+      <dt>Addresses</dt><dd class="mono">{{ i.addresses }}</dd>
+      <dt>Private key</dt><dd class="muted">(configured, hidden)</dd>
+    </dl>
+  </div>
+  <div class="panel-body flush">
+    {% if i.peers.len() == 0 %}
+    <div class="empty-state">No peers configured on this interface.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Description</th><th>Public key</th><th>Endpoint</th><th>Allowed IPs</th><th>Keepalive</th><th>PSK</th><th>Status</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for p in i.peers %}
+      <tr>
+        <td>{{ p.description }}</td>
+        <td class="mono">{{ p.public_key }}</td>
+        <td class="mono">{{ p.endpoint }}</td>
+        <td class="mono">{{ p.allowed_ips }}</td>
+        <td class="mono">{{ p.keepalive }}</td>
+        <td>{% if p.psk_configured %}<span class="badge badge-info">set</span>{% else %}<span class="muted">&mdash;</span>{% endif %}</td>
+        <td>{% if p.enabled %}<span class="badge badge-success">enabled</span>{% else %}<span class="badge badge-muted">disabled</span>{% endif %}</td>
+        <td class="table-actions">
+          <form method="post" action="/vpn/wireguard/peers/{{ p.id }}/delete" class="inline-form js-confirm" data-confirm="Delete this WireGuard peer?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+</div>
+{% endfor %}
+
+<form method="post" action="/vpn/wireguard/interfaces" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Add WireGuard Interface</h2></div>
+  <div class="panel-body">
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="name">Interface name</label>
+        <input class="form-control mono" id="name" name="name" required placeholder="wg0" pattern="wg[0-9]{1,4}">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="description">Description</label>
+        <input class="form-control" id="description" name="description" placeholder="Road warrior VPN">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="listen_port">Listen port (optional)</label>
+        <input class="form-control mono" type="number" id="listen_port" name="listen_port" min="1" max="65535" placeholder="51820">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="wg-rtable">Routing table rtable (optional, 0-255)</label>
+        <input class="form-control mono" type="number" id="wg-rtable" name="rtable" min="0" max="255" placeholder="0">
+        <div class="form-help">Exchanges peer traffic in routing table N (wgrtable N).</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="addresses">Addresses (CIDR, one per line)</label>
+        <textarea class="form-control mono" id="addresses" name="addresses" rows="2" required placeholder="10.200.0.1/24"></textarea>
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="private_key">Private key (base64, 32 bytes)</label>
+        <input class="form-control mono" type="password" id="private_key" name="private_key" required autocomplete="off" spellcheck="false">
+      </div>
+    </div>
+    <label class="form-check"><input type="checkbox" name="enabled" value="1" checked><span>Enabled</span></label>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Add interface</button>
+  </div>
+</form>
+
+{% if interfaces.len() > 0 %}
+<form method="post" action="/vpn/wireguard/peers" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Add WireGuard Peer</h2></div>
+  <div class="panel-body">
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="interface_id">Interface</label>
+        <select class="form-control" id="interface_id" name="interface_id">
+          {% for i in interfaces %}<option value="{{ i.id }}">{{ i.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="peer_description">Description</label>
+        <input class="form-control" id="peer_description" name="description" placeholder="laptop">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="public_key">Public key (base64, 32 bytes)</label>
+        <input class="form-control mono" id="public_key" name="public_key" required autocomplete="off" spellcheck="false">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="preshared_key">Preshared key (optional)</label>
+        <input class="form-control mono" id="preshared_key" name="preshared_key" type="password" autocomplete="off">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="endpoint">Endpoint (optional, host:port or [ipv6]:port)</label>
+        <input class="form-control mono" id="endpoint" name="endpoint" placeholder="vpn.example.com:51820">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="allowed_ips">Allowed IPs (CIDR, one per line)</label>
+        <textarea class="form-control mono" id="allowed_ips" name="allowed_ips" rows="2" required placeholder="10.200.0.2/32"></textarea>
+      </div>
+      <div class="form-group" data-show-when="endpoint:*" data-disable-when-hidden>
+        <label class="form-label" for="persistent_keepalive">Persistent keepalive (s, optional)</label>
+        <input class="form-control mono" type="number" id="persistent_keepalive" name="persistent_keepalive" min="1" max="65535" placeholder="25">
+      </div>
+    </div>
+    <label class="form-check"><input type="checkbox" name="enabled" value="1" checked><span>Enabled</span></label>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Add peer</button>
+  </div>
+</form>
+{% endif %}
+{% endblock %}

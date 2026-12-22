@@ -1,0 +1,208 @@
+{% extends "base.html" %}
+{% block title %}IPsec{% endblock %}
+{% block content %}
+<form method="post" action="/vpn/ipsec/settings" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">IPsec Settings</h2></div>
+  <div class="panel-body">
+    <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enable IPsec</span></label>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="ipsec_radius_server">RADIUS server (optional)</label>
+        <input class="form-control mono" id="ipsec_radius_server" name="radius_server" value="{{ radius_server }}" placeholder="192.0.2.20">
+        <div class="form-help">Used by EAP RADIUS authentication. Leave the server blank to disable RADIUS.</div>
+      </div>
+      <div class="form-group" data-show-when="radius_server:*" data-disable-when-hidden>
+        <label class="form-label" for="ipsec_radius_port">RADIUS port (optional)</label>
+        <input class="form-control mono" type="number" id="ipsec_radius_port" name="radius_port" value="{{ radius_port }}" min="1" max="65535" placeholder="1812">
+      </div>
+      <div class="form-group" data-show-when="radius_server:*" data-disable-when-hidden>
+        <label class="form-label" for="ipsec_radius_secret">RADIUS secret {% if radius_secret_set %}<span class="badge badge-info">set</span> <span class="mono muted">[redacted]</span>{% endif %}</label>
+        <input class="form-control mono" type="password" id="ipsec_radius_secret" name="radius_secret" autocomplete="new-password" spellcheck="false" placeholder="{% if radius_secret_set %}Leave blank to keep existing secret{% else %}RADIUS shared secret{% endif %}">
+      </div>
+    </div>
+    <p class="form-help"><span class="mono">iked</span> handles IKEv2 tunnels; <span class="mono">isakmpd</span> handles legacy IKEv1 tunnels; <span class="mono">sasyncd</span> synchronizes state for CARP failover. Pre-shared keys, the RADIUS secret and the sasyncd shared key are stored as secrets and never displayed in the UI.</p>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save settings</button>
+  </div>
+</form>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">IPsec Tunnels</h2></div>
+  <div class="panel-body flush">
+    {% if tunnels.len() == 0 %}
+    <div class="empty-state">No IPsec tunnels configured.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Name</th><th>Version</th><th>Mode</th><th>Auth</th><th>Local gateway / net</th><th>Remote gateway / net</th><th>Options</th><th>PSK</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for t in tunnels %}
+      <tr>
+        <td class="mono">{{ t.name }}</td>
+        <td>{{ t.version }}</td>
+        <td>{{ t.mode }}</td>
+        <td>{{ t.auth }}</td>
+        <td class="mono">{{ t.local_gateway }} / {{ t.local_network }}</td>
+        <td class="mono">{{ t.remote_gateway }} / {{ t.remote_network }}</td>
+        <td class="mono">
+          {% if !t.local_cert_path.is_empty() %}<div>cert: {{ t.local_cert_path }}</div>{% endif %}
+          {% if !t.local_key_path.is_empty() %}<div>key: {{ t.local_key_path }}</div>{% endif %}
+          {% if !t.ca_path.is_empty() %}<div>ca: {{ t.ca_path }}</div>{% endif %}
+          {% if !t.srcid.is_empty() %}<div>srcid: {{ t.srcid }}</div>{% endif %}
+          {% if !t.dstid.is_empty() %}<div>dstid: {{ t.dstid }}</div>{% endif %}
+          {% if !t.config_pool.is_empty() %}<div>pool: {{ t.config_pool }}</div>{% endif %}
+          {% if t.request_address %}<div>request address</div>{% endif %}
+          {% if !t.dns_servers.is_empty() %}<div>dns: {{ t.dns_servers }}</div>{% endif %}
+          {% if t.ikeauth.as_str() != "none" %}<div>ikeauth: {{ t.ikeauth }}</div>{% endif %}
+        </td>
+        <td>{% if t.psk_set %}<span class="badge badge-info">set</span>{% else %}<span class="badge badge-muted">none</span>{% endif %}</td>
+        <td class="table-actions">
+          <form method="post" action="/vpn/ipsec/tunnels/{{ t.index }}/delete" class="inline-form js-confirm" data-confirm="Delete IPsec tunnel {{ t.name }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  <div class="panel-body">
+    <h3 class="sub-title">Add IPsec tunnel</h3>
+    <form method="post" action="/vpn/ipsec/tunnels" class="form-grid">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <div class="form-group">
+        <label class="form-label" for="name">Tunnel name</label>
+        <input class="form-control mono" id="name" name="name" required placeholder="branch-office">
+        <div class="form-help">Lowercase letters, digits, underscores and dashes; must start with a letter.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="version">IKE version</label>
+        <select class="form-control" id="version" name="version">
+          <option value="ikev2">IKEv2 (iked)</option>
+          <option value="ikev1">IKEv1 (isakmpd)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="mode">Mode</label>
+        <select class="form-control" id="mode" name="mode">
+          <option value="active">Active</option>
+          <option value="passive">Passive</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="local_gateway">Local gateway</label>
+        <input class="form-control mono" id="local_gateway" name="local_gateway" required placeholder="192.0.2.1">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="remote_gateway">Remote gateway</label>
+        <input class="form-control mono" id="remote_gateway" name="remote_gateway" required placeholder="198.51.100.2">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="local_network">Local network (CIDR)</label>
+        <input class="form-control mono" id="local_network" name="local_network" required placeholder="192.168.1.0/24">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="remote_network">Remote network (CIDR)</label>
+        <input class="form-control mono" id="remote_network" name="remote_network" required placeholder="10.10.0.0/24">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="auth">Authentication</label>
+        <select class="form-control" id="auth" name="auth">
+          <option value="psk">Pre-shared key</option>
+          <option value="certificate">Certificate</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ikeauth">IKE authentication override</label>
+        <select class="form-control" id="ikeauth" name="ikeauth">
+          <option value="none">none</option>
+          <option value="ecdsa256">ecdsa256</option>
+          <option value="ecdsa384">ecdsa384</option>
+          <option value="ecdsa521">ecdsa521</option>
+          <option value="rsa">rsa</option>
+          <option value="eap_radius">eap_radius</option>
+          <option value="eap_mschap_v2">eap_mschap_v2</option>
+        </select>
+      </div>
+      <div class="form-group form-group-full" data-show-when="auth:psk" data-disable-when-hidden>
+        <label class="form-label" for="psk">Pre-shared key (optional)</label>
+        <input class="form-control mono" type="password" id="psk" name="psk" autocomplete="off" spellcheck="false" placeholder="Leave blank to keep when editing; omit for public-key IKEv2">
+        <div class="form-help">Leave blank to keep an existing key when editing, or leave empty for public-key (certificate) authentication with IKEv2. IKEv1 requires a PSK. Secret values are never rendered back.</div>
+      </div>
+      <div class="form-group" data-show-when="auth:certificate" data-disable-when-hidden>
+        <label class="form-label" for="local_cert_path">Local certificate path (certificate auth)</label>
+        <input class="form-control mono" id="local_cert_path" name="local_cert_path" placeholder="/etc/iked/certs/gateway.crt">
+      </div>
+      <div class="form-group" data-show-when="auth:certificate" data-disable-when-hidden>
+        <label class="form-label" for="local_key_path">Local private key path (certificate auth)</label>
+        <input class="form-control mono" id="local_key_path" name="local_key_path" placeholder="/etc/iked/private/local.key">
+      </div>
+      <div class="form-group" data-show-when="auth:certificate" data-disable-when-hidden>
+        <label class="form-label" for="ca_path">CA certificate path (optional)</label>
+        <input class="form-control mono" id="ca_path" name="ca_path" placeholder="/etc/iked/ca/ca.crt">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="srcid">Source ID / srcid (optional)</label>
+        <input class="form-control mono" id="srcid" name="srcid" placeholder="gateway.example.test">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="dstid">Destination ID / dstid (optional)</label>
+        <input class="form-control mono" id="dstid" name="dstid" placeholder="peer.example.test">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="config_pool">Config pool (CIDR, optional)</label>
+        <input class="form-control mono" id="config_pool" name="config_pool" placeholder="10.200.0.0/24">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="dns_servers">DNS servers (IPs, one per line, optional)</label>
+        <textarea class="form-control mono" id="dns_servers" name="dns_servers" rows="2" placeholder="192.168.1.1"></textarea>
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-check"><input type="checkbox" name="request_address" value="1"><span>Request virtual address (requires config pool)</span></label>
+      </div>
+      <div class="form-group form-group-full"><button type="submit" class="btn btn-default">Add tunnel</button></div>
+    </form>
+  </div>
+</div>
+
+<form method="post" action="/vpn/ipsec/sasyncd" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">sasyncd Failover Synchronization</h2></div>
+  <div class="panel-body">
+    <label class="form-check"><input type="checkbox" name="sasyncd_enabled" value="1"{% if sasyncd_enabled %} checked{% endif %}><span>Enable sasyncd</span></label>
+    <div class="form-grid" data-show-when="sasyncd_enabled:checked">
+      <div class="form-group">
+        <label class="form-label" for="peers">Peers (IPs, one per line)</label>
+        <textarea class="form-control mono" id="peers" name="peers" rows="3" placeholder="198.51.100.2">{{ sasyncd_peers }}</textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="interface">CARP interface</label>
+        <select class="form-control mono" id="interface" name="interface">
+          <option value="">None</option>
+          {% for d in sasyncd_interface_options %}<option value="{{ d.name }}"{% if d.selected %} selected{% endif %}>{{ d.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="control">Control</label>
+        <select class="form-control" id="control" name="control">
+          <option value="iked"{% if sasyncd_control.as_str() == "iked" %} selected{% endif %}>iked</option>
+          <option value="isakmpd"{% if sasyncd_control.as_str() == "isakmpd" %} selected{% endif %}>isakmpd</option>
+          <option value="all"{% if sasyncd_control.as_str() == "all" %} selected{% endif %}>all</option>
+          <option value="none"{% if sasyncd_control.as_str() == "none" %} selected{% endif %}>none</option>
+        </select>
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="sharedkey">Shared key{% if sasyncd_sharedkey_set %} <span class="badge badge-info">set</span>{% endif %}</label>
+        <input class="form-control mono" type="password" id="sharedkey" name="sharedkey" autocomplete="off" spellcheck="false" placeholder="{% if sasyncd_sharedkey_set %}Leave blank to keep existing key{% else %}32, 48 or 64 hex characters{% endif %}">
+        <div class="form-help">{% if sasyncd_sharedkey_set %}A shared key is configured and hidden. Leave blank to preserve it, or enter a new 32, 48 or 64 hex character key.{% else %}Shared key must be 32, 48 or 64 hex characters, optionally prefixed with 0x. It is stored as a secret and never displayed.{% endif %}</div>
+      </div>
+    </div>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save sasyncd settings</button>
+  </div>
+</form>
+{% endblock %}

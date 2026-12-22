@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Automatic Backups{% endblock %}
+{% block page_actions %}
+<a class="btn btn-default" href="/system/backup">Backups &amp; Revisions</a>
+{% endblock %}
+{% block content %}
+<form method="post" action="/system/backup/auto" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Automatic Encrypted Backups</h2></div>
+  <div class="panel-body">
+    <div class="form-grid">
+      <div class="form-group form-group-full">
+        <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}> <span>Enable scheduled encrypted backups</span></label>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="auto_passphrase">Passphrase (8&ndash;256 characters)</label>
+        <input class="form-control" type="password" id="auto_passphrase" name="passphrase" autocomplete="new-password" placeholder="{% if passphrase_set %}stored (leave blank to keep){% endif %}">
+      </div>
+      <div class="form-group"><label class="form-label">&nbsp;</label><label class="form-check"><input type="checkbox" name="clear_passphrase" value="1"> <span>Clear stored passphrase</span></label></div>
+      <div class="form-group">
+        <label class="form-label" for="auto_interval">Interval (seconds)</label>
+        <input class="form-control mono" type="number" id="auto_interval" name="interval_secs" min="60" max="604800" value="{{ interval_secs }}">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="auto_keep">Backups to keep</label>
+        <input class="form-control mono" type="number" id="auto_keep" name="keep" min="1" max="365" value="{{ keep }}">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="auto_remote_url">Remote upload URL (optional)</label>
+        <input class="form-control mono" type="url" id="auto_remote_url" name="remote_url" value="{{ remote_url }}" placeholder="https://backup.example.test/upload">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="auto_remote_token">Remote bearer token (optional)</label>
+        <input class="form-control" type="password" id="auto_remote_token" name="remote_token" autocomplete="new-password" placeholder="{% if remote_token_set %}stored (leave blank to keep){% endif %}">
+      </div>
+      <div class="form-group"><label class="form-label">&nbsp;</label><label class="form-check"><input type="checkbox" name="clear_remote_token" value="1"> <span>Clear stored remote token</span></label></div>
+    </div>
+    <p class="form-help">Backups are stored below /var/db/opnrs/backups/auto/ with mode 0600. Remote uploads POST the encrypted JSON envelope.</p>
+    <p class="form-help mono">Last backup: {{ last_status }}</p>
+  </div>
+  <div class="panel-footer form-actions"><button type="submit" class="btn btn-primary">Save settings</button></div>
+</form>
+<form method="post" action="/system/backup/auto/run" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Run Now</h2></div>
+  <div class="panel-footer form-actions"><button type="submit" class="btn btn-default">Create encrypted backup now</button></div>
+</form>
+{% endblock %}

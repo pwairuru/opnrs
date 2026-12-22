@@ -1,0 +1,100 @@
+# Multi-VM live lab fixture: rad(8) router advertisements on LAN em1 with
+# prefix fd10:10::/64, RDNSS and DNSSL so the client VM learns SLAAC details.
+
+[[firewall.rules]]
+id = "multi-ssh"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em0"
+family = "inet"
+protocol = "tcp"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "port", value = 22 } }
+state = "keep"
+log = true
+quick = true
+label = "multi-ssh"
+description = "keep lab management SSH reachable"
+
+[[firewall.rules]]
+id = "multi-out"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "em0"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "multi-out"
+description = "allow gateway outbound management traffic"
+
+[[firewall.rules]]
+id = "rad-icmp6-in"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em1"
+family = "inet6"
+protocol = "icmp6"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "rad-icmp6-in"
+description = "allow router solicitations and IPv6 neighbor/ping from LAN"
+
+[[firewall.rules]]
+id = "rad-icmp6-out"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "em1"
+family = "inet6"
+protocol = "icmp6"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "rad-icmp6-out"
+description = "allow router advertisements and replies to LAN"
+
+[[network.interfaces]]
+name = "em1"
+enabled = true
+ipv4 = { mode = "static", address = "10.10.0.1", subnet_bits = 24 }
+ipv6 = { mode = "static", address = "fd10:10::1", prefix_len = 64 }
+
+[[network.interfaces]]
+name = "em2"
+enabled = true
+ipv4 = { mode = "static", address = "10.20.0.1", subnet_bits = 24 }
+ipv6 = { mode = "none" }
+
+[[network.interfaces]]
+name = "em3"
+enabled = true
+ipv4 = { mode = "static", address = "10.30.0.1", subnet_bits = 24 }
+ipv6 = { mode = "none" }
+
+[rad]
+enabled = true
+
+[[rad.interfaces]]
+interface = "em1"
+router_lifetime = 1800
+managed = false
+other = false
+auto_prefix = false
+rdnss = ["fd10:10::1"]
+dnssl = ["lab.test"]
+
+[[rad.interfaces.prefixes]]
+prefix = "fd10:10::/64"
+autonomous = true
+on_link = true
+preferred_lifetime = 3600
+valid_lifetime = 7200

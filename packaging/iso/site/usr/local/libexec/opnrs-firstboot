@@ -1,0 +1,264 @@
+#!/bin/ksh
+# OPNrs first-boot setup wizard.
+#
+# Runs once from /etc/rc.firsttime after the normal interactive OpenBSD
+# installation finishes and the machine reboots.  The OpenBSD installer has
+# already set the hostname, DNS domain, timezone, root password, network,
+# console and optional user accounts.  This wizard prompts on the console for
+# the OPNrs-specific values, writes /etc/opnrs/config.toml, creates an
+# optional self-signed TLS certificate, enables opnrsd and starts it.
+
+set -eu
+
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+umask 077
+ulimit -s 8192 2>/dev/null || true
+
+install -d -m 0700 /etc/opnrs /var/db/opnrs /var/log/opnrs /etc/ssl/opnrs
+
+CONSOLE=/dev/console
+LOG=/var/log/opnrs/firstboot.log
+CONFIG=/etc/opnrs/config.toml
+CONFIG_TMP=
+CONFIG_CREATED=0
+
+# Keep diagnostics and command output in the log.  Prompts and operator
+# messages go directly to the console.
+exec >>"$LOG" 2>&1
+
+log_line() {
+	print -r -- "$(date -u '+%Y-%m-%dT%H:%M:%SZ') $*"
+}
+
+say() {
+	print -r -- "$*" > "$CONSOLE"
+}
+
+# Read a line from the console, using the supplied default when the operator
+# presses Enter.  Runs in a command substitution so only the answer reaches
+# stdout; the prompt is written straight to the console.
+ask_line() {
+	local _prompt=$1 _default=${2-} _answer
+	while :; do
+		if [ -n "$_default" ]; then
+			printf '%s [%s]: ' "$_prompt" "$_default" > "$CONSOLE"
+		else
+			printf '%s: ' "$_prompt" > "$CONSOLE"
+		fi
+		IFS= read -r _answer < "$CONSOLE" || _answer=
+		[ -n "$_answer" ] || _answer=$_default
+		if [ -n "$_answer" ]; then
+			print -r -- "$_answer"
+			return 0
+		fi
+		say "A value is required."
+	done
+}
+
+# Read a secret from the console without echoing it.
+ask_secret() {
+	local _prompt=$1 _answer
+	printf '%s' "$_prompt" > "$CONSOLE"
+	stty -echo < "$CONSOLE" 2>/dev/null || true
+	IFS= read -r _answer < "$CONSOLE" || _answer=
+	stty echo < "$CONSOLE" 2>/dev/null || true
+	printf '\n' > "$CONSOLE"
+	print -r -- "$_answer"
+}
+
+cleanup() {
+	stty echo < "$CONSOLE" 2>/dev/null || true
+	if [ -n "$CONFIG_TMP" ]; then
+		rm -f "$CONFIG_TMP"
+	fi
+}
+trap cleanup EXIT
+
+echo "=== OPNrs first boot $(date -u '+%Y-%m-%dT%H:%M:%SZ') ==="
+
+# Preserve the hostname and DNS domain chosen in the OpenBSD installer.
+FQDN=$(hostname 2>/dev/null | tr -d ' \t\r\n' | sed 's/\.$//')
+HOST=${FQDN%%.*}
+[ -n "$HOST" ] || HOST=opnrs
+DOMAIN=${FQDN#"$HOST"}
+DOMAIN=${DOMAIN#.}
+[ -n "$DOMAIN" ] || DOMAIN=home.arpa
+
+# Carry over the timezone selected in the OpenBSD installer.
+TZNAME=UTC
+if [ -L /etc/localtime ]; then
+	_lt=$(readlink /etc/localtime 2>/dev/null || true)
+	case "$_lt" in
+	*/zoneinfo/*) TZNAME=${_lt#*/zoneinfo/} ;;
+	esac
+fi
+
+if [ -f "$CONFIG" ]; then
+	echo "configuration already exists; leaving it unchanged"
+	say ""
+	say "OPNrs configuration already exists; starting opnrsd."
+else
+	CONFIG_CREATED=1
+	say ""
+	say "================================================================================"
+	say "  OPNrs first-boot setup"
+	say "  Host: ${HOST}.${DOMAIN}    Timezone: ${TZNAME}"
+	say "================================================================================"
+	say "Set the OPNrs web administrator credentials and web UI options below."
+	say "Press Enter to accept the value shown in brackets."
+	say ""
+
+	while :; do
+		ADMIN_USER=$(ask_line "OPNrs administrator username" "admin")
+		ADMIN_USER=$(printf '%s' "$ADMIN_USER" | tr '[:upper:]' '[:lower:]' | sed 's/^ *//;s/ *$//')
+		if [ ${#ADMIN_USER} -lt 2 ] || [ ${#ADMIN_USER} -gt 32 ]; then
+			say "Username must be 2 to 32 characters long."
+			continue
+		fi
+		case "$ADMIN_USER" in
+		*[!a-z0-9._-]*|[!a-z0-9]*|*[.-])
+			say "Username must start with a lowercase letter or digit, contain only"
+			say "lowercase letters, digits, '.', '_' or '-', and not end with '.' or '-'."
+			continue
+			;;
+		esac
+		break
+	done
+
+	while :; do
+		ADMIN_PASS=$(ask_secret "OPNrs administrator password (minimum 12 characters): ")
+		if [ ${#ADMIN_PASS} -lt 12 ]; then
+			say "Password must be at least 12 characters."
+			continue
+		fi
+		if [ ${#ADMIN_PASS} -gt 128 ]; then
+			say "Password must be at most 128 characters."
+			continue
+		fi
+		_lower_pass=$(printf '%s' "$ADMIN_PASS" | tr '[:upper:]' '[:lower:]')
+		case "$_lower_pass" in
+		*"$ADMIN_USER"*)
+			say "Password must not contain the username."
+			continue
+			;;
+		esac
+		REPEAT_PASS=$(ask_secret "Repeat password: ")
+		if [ "$ADMIN_PASS" != "$REPEAT_PASS" ]; then
+			say "Passwords do not match."
+			continue
+		fi
+		break
+	done
+
+	while :; do
+		LISTEN=$(ask_line "Web UI listen address (host:port)" "0.0.0.0:8443")
+		case "$LISTEN" in
+		*:*:*) ;;
+		*:*) ;;
+		*)
+			say "Use host:port, for example 0.0.0.0:8443 or 127.0.0.1:8080."
+			continue
+			;;
+		esac
+		_PORT=${LISTEN##*:}
+		case "$_PORT" in
+		''|*[!0-9]*)
+			say "The listen port must be a number between 1 and 65535."
+			continue
+			;;
+		esac
+		if [ "$_PORT" -lt 1 ] || [ "$_PORT" -gt 65535 ]; then
+			say "The listen port must be a number between 1 and 65535."
+			continue
+		fi
+		break
+	done
+
+	TLS_ANSWER=$(ask_line "Generate a self-signed TLS certificate for ${HOST}.${DOMAIN}? (yes/no)" "yes")
+	case "$TLS_ANSWER" in
+	[nN]*) USE_TLS=no ;;
+	*) USE_TLS=yes ;;
+	esac
+
+	log_line "creating configuration host=${HOST}.${DOMAIN} timezone=${TZNAME} listen=${LISTEN} user=${ADMIN_USER} tls=${USE_TLS}"
+	if ! OPNRS_ADMIN_PASSWORD="$ADMIN_PASS" /usr/local/sbin/opnrsd init --root / \
+		--config "$CONFIG" \
+		--hostname "$HOST" --domain "$DOMAIN" --timezone "$TZNAME" \
+		--listen "$LISTEN" --admin-user "$ADMIN_USER"; then
+		say "OPNrs setup could not create the configuration. See $LOG for details."
+		exit 1
+	fi
+	unset ADMIN_PASS REPEAT_PASS _lower_pass
+
+	if [ "$USE_TLS" = yes ]; then
+		if [ ! -f /etc/ssl/opnrs/cert.pem ] || [ ! -f /etc/ssl/opnrs/key.pem ]; then
+			openssl req -x509 -newkey rsa:2048 -nodes -days 825 \
+				-keyout /etc/ssl/opnrs/key.pem -out /etc/ssl/opnrs/cert.pem \
+				-subj "/CN=${HOST}.${DOMAIN}" \
+				-addext "subjectAltName=DNS:${HOST}.${DOMAIN}" >>"$LOG" 2>&1
+			chmod 600 /etc/ssl/opnrs/key.pem
+			chmod 644 /etc/ssl/opnrs/cert.pem
+		fi
+		CONFIG_TMP=$(mktemp /etc/opnrs/.config.XXXXXX)
+		chmod 600 "$CONFIG_TMP"
+		awk '
+			/^\[web\.tls\]$/ {
+				print
+				print "cert_path = \"/etc/ssl/opnrs/cert.pem\""
+				print "key_path = \"/etc/ssl/opnrs/key.pem\""
+				found = 1
+				next
+			}
+			{ print }
+			END { if (!found) exit 1 }
+		' "$CONFIG" > "$CONFIG_TMP"
+		mv "$CONFIG_TMP" "$CONFIG"
+		CONFIG_TMP=
+		chmod 600 "$CONFIG"
+	fi
+
+	if ! /usr/local/sbin/opnrsd validate --root / --config "$CONFIG"; then
+		say "OPNrs configuration validation failed. See $LOG for details."
+		exit 1
+	fi
+fi
+
+# Enable opnrsd for this and later boots.  OpenBSD starts package daemons
+# listed in pkg_scripts, so rcctl enable maintains pkg_scripts=opnrsd in
+# /etc/rc.conf.local.
+[ -f /etc/rc.conf.local ] || : > /etc/rc.conf.local
+if ! /usr/sbin/rcctl ls on 2>/dev/null | grep -qx opnrsd; then
+	if ! /usr/sbin/rcctl enable opnrsd; then
+		say "OPNrs could not enable opnrsd for boot. See $LOG for details."
+		exit 1
+	fi
+fi
+chmod 644 /etc/rc.conf.local
+
+if ! /usr/sbin/rcctl check opnrsd >/dev/null 2>&1; then
+	if ! /usr/sbin/rcctl start opnrsd; then
+		say "OPNrs could not start opnrsd. See $LOG and /var/log/opnrs/opnrsd.log."
+		exit 1
+	fi
+fi
+
+if [ "$CONFIG_CREATED" = 1 ]; then
+	if [ "$USE_TLS" = yes ]; then
+		say "OPNrs setup complete."
+		say "  Web UI:   https://${HOST}.${DOMAIN}:${_PORT}/  (self-signed certificate)"
+		say "  TLS:      enabled with /etc/ssl/opnrs/cert.pem"
+	else
+		say "OPNrs setup complete."
+		say "  Web UI:   http://${HOST}.${DOMAIN}:${_PORT}/"
+		say "  TLS:      disabled; configure [web.tls] before exposing the UI"
+	fi
+	say "  Username: ${ADMIN_USER}"
+	say "  Config:   ${CONFIG}"
+	say "  Logs:     /var/log/opnrs/opnrsd.log"
+	say "Log in with the administrator password you entered."
+else
+	say "  Web UI and service settings are in ${CONFIG}."
+fi
+echo "=== first boot complete ==="
+exit 0

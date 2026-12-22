@@ -1,0 +1,21 @@
+[package]
+name = "opnrs-config"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Root configuration model, validation, versioning, revisions and backup for OPNrs"
+
+[dependencies]
+opnrs-core.workspace = true
+opnrs-pf.workspace = true
+opnrs-net.workspace = true
+opnrs-services.workspace = true
+opnrs-auth.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+chrono.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}Multi-WAN{% endblock %}
+{% block content %}
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Gateway Groups</h2></div>
+  <div class="panel-body flush">
+    {% if rows.len() == 0 %}
+    <div class="empty-state">No gateway groups configured. Add a group to route policy rules through failover or load-balanced gateways.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Name</th><th>Mode</th><th>Members</th><th>Check targets</th><th>Thresholds</th><th>Interval / timeout</th><th>Description</th><th>Status</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for g in rows %}
+      <tr>
+        <td><strong>{{ g.name }}</strong></td>
+        <td><span class="badge badge-muted">{{ g.mode }}</span></td>
+        <td class="mono">{{ g.members }}</td>
+        <td class="mono">{{ g.check_targets }}</td>
+        <td class="mono">{{ g.thresholds }}</td>
+        <td class="mono">{{ g.timing }}</td>
+        <td>{{ g.description }}</td>
+        <td>{% if g.enabled %}<span class="badge badge-success">enabled</span>{% else %}<span class="badge badge-muted">disabled</span>{% endif %}</td>
+        <td class="table-actions">
+          <form method="post" action="/interfaces/multiwan/{{ g.id }}/delete" class="inline-form js-confirm" data-confirm="Delete gateway group {{ g.name }}? Firewall rules referencing it may become invalid.">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Live Gateway Health</h2></div>
+  <div class="panel-body flush">
+    {% if health_rows.len() == 0 %}
+    <div class="empty-state">No gateway health probes recorded yet.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Gateway</th><th>Interface</th><th>Address</th><th>Health</th><th>Consecutive failures</th><th>Consecutive successes</th><th>Last checked (epoch)</th></tr></thead>
+      <tbody>
+      {% for h in health_rows %}
+      <tr>
+        <td><strong>{{ h.gateway }}</strong></td>
+        <td class="mono">{{ h.interface }}</td>
+        <td class="mono">{{ h.address }}</td>
+        <td>{% if h.healthy %}<span class="badge badge-success">up</span>{% else %}<span class="badge badge-danger">down</span>{% endif %}</td>
+        <td class="mono">{{ h.failures }}</td>
+        <td class="mono">{{ h.successes }}</td>
+        <td class="mono">{{ h.last_checked }}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Group Route Selection</h2></div>
+  <div class="panel-body flush">
+    {% if group_status_rows.len() == 0 %}
+    <div class="empty-state">No route targets computed. Enable the Multi-WAN plugin and configure gateway groups.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Group</th><th>Mode</th><th>Members</th><th>Current route target</th><th>Status</th></tr></thead>
+      <tbody>
+      {% for g in group_status_rows %}
+      <tr>
+        <td><strong>{{ g.name }}</strong></td>
+        <td class="mono">{{ g.mode }}</td>
+        <td class="mono">{{ g.members }}</td>
+        <td class="mono">{{ g.route_target }}</td>
+        <td>{% if g.enabled %}<span class="badge badge-success">enabled</span>{% else %}<span class="badge badge-muted">disabled</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+</div>
+
+<form method="post" action="/interfaces/multiwan" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Add Gateway Group</h2></div>
+  <div class="panel-body">
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="group_name">Name</label>
+        <input class="form-control mono" type="text" id="group_name" name="name" required maxlength="31" placeholder="WAN_FAILOVER">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="group_mode">Mode</label>
+        <select class="form-control" id="group_mode" name="mode">
+          <option value="failover" selected>Failover</option>
+          <option value="load_balance">Load balance</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="group_description">Description</label>
+        <input class="form-control" type="text" id="group_description" name="description" maxlength="128">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="group_members">Members</label>
+        <select class="form-control mono" id="group_members" name="members" multiple size="4" required>
+          {% for g in gateways %}<option value="{{ g }}">{{ g }}</option>{% endfor %}
+        </select>
+        <div class="form-help">Select one or more configured gateways. Weighted members remain available through the API as <span class="mono">gateway=weight</span>. Configured gateways: {{ gateways.join(", ") }}</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="group_check_targets">Check targets (one IP per line, optional)</label>
+        <textarea class="form-control mono" id="group_check_targets" name="check_targets" rows="3" placeholder="192.0.2.1"></textarea>
+        <div class="form-help">Defaults to each member gateway address when empty.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="group_interval">Check interval (seconds)</label>
+        <input class="form-control mono" type="number" id="group_interval" name="check_interval_secs" min="1" max="3600" value="5">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="group_timeout">Check timeout (ms)</label>
+        <input class="form-control mono" type="number" id="group_timeout" name="check_timeout_ms" min="100" max="10000" value="1000">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="group_failures">Failures threshold</label>
+        <input class="form-control mono" type="number" id="group_failures" name="failures_threshold" min="1" max="100" value="3">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="group_successes">Successes threshold</label>
+        <input class="form-control mono" type="number" id="group_successes" name="successes_threshold" min="1" max="100" value="2">
+      </div>
+    </div>
+    <label class="form-check"><input type="checkbox" name="enabled" value="1" checked><span>Enabled</span></label>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Add gateway group</button>
+  </div>
+</form>
+{% endblock %}

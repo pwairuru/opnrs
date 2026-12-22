@@ -1,0 +1,104 @@
+# Gateway IKEv1 isakmpd PSK live SA test fixture (opnrs-gw transit 10.30.0.1).
+[[firewall.rules]]
+id = "live-ssh"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em0"
+family = "inet"
+protocol = "tcp"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "port", value = 22 } }
+state = "keep"
+log = true
+quick = true
+label = "live-ssh"
+description = "keep lab SSH reachable on em0"
+
+[[firewall.rules]]
+id = "live-out"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "em0"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "live-out"
+description = "allow outbound management traffic"
+
+[[firewall.rules]]
+id = "transit-in"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em3"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "transit-in"
+description = "allow IKEv1 and ESP inbound on transit em3"
+
+[[firewall.rules]]
+id = "transit-out"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "em3"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "transit-out"
+description = "allow IKEv1 and ESP outbound on transit em3"
+
+[[firewall.rules]]
+id = "enc0-in"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "enc0"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "enc0-in"
+description = "allow decapsulated IPsec traffic inbound on enc0"
+
+[[firewall.rules]]
+id = "enc0-out"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "enc0"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "enc0-out"
+description = "allow IPsec traffic outbound on enc0"
+
+[ipsec]
+enabled = true
+
+[[ipsec.tunnels]]
+name = "lab-v1"
+version = "ikev1"
+mode = "active"
+local_gateway = "10.30.0.1"
+remote_gateway = "10.30.0.2"
+local_network = "10.30.0.0/24"
+remote_network = "10.31.0.0/24"
+psk = "LabIpsecPSK-2026"

@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+{% block title %}SNMP Agent{% endblock %}
+{% block content %}
+<form method="post" action="/services/snmpd/settings" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">SNMP Agent Settings</h2></div>
+  <div class="panel-body">
+    <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enable OpenBSD snmpd(8)</span></label>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="snmp-address">Listen address</label>
+        <input class="form-control mono" id="snmp-address" name="listen_address" required value="{{ listen_address }}">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="snmp-port">Listen port</label>
+        <input class="form-control mono" id="snmp-port" name="listen_port" type="number" min="1" max="65535" value="{{ listen_port }}" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="snmp-seclevel">SNMPv3 minimum security level</label>
+        <select class="form-control" id="snmp-seclevel" name="seclevel">
+          <option value="none"{% if seclevel == "none" %} selected{% endif %}>none</option>
+          <option value="auth"{% if seclevel == "auth" %} selected{% endif %}>auth</option>
+          <option value="enc"{% if seclevel == "enc" %} selected{% endif %}>enc</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="snmp-community">Read-only community ({% if community_set %}set - blank keeps current{% else %}not set{% endif %})</label>
+        <input class="form-control mono" id="snmp-community" name="community" type="password" autocomplete="new-password" placeholder="{% if community_set %}********{% endif %}">
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-check"><input type="checkbox" name="clear_community" value="1"><span>Clear the stored read-only community</span></label>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="snmp-contact">System contact</label>
+        <input class="form-control" id="snmp-contact" name="system_contact" value="{{ system_contact }}">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="snmp-location">System location</label>
+        <input class="form-control" id="snmp-location" name="system_location" value="{{ system_location }}">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="snmp-name">System name</label>
+        <input class="form-control mono" id="snmp-name" name="system_name" value="{{ system_name }}">
+      </div>
+    </div>
+    <p class="form-help">Secrets are write-only in the UI and redacted through the API. The generated <span class="mono">snmpd.conf</span> is installed with mode 0600.</p>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save settings</button>
+  </div>
+</form>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">SNMPv3 Users</h2></div>
+  <div class="panel-body flush">
+    {% if users.len() == 0 %}
+    <div class="empty-state">No SNMPv3 users configured.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>User</th><th>Authentication</th><th>Encryption</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for u in users %}
+      <tr>
+        <td class="mono">{{ u.name }}</td>
+        <td>{{ u.auth }}</td>
+        <td>{{ u.enc }}</td>
+        <td class="table-actions">
+          <form method="post" action="/services/snmpd/users/{{ u.index }}/delete" class="inline-form js-confirm" data-confirm="Delete SNMPv3 user {{ u.name }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  <div class="panel-body">
+    <h3 class="sub-title">Add SNMPv3 user</h3>
+    <form method="post" action="/services/snmpd/users" class="form-grid">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <div class="form-group">
+        <label class="form-label" for="snmp-user">User name</label>
+        <input class="form-control mono" id="snmp-user" name="name" required placeholder="monitor">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="snmp-auth-proto">Auth protocol</label>
+        <select class="form-control" id="snmp-auth-proto" name="auth_protocol">
+          <option value="hmac-sha256">hmac-sha256</option>
+          <option value="hmac-sha1">hmac-sha1</option>
+          <option value="hmac-sha224">hmac-sha224</option>
+          <option value="hmac-sha384">hmac-sha384</option>
+          <option value="hmac-sha512">hmac-sha512</option>
+          <option value="hmac-md5">hmac-md5</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="snmp-auth-key">Authentication key (8-128 chars, optional for noAuthNoPriv)</label>
+        <input class="form-control mono" id="snmp-auth-key" name="auth_key" type="password" autocomplete="new-password">
+      </div>
+      <div class="form-group" data-show-when="auth_key:*" data-disable-when-hidden>
+        <label class="form-label" for="snmp-enc-cipher">Encryption cipher</label>
+        <select class="form-control" id="snmp-enc-cipher" name="enc_cipher">
+          <option value="aes">aes</option>
+          <option value="des">des</option>
+        </select>
+      </div>
+      <div class="form-group" data-show-when="auth_key:*" data-disable-when-hidden>
+        <label class="form-label" for="snmp-enc-key">Encryption key (optional, requires auth key)</label>
+        <input class="form-control mono" id="snmp-enc-key" name="enc_key" type="password" autocomplete="new-password">
+      </div>
+      <div class="form-group form-group-full"><button type="submit" class="btn btn-default">Add user</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Custom OIDs</h2></div>
+  <div class="panel-body flush">
+    {% if oids.len() == 0 %}
+    <div class="empty-state">No custom OIDs configured.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>OID</th><th>Name</th><th>Access</th><th>Type</th><th>Value</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for o in oids %}
+      <tr>
+        <td class="mono">{{ o.oid }}</td>
+        <td class="mono">{{ o.name }}</td>
+        <td>{{ o.access }}</td>
+        <td>{{ o.value_type }}</td>
+        <td class="mono">{{ o.value }}</td>
+        <td class="table-actions">
+          <form method="post" action="/services/snmpd/oids/{{ o.index }}/delete" class="inline-form js-confirm" data-confirm="Delete OID {{ o.oid }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  <div class="panel-body">
+    <h3 class="sub-title">Add custom OID</h3>
+    <form method="post" action="/services/snmpd/oids" class="form-grid">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <div class="form-group">
+        <label class="form-label" for="snmp-oid">OID</label>
+        <input class="form-control mono" id="snmp-oid" name="oid" required placeholder="1.3.6.1.4.1.30155.42.1">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="snmp-oid-name">Name</label>
+        <input class="form-control mono" id="snmp-oid-name" name="name" required placeholder="opnrsStatus">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="snmp-oid-type">Type</label>
+        <select class="form-control" id="snmp-oid-type" name="value_type">
+          <option value="string">string</option>
+          <option value="integer">integer</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="snmp-oid-value">Value</label>
+        <input class="form-control mono" id="snmp-oid-value" name="value" required placeholder="ok">
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-check"><input type="checkbox" name="read_write" value="1"><span>Read-write</span></label>
+      </div>
+      <div class="form-group form-group-full"><button type="submit" class="btn btn-default">Add OID</button></div>
+    </form>
+  </div>
+</div>
+{% endblock %}

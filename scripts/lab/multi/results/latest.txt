@@ -1,0 +1,24 @@
+===== test_dns_live
+remote backup complete
+[test_dns_live] opnrsd apply (dns_live.toml) succeeded
+PASS: test_dns_live: service dhcpd is running
+PASS: test_dns_live: service unbound is running
+PASS: test_dns_live: service nsd is running
+PASS: test_dns_live: unbound config listens on gateway LAN address
+PASS: test_dns_live: unbound config listens on port 53
+PASS: test_dns_live: unbound config has local A override
+PASS: test_dns_live: unbound blocklist file contains blocked domain
+PASS: test_dns_live: NSD config listens on gateway DMZ address
+PASS: test_dns_live: NSD zone file has www A record
+PASS: test_dns_live: NSD zone file has v6 AAAA record
+[test_dns_live] client em1 DHCP lease address: 10.10.0.100
+PASS: test_dns_live: client em1 obtained DHCP lease 10.10.0.100 from gateway
+PASS: test_dns_live: client resolved Unbound local override livehost.home.arpa from 10.10.0.1
+PASS: test_dns_live: client resolved Unbound local AAAA override v6host.home.arpa
+PASS: test_dns_live: client query for blocklisted tracker.live.test returns NXDOMAIN
+PASS: test_dns_live: client resolved NSD authoritative A record from 10.20.0.1
+PASS: test_dns_live: client resolved NSD authoritative AAAA record from 10.20.0.1
+PASS: test_dns_live: nsd-control status responds
+PASS: test_dns_live: DNS multi-VM live test complete
+===== summary
+passed=1 failed=0

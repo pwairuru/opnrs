@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Audit Log{% endblock %}
+{% block content %}
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Audit Log</h2></div>
+  <div class="panel-body flush">
+    {% if events.len() == 0 %}
+    <div class="empty-state">No audit events recorded yet.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Timestamp</th><th>Actor</th><th>Action</th><th>Target</th><th>Outcome</th><th>Detail</th></tr></thead>
+      <tbody>
+      {% for e in events %}
+      <tr>
+        <td class="nowrap mono">{{ e.timestamp }}</td>
+        <td>{{ e.actor }}</td>
+        <td class="mono">{{ e.action }}</td>
+        <td>{{ e.target }}</td>
+        <td><span class="badge {{ e.outcome_class }}">{{ e.outcome }}</span></td>
+        <td>{{ e.detail }}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

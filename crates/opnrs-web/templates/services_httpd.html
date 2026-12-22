@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}HTTP Server{% endblock %}
+{% block content %}
+<form method="post" action="/services/httpd/settings" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">HTTP Server Settings</h2></div>
+  <div class="panel-body">
+    <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enable OpenBSD httpd(8)</span></label>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="httpd-prefork">Prefork processes (1-32, optional)</label>
+        <input class="form-control mono" id="httpd-prefork" name="prefork" type="number" min="1" max="32" value="{{ prefork }}">
+      </div>
+    </div>
+    <p class="form-help">Servers are rendered into <span class="mono">/etc/opnrs/httpd.conf</span>; optional index content is written under <span class="mono">/var/www</span> inside the httpd chroot.</p>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save settings</button>
+  </div>
+</form>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">HTTP Servers</h2></div>
+  <div class="panel-body flush">
+    {% if servers.len() == 0 %}
+    <div class="empty-state">No HTTP servers configured.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Name</th><th>Listen</th><th>Root</th><th>Index doc</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for s in servers %}
+      <tr>
+        <td class="mono">{{ s.name }}</td>
+        <td class="mono">{{ s.listen }}</td>
+        <td class="mono">{{ s.root }}</td>
+        <td>{% if s.index_generated %}generated index.html{% else %}<span class="muted">&mdash;</span>{% endif %}</td>
+        <td class="table-actions">
+          <form method="post" action="/services/httpd/servers/{{ s.index }}/delete" class="inline-form js-confirm" data-confirm="Delete HTTP server {{ s.name }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete server</button>
+          </form>
+        </td>
+      </tr>
+      {% for l in s.locations %}
+      <tr>
+        <td class="mono" colspan="2">&nbsp;&nbsp;location {{ l.path }}</td>
+        <td class="mono" colspan="2">{{ l.action }}</td>
+        <td class="table-actions">
+          <form method="post" action="/services/httpd/servers/{{ s.index }}/locations/{{ l.index }}/delete" class="inline-form js-confirm" data-confirm="Delete location {{ l.path }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete location</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  <div class="panel-body">
+    <h3 class="sub-title">Add HTTP server</h3>
+    <form method="post" action="/services/httpd/servers" class="form-grid">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <div class="form-group">
+        <label class="form-label" for="httpd-name">Server name</label>
+        <input class="form-control mono" id="httpd-name" name="name" required placeholder="www.example.test">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="httpd-listen-address">Listen address (*, IP or interface)</label>
+        <input class="form-control mono" id="httpd-listen-address" name="listen_address" required value="127.0.0.1">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="httpd-listen-port">Listen port</label>
+        <input class="form-control mono" id="httpd-listen-port" name="listen_port" type="number" min="1" max="65535" value="80" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="httpd-root">Document root (chroot relative)</label>
+        <input class="form-control mono" id="httpd-root" name="root" value="/htdocs">
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="httpd-index">Generated index.html content (optional)</label>
+        <textarea class="form-control mono" id="httpd-index" name="index_content" rows="2"></textarea>
+      </div>
+      <div class="form-group form-group-full"><button type="submit" class="btn btn-default">Add server</button></div>
+    </form>
+  </div>
+</div>
+
+{% if servers.len() > 0 %}
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Add Location</h2></div>
+  <div class="panel-body">
+    <form method="post" action="/services/httpd/locations" class="form-grid" id="location-form">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <div class="form-group">
+        <label class="form-label" for="httpd-loc-server">Server index</label>
+        <input class="form-control mono" id="httpd-loc-server" name="server_index" type="number" min="0" value="0">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="httpd-loc-path">Path</label>
+        <input class="form-control mono" id="httpd-loc-path" name="path" required placeholder="/old/*">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="httpd-loc-root">Root (optional)</label>
+        <input class="form-control mono" id="httpd-loc-root" name="root" placeholder="/subdir">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="httpd-loc-redirect">Redirect URL (optional)</label>
+        <input class="form-control mono" id="httpd-loc-redirect" name="redirect" placeholder="https://example.test/new">
+      </div>
+      <div class="form-group form-group-full">
+        <button type="submit" class="btn btn-default">Add location to server 0</button>
+        <p class="form-help">Locations are added to server index 0 by this form; use the API for other servers.</p>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

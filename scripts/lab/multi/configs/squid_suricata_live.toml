@@ -1,0 +1,228 @@
+# Multi-VM live lab fixture for package-backed Squid and Suricata plugins.
+# squid/suricata are intentionally absent from [plugins] enabled: the test
+# enables them through the opnrsd API, which installs the offline bundle
+# packages, then runs opnrsd apply to render the configs and start services.
+
+[[firewall.rules]]
+id = "multi-ssh"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em0"
+family = "inet"
+protocol = "tcp"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "port", value = 22 } }
+state = "keep"
+log = true
+quick = true
+label = "multi-ssh"
+description = "keep lab management SSH reachable"
+
+[[firewall.rules]]
+id = "multi-out"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "em0"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "multi-out"
+description = "allow gateway outbound management traffic"
+
+[[firewall.rules]]
+id = "pkg-dhcp-in"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em1"
+family = "inet"
+protocol = "udp"
+source = { address = { type = "any" }, port = { type = "port", value = 68 } }
+destination = { address = { type = "any" }, port = { type = "port", value = 67 } }
+state = "keep"
+quick = true
+label = "pkg-dhcp-in"
+description = "allow DHCP client requests on LAN"
+
+[[firewall.rules]]
+id = "pkg-dhcp-out"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "em1"
+family = "inet"
+protocol = "udp"
+source = { address = { type = "any" }, port = { type = "port", value = 67 } }
+destination = { address = { type = "any" }, port = { type = "port", value = 68 } }
+state = "keep"
+quick = true
+label = "pkg-dhcp-out"
+description = "allow DHCP server replies on LAN"
+
+[[firewall.rules]]
+id = "pkg-squid-in"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em1"
+family = "inet"
+protocol = "tcp"
+source = { address = { type = "network", value = "10.10.0.0/24" }, port = { type = "any" } }
+destination = { address = { type = "host", value = "10.10.0.1" }, port = { type = "port", value = 3128 } }
+state = "keep"
+quick = true
+label = "pkg-squid-in"
+description = "allow LAN clients to use the explicit Squid proxy"
+
+[[firewall.rules]]
+id = "pkg-squid-backend-out"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "em2"
+family = "inet"
+protocol = "tcp"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "host", value = "10.20.0.10" }, port = { type = "port", value = 80 } }
+state = "keep"
+quick = true
+label = "pkg-squid-backend-out"
+description = "allow Squid to reach the DMZ HTTP backend on the client VM"
+
+[[firewall.rules]]
+id = "pkg-squid-backend-in"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em2"
+family = "inet"
+protocol = "tcp"
+source = { address = { type = "host", value = "10.20.0.10" }, port = { type = "port", value = 80 } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "pkg-squid-backend-in"
+description = "allow DMZ HTTP backend replies to Squid"
+
+[[network.interfaces]]
+name = "em1"
+enabled = true
+ipv4 = { mode = "static", address = "10.10.0.1", subnet_bits = 24 }
+ipv6 = { mode = "none" }
+
+[[network.interfaces]]
+name = "em2"
+enabled = true
+ipv4 = { mode = "static", address = "10.20.0.1", subnet_bits = 24 }
+ipv6 = { mode = "none" }
+
+[[network.interfaces]]
+name = "em3"
+enabled = true
+ipv4 = { mode = "static", address = "10.30.0.1", subnet_bits = 24 }
+ipv6 = { mode = "none" }
+
+[dhcp]
+enabled = true
+authoritative = true
+default_lease_time = 600
+max_lease_time = 1200
+
+[[dhcp.interfaces]]
+interface = "em1"
+subnet = "10.10.0.0"
+subnet_bits = 24
+range_start = "10.10.0.100"
+range_end = "10.10.0.200"
+routers = ["10.10.0.1"]
+dns_servers = ["10.10.0.1"]
+domain = "multi.test"
+description = "multi lab LAN DHCP pool for package test client"
+
+[dns]
+enabled = true
+port = 53
+interfaces = ["10.10.0.1"]
+access_control = ["10.10.0.0/24", "127.0.0.0/8"]
+dnssec = false
+harden = true
+hide_identity = true
+hide_version = true
+prefetch = false
+qname_minimisation = false
+register_dhcp_leases = false
+
+[[dns.blocklists]]
+id = "reverse-nxdomain"
+name = "Instant NXDOMAIN for lab reverse lookups"
+enabled = true
+domains = ["10.in-addr.arpa"]
+
+[squid]
+enabled = true
+listen_port = 3128
+listen_address = "10.10.0.1"
+allowed_networks = ["10.10.0.0/24"]
+blocked_domains = ["blocked.lab.test"]
+cache_enabled = false
+transparent_interfaces = []
+dns_nameservers = ["10.10.0.1"]
+description = "multi lab explicit squid proxy"
+
+[suricata]
+enabled = true
+interfaces = ["em1"]
+mode = "ids"
+home_net = ["10.10.0.0/24"]
+external_net = ["!$HOME_NET"]
+rule_files = ["opnrs-live.rules"]
+default_rule_path = "/var/db/suricata/rules"
+update_interval_hours = 24
+eve_enabled = true
+eve_path = "/var/log/opnrs/suricata/eve.json"
+description = "multi lab suricata IDS on LAN"
+
+[plugins]
+enabled = [
+    "network",
+    "firewall",
+    "nat",
+    "dhcp",
+    "dns",
+    "rad",
+    "ntp",
+    "wireguard",
+    "routing",
+    "ipsec",
+    "relayd",
+    "npppd",
+    "nsd",
+    "inetd",
+    "ifstated",
+    "dhcpclient",
+    "dhcrelay",
+    "httpd",
+    "unwind",
+    "snmpd",
+    "lldpd",
+    "smtpd",
+    "proxies",
+    "ha",
+    "multiwan",
+    "shaper",
+    "acme",
+    "ddns",
+    "captiveportal",
+    "pflow",
+    "syslog",
+    "monitoring",
+    "aaa",
+    "backup",
+    "geoip",
+    "wireless",
+]

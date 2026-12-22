@@ -1,0 +1,9 @@
+# Default OpenBSD package stems bundled into the OPNrs appliance site set.
+#
+# Lines are whitespace-separated package stems.  Blank lines and comments
+# starting with # are ignored.  Override with build.sh --packages "..." or the
+# OPENBSD_PACKAGES environment variable, or disable bundling with
+# build.sh --no-packages.
+squid
+suricata
+openvpn

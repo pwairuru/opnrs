@@ -1,0 +1,566 @@
+{% extends "base.html" %}
+{% block title %}relayd{% endblock %}
+{% block content %}
+<form method="post" action="/services/relayd/settings" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">relayd Relay Settings</h2></div>
+  <div class="panel-body">
+    <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enable relayd HTTP/TCP relay, redirection and routing</span></label>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="relayd-timeout-ms">Global check timeout (ms, optional)</label>
+        <input class="form-control mono" id="relayd-timeout-ms" name="timeout_ms" type="number" min="1" max="60000" value="{{ timeout_ms }}" placeholder="200">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="relayd-interval-secs">Check interval (seconds, optional)</label>
+        <input class="form-control mono" id="relayd-interval-secs" name="interval_secs" type="number" min="1" max="86400" value="{{ interval_secs }}" placeholder="10">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="relayd-prefork">Prefork relay processes (optional)</label>
+        <input class="form-control mono" id="relayd-prefork" name="prefork" type="number" min="1" max="32" value="{{ prefork }}" placeholder="3">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="relayd-log-level">Log level</label>
+        <select class="form-control" id="relayd-log-level" name="log_level">
+          <option value=""{% if log_level.as_str() == "" %} selected{% endif %}>Default (brief)</option>
+          <option value="brief"{% if log_level.as_str() == "brief" %} selected{% endif %}>brief</option>
+          <option value="verbose"{% if log_level.as_str() == "verbose" %} selected{% endif %}>verbose</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="relayd-socket-path">Control socket path (optional)</label>
+        <input class="form-control mono" id="relayd-socket-path" name="socket_path" value="{{ socket_path }}" placeholder="/var/run/relayd.sock">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="relayd-agentx-context">AgentX context (optional)</label>
+        <input class="form-control mono" id="relayd-agentx-context" name="agentx_context" value="{{ agentx_context }}" placeholder="opnrs">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="relayd-agentx-path">AgentX path (optional)</label>
+        <input class="form-control mono" id="relayd-agentx-path" name="agentx_path" value="{{ agentx_path }}" placeholder="/var/agentx/master">
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-check"><input type="checkbox" name="log_state_changes" value="1"{% if log_state_changes %} checked{% endif %}><span>Log host state changes</span></label>
+        <label class="form-check"><input type="checkbox" name="log_host_checks" value="1"{% if log_host_checks %} checked{% endif %}><span>Log all host checks</span></label>
+        <label class="form-check"><input type="checkbox" name="log_connection" value="1"{% if log_connection %} checked{% endif %}><span>Log relay connections</span></label>
+        <label class="form-check"><input type="checkbox" name="log_connection_errors" value="1"{% if log_connection_errors %} checked{% endif %}><span>Log relay connection errors</span></label>
+      </div>
+    </div>
+    <p class="form-help">Real live HTTP relay test: on OpenBSD, apply the configuration and check <span class="mono">relayctl show summary</span> plus a request through the relay to a local backend.</p>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save settings</button>
+  </div>
+</form>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Relays</h2></div>
+  <div class="panel-body flush">
+    {% if relays.len() == 0 %}
+    <div class="empty-state">No relays configured.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Name</th><th>Listen</th><th>Protocol</th><th>Backends</th><th>Mode</th><th>Check</th><th>TLS</th><th>Options</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for r in relays %}
+      <tr>
+        <td class="mono">{{ r.name }}</td>
+        <td class="mono">{{ r.listen }}</td>
+        <td>{{ r.protocol }}</td>
+        <td class="mono">{{ r.backends }}</td>
+        <td class="mono">{{ r.mode }}</td>
+        <td class="mono">{% if !r.check.is_empty() %}{{ r.check }}{% else %}<span class="muted">&mdash;</span>{% endif %}</td>
+        <td>{% if !r.tls.is_empty() %}{{ r.tls }}{% else %}<span class="muted">&mdash;</span>{% endif %}</td>
+        <td class="mono">{% if !r.options.is_empty() %}{{ r.options }}{% else %}<span class="muted">&mdash;</span>{% endif %}</td>
+        <td class="table-actions">
+          <form method="post" action="/services/relayd/relays/{{ r.index }}/delete" class="inline-form js-confirm" data-confirm="Delete relay {{ r.name }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  <div class="panel-body">
+    <h3 class="sub-title">Add relay</h3>
+    <form method="post" action="/services/relayd/relays" class="form-grid">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <div class="form-group">
+        <label class="form-label" for="relay-name">Name</label>
+        <input class="form-control mono" id="relay-name" name="name" required placeholder="web">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="relay-listen-address">Listen address</label>
+        <input class="form-control mono" id="relay-listen-address" name="listen_address" required placeholder="192.0.2.1 or 2001:db8::1">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="relay-listen-port">Listen port</label>
+        <input class="form-control mono" id="relay-listen-port" name="listen_port" type="number" min="1" max="65535" value="80" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="relay-protocol">Protocol</label>
+        <select class="form-control" id="relay-protocol" name="protocol">
+          <option value="http">http</option>
+          <option value="tcp">tcp</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="relay-mode">Load balancing mode</label>
+        <select class="form-control" id="relay-mode" name="mode">
+          <option value="roundrobin">roundrobin</option>
+          <option value="hash">hash</option>
+          <option value="loadbalance">loadbalance</option>
+          <option value="random">random</option>
+          <option value="source-hash">source-hash</option>
+        </select>
+      </div>
+      <div class="form-group" data-show-when="mode:hash,loadbalance,source-hash" data-disable-when-hidden>
+        <label class="form-label" for="relay-mode-key">Mode key (optional)</label>
+        <input class="form-control mono" id="relay-mode-key" name="mode_key" placeholder="0x... or token">
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="relay-backends">Backends (one per line: ip:port)</label>
+        <textarea class="form-control mono" id="relay-backends" name="backends" rows="3" placeholder="127.0.0.1:8080"></textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="relay-check-type">Check type</label>
+        <select class="form-control" id="relay-check-type" name="check_type">
+          <option value="none">none</option>
+          <option value="tcp">tcp</option>
+          <option value="icmp">icmp</option>
+          <option value="tls">tls</option>
+          <option value="http">http</option>
+          <option value="https">https</option>
+          <option value="script">script</option>
+          <option value="send">send</option>
+          <option value="binary">binary</option>
+        </select>
+      </div>
+      <div class="form-group" data-show-when="check_type:http,https || check_type:none && protocol:http" data-disable-when-hidden>
+        <label class="form-label" for="relay-check-path">Check path (HTTP/HTTPS or legacy HTTP path)</label>
+        <input class="form-control mono" id="relay-check-path" name="check_path" placeholder="/health">
+      </div>
+      <div class="form-group" data-show-when="check_type:http,https" data-disable-when-hidden>
+        <label class="form-label" for="relay-check-host">Check host header (optional)</label>
+        <input class="form-control mono" id="relay-check-host" name="check_host" placeholder="www.example.test">
+      </div>
+      <div class="form-group" data-show-when="check_type:http,https" data-disable-when-hidden>
+        <label class="form-label" for="relay-check-expect">Check HTTP expectation</label>
+        <select class="form-control" id="relay-check-expect" name="check_expect">
+          <option value="code">code</option>
+          <option value="digest">digest</option>
+        </select>
+      </div>
+      <div class="form-group" data-show-when="check_type:http,https && !check_expect:digest" data-disable-when-hidden>
+        <label class="form-label" for="relay-check-code">Check HTTP code</label>
+        <input class="form-control mono" id="relay-check-code" name="check_code" type="number" min="100" max="599" placeholder="200">
+      </div>
+      <div class="form-group" data-show-when="check_type:http,https && check_expect:digest" data-disable-when-hidden>
+        <label class="form-label" for="relay-check-digest">Check HTTP digest (MD5/SHA1 hex)</label>
+        <input class="form-control mono" id="relay-check-digest" name="check_digest" placeholder="32 or 40 hex characters">
+      </div>
+      <div class="form-group" data-show-when="check_type:script" data-disable-when-hidden>
+        <label class="form-label" for="relay-check-script-path">Check script path</label>
+        <input class="form-control mono" id="relay-check-script-path" name="check_script_path" placeholder="/usr/local/bin/check">
+      </div>
+      <div class="form-group" data-show-when="check_type:send" data-disable-when-hidden>
+        <label class="form-label" for="relay-check-send-data">Check send data</label>
+        <input class="form-control mono" id="relay-check-send-data" name="check_send_data" placeholder="HELO">
+      </div>
+      <div class="form-group" data-show-when="check_type:send" data-disable-when-hidden>
+        <label class="form-label" for="relay-check-send-expect">Check send expect</label>
+        <input class="form-control mono" id="relay-check-send-expect" name="check_send_expect" placeholder="220 *">
+      </div>
+      <div class="form-group" data-show-when="check_type:send" data-disable-when-hidden>
+        <label class="form-check"><input type="checkbox" name="check_send_tls" value="1"><span>Check send over TLS</span></label>
+      </div>
+      <div class="form-group" data-show-when="check_type:binary" data-disable-when-hidden>
+        <label class="form-label" for="relay-check-binary-send">Check binary send (hex)</label>
+        <input class="form-control mono" id="relay-check-binary-send" name="check_binary_send" placeholder="deadbeef">
+      </div>
+      <div class="form-group" data-show-when="check_type:binary" data-disable-when-hidden>
+        <label class="form-label" for="relay-check-binary-expect">Check binary expect (hex)</label>
+        <input class="form-control mono" id="relay-check-binary-expect" name="check_binary_expect" placeholder="cafebabe">
+      </div>
+      <div class="form-group" data-show-when="check_type:binary" data-disable-when-hidden>
+        <label class="form-check"><input type="checkbox" name="check_binary_tls" value="1"><span>Check binary over TLS</span></label>
+      </div>
+      <div class="form-group">
+        <label class="form-check"><input type="checkbox" name="listen_tls" value="1"><span>Listen with TLS</span></label>
+        <label class="form-check"><input type="checkbox" name="forward_tls" value="1"><span>Forward with TLS</span></label>
+        <label class="form-check"><input type="checkbox" name="transparent" value="1"><span>Transparent forward</span></label>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="relay-retry">Retry (optional)</label>
+        <input class="form-control mono" id="relay-retry" name="retry" type="number" min="0" max="65535">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="relay-proxy-protocol">PROXY protocol</label>
+        <select class="form-control" id="relay-proxy-protocol" name="proxy_protocol">
+          <option value="">none</option>
+          <option value="v1">v1</option>
+          <option value="v2">v2</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="relay-session-timeout">Session timeout (seconds)</label>
+        <input class="form-control mono" id="relay-session-timeout" name="session_timeout_secs" type="number" min="1" max="2147483647">
+      </div>
+      <div class="form-group">
+        <label class="form-check"><input type="checkbox" name="table_disabled" value="1"><span>Table initially disabled</span></label>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="relay-table-retry">Table retry (optional)</label>
+        <input class="form-control mono" id="relay-table-retry" name="table_retry" type="number" min="0" max="65535">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="relay-table-timeout">Table check timeout (ms)</label>
+        <input class="form-control mono" id="relay-table-timeout" name="table_timeout_ms" type="number" min="1" max="60000">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="relay-table-interval">Table check interval (seconds)</label>
+        <input class="form-control mono" id="relay-table-interval" name="table_interval_secs" type="number" min="1" max="86400">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="relay-demote-group">Carp demote group (optional)</label>
+        <input class="form-control mono" id="relay-demote-group" name="demote_group" placeholder="uplinks">
+      </div>
+      <div class="form-group" data-show-when="protocol:http" data-disable-when-hidden>
+        <label class="form-check"><input type="checkbox" name="http_websockets" value="1"><span>HTTP websockets</span></label>
+      </div>
+      <div class="form-group" data-show-when="protocol:http" data-disable-when-hidden>
+        <label class="form-label" for="relay-http-headerlen">HTTP headerlen (bytes)</label>
+        <input class="form-control mono" id="relay-http-headerlen" name="http_headerlen" type="number" min="1" max="131072">
+      </div>
+      <div class="form-group">
+        <input type="hidden" name="tcp_nodelay" value="0">
+        <label class="form-check"><input type="checkbox" name="tcp_nodelay" value="1" checked><span>TCP nodelay</span></label>
+        <input type="hidden" name="tcp_splice" value="0">
+        <label class="form-check"><input type="checkbox" name="tcp_splice" value="1" checked><span>TCP splice</span></label>
+        <label class="form-check"><input type="checkbox" name="tcp_sack" value="1"><span>TCP SACK</span></label>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="relay-tls-ciphers">TLS ciphers (optional)</label>
+        <input class="form-control mono" id="relay-tls-ciphers" name="tls_ciphers" placeholder="HIGH:!aNULL">
+      </div>
+      <div class="form-group form-group-full">
+        <button type="submit" class="btn btn-default">Add relay</button>
+      </div>
+    </form>
+    <p class="form-help">A real live HTTP relay test is performed on OpenBSD with a local backend; relayd runs against the native daemon and relayctl.</p>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Redirections (pf rdr-to)</h2></div>
+  <div class="panel-body flush">
+    {% if redirects.len() == 0 %}
+    <div class="empty-state">No redirections configured.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Name</th><th>Listen</th><th>Proto</th><th>Backends</th><th>Mode</th><th>Check</th><th>Options</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for r in redirects %}
+      <tr>
+        <td class="mono">{{ r.name }}</td>
+        <td class="mono">{{ r.listen }}</td>
+        <td>{{ r.proto }}</td>
+        <td class="mono">{{ r.backends }}</td>
+        <td class="mono">{{ r.mode }}</td>
+        <td class="mono">{{ r.check }}</td>
+        <td class="mono">{% if !r.options.is_empty() %}{{ r.options }}{% else %}<span class="muted">&mdash;</span>{% endif %}</td>
+        <td class="table-actions">
+          <form method="post" action="/services/relayd/redirects/{{ r.index }}/delete" class="inline-form js-confirm" data-confirm="Delete redirect {{ r.name }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  <div class="panel-body">
+    <h3 class="sub-title">Add redirection</h3>
+    <form method="post" action="/services/relayd/redirects" class="form-grid">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <div class="form-group">
+        <label class="form-label" for="redirect-name">Name</label>
+        <input class="form-control mono" id="redirect-name" name="name" required placeholder="www">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="redirect-listen-address">Listen address</label>
+        <input class="form-control mono" id="redirect-listen-address" name="listen_address" required placeholder="192.0.2.1">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="redirect-listen-port">Listen port</label>
+        <input class="form-control mono" id="redirect-listen-port" name="listen_port" type="number" min="1" max="65535" value="80" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="redirect-proto">IP protocol</label>
+        <select class="form-control" id="redirect-proto" name="proto">
+          <option value="tcp">tcp</option>
+          <option value="udp">udp</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="redirect-mode">Mode</label>
+        <select class="form-control" id="redirect-mode" name="mode">
+          <option value="roundrobin">roundrobin</option>
+          <option value="random">random</option>
+          <option value="source-hash">source-hash</option>
+          <option value="least-states">least-states</option>
+        </select>
+      </div>
+      <div class="form-group" data-show-when="mode:source-hash" data-disable-when-hidden>
+        <label class="form-label" for="redirect-mode-key">Mode key (optional)</label>
+        <input class="form-control mono" id="redirect-mode-key" name="mode_key">
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="redirect-backends">Backends (one per line: ip:port, same port)</label>
+        <textarea class="form-control mono" id="redirect-backends" name="backends" rows="2" placeholder="192.0.2.10:8080"></textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="redirect-check-type">Check type (required)</label>
+        <select class="form-control" id="redirect-check-type" name="check_type">
+          <option value="tcp">tcp</option>
+          <option value="icmp">icmp</option>
+          <option value="tls">tls</option>
+          <option value="http">http</option>
+          <option value="https">https</option>
+          <option value="script">script</option>
+          <option value="send">send</option>
+          <option value="binary">binary</option>
+          <option value="none">none</option>
+        </select>
+      </div>
+      <div class="form-group" data-show-when="check_type:http,https" data-disable-when-hidden>
+        <label class="form-label" for="redirect-check-path">Check path</label>
+        <input class="form-control mono" id="redirect-check-path" name="check_path" placeholder="/">
+      </div>
+      <div class="form-group" data-show-when="check_type:http,https" data-disable-when-hidden>
+        <label class="form-label" for="redirect-check-host">Check host header</label>
+        <input class="form-control mono" id="redirect-check-host" name="check_host">
+      </div>
+      <div class="form-group" data-show-when="check_type:http,https" data-disable-when-hidden>
+        <label class="form-label" for="redirect-check-expect">Check HTTP expectation</label>
+        <select class="form-control" id="redirect-check-expect" name="check_expect">
+          <option value="code">code</option>
+          <option value="digest">digest</option>
+        </select>
+      </div>
+      <div class="form-group" data-show-when="check_type:http,https && !check_expect:digest" data-disable-when-hidden>
+        <label class="form-label" for="redirect-check-code">Check HTTP code</label>
+        <input class="form-control mono" id="redirect-check-code" name="check_code" type="number" min="100" max="599" placeholder="200">
+      </div>
+      <div class="form-group" data-show-when="check_type:http,https && check_expect:digest" data-disable-when-hidden>
+        <label class="form-label" for="redirect-check-digest">Check HTTP digest</label>
+        <input class="form-control mono" id="redirect-check-digest" name="check_digest">
+      </div>
+      <div class="form-group" data-show-when="check_type:script" data-disable-when-hidden>
+        <label class="form-label" for="redirect-check-script-path">Check script path</label>
+        <input class="form-control mono" id="redirect-check-script-path" name="check_script_path">
+      </div>
+      <div class="form-group" data-show-when="check_type:send" data-disable-when-hidden>
+        <label class="form-label" for="redirect-check-send-data">Check send data</label>
+        <input class="form-control mono" id="redirect-check-send-data" name="check_send_data">
+      </div>
+      <div class="form-group" data-show-when="check_type:send" data-disable-when-hidden>
+        <label class="form-label" for="redirect-check-send-expect">Check send expect</label>
+        <input class="form-control mono" id="redirect-check-send-expect" name="check_send_expect">
+      </div>
+      <div class="form-group" data-show-when="check_type:send" data-disable-when-hidden>
+        <label class="form-check"><input type="checkbox" name="check_send_tls" value="1"><span>Check send over TLS</span></label>
+      </div>
+      <div class="form-group" data-show-when="check_type:binary" data-disable-when-hidden>
+        <label class="form-label" for="redirect-check-binary-send">Check binary send (hex)</label>
+        <input class="form-control mono" id="redirect-check-binary-send" name="check_binary_send">
+      </div>
+      <div class="form-group" data-show-when="check_type:binary" data-disable-when-hidden>
+        <label class="form-label" for="redirect-check-binary-expect">Check binary expect (hex)</label>
+        <input class="form-control mono" id="redirect-check-binary-expect" name="check_binary_expect">
+      </div>
+      <div class="form-group" data-show-when="check_type:binary" data-disable-when-hidden>
+        <label class="form-check"><input type="checkbox" name="check_binary_tls" value="1"><span>Check binary over TLS</span></label>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="redirect-pftag">pf tag (optional)</label>
+        <input class="form-control mono" id="redirect-pftag" name="pftag" placeholder="REDIRECTED">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="redirect-session-timeout">Session timeout (seconds)</label>
+        <input class="form-control mono" id="redirect-session-timeout" name="session_timeout_secs" type="number" min="1" max="2147483647">
+      </div>
+      <div class="form-group">
+        <label class="form-check"><input type="checkbox" name="sticky_address" value="1"><span>Sticky address</span></label>
+        <label class="form-check"><input type="checkbox" name="disabled" value="1"><span>Disabled</span></label>
+        <label class="form-check"><input type="checkbox" name="table_disabled" value="1"><span>Table initially disabled</span></label>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="redirect-table-retry">Table retry (optional)</label>
+        <input class="form-control mono" id="redirect-table-retry" name="table_retry" type="number" min="0" max="65535">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="redirect-table-timeout">Table check timeout (ms)</label>
+        <input class="form-control mono" id="redirect-table-timeout" name="table_timeout_ms" type="number" min="1" max="60000">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="redirect-table-interval">Table check interval (seconds)</label>
+        <input class="form-control mono" id="redirect-table-interval" name="table_interval_secs" type="number" min="1" max="86400">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="redirect-demote-group">Carp demote group (optional)</label>
+        <input class="form-control mono" id="redirect-demote-group" name="demote_group">
+      </div>
+      <div class="form-group form-group-full">
+        <button type="submit" class="btn btn-default">Add redirection</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Routers (health-checked gateways and rtable)</h2></div>
+  <div class="panel-body flush">
+    {% if routers.len() == 0 %}
+    <div class="empty-state">No routers configured.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Name</th><th>Routes</th><th>Gateways</th><th>rtable</th><th>rtlabel</th><th>Check</th><th>Mode</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for r in routers %}
+      <tr>
+        <td class="mono">{{ r.name }}</td>
+        <td class="mono">{{ r.routes }}</td>
+        <td class="mono">{{ r.gateways }}</td>
+        <td class="mono">{% if !r.rtable.is_empty() %}{{ r.rtable }}{% else %}<span class="muted">&mdash;</span>{% endif %}</td>
+        <td class="mono">{% if !r.rtlabel.is_empty() %}{{ r.rtlabel }}{% else %}<span class="muted">&mdash;</span>{% endif %}</td>
+        <td class="mono">{% if !r.check.is_empty() %}{{ r.check }}{% else %}<span class="muted">&mdash;</span>{% endif %}</td>
+        <td class="mono">{{ r.mode }}</td>
+        <td class="table-actions">
+          <form method="post" action="/services/relayd/routers/{{ r.index }}/delete" class="inline-form js-confirm" data-confirm="Delete router {{ r.name }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  <div class="panel-body">
+    <h3 class="sub-title">Add router</h3>
+    <form method="post" action="/services/relayd/routers" class="form-grid">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <div class="form-group">
+        <label class="form-label" for="router-name">Name</label>
+        <input class="form-control mono" id="router-name" name="name" required placeholder="uplinks">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="router-rtable">Routing table id (optional, 0-255)</label>
+        <input class="form-control mono" id="router-rtable" name="rtable" type="number" min="0" max="255" placeholder="1">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="router-rtlabel">Route label (optional)</label>
+        <input class="form-control mono" id="router-rtlabel" name="rtlabel" placeholder="wan">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="router-mode">Mode</label>
+        <select class="form-control" id="router-mode" name="mode">
+          <option value="roundrobin">roundrobin</option>
+          <option value="hash">hash</option>
+          <option value="loadbalance">loadbalance</option>
+          <option value="random">random</option>
+          <option value="source-hash">source-hash</option>
+        </select>
+      </div>
+      <div class="form-group" data-show-when="mode:hash,loadbalance,source-hash" data-disable-when-hidden>
+        <label class="form-label" for="router-mode-key">Mode key (optional)</label>
+        <input class="form-control mono" id="router-mode-key" name="mode_key">
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="router-routes">Route networks (one per line: network/prefix)</label>
+        <textarea class="form-control mono" id="router-routes" name="routes" rows="2" placeholder="0.0.0.0/0"></textarea>
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="router-gateways">Gateways (one per line: ip:port, same port)</label>
+        <textarea class="form-control mono" id="router-gateways" name="gateways" rows="2" placeholder="192.0.2.1:80"></textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="router-check-type">Check type</label>
+        <select class="form-control" id="router-check-type" name="check_type">
+          <option value="icmp">icmp</option>
+          <option value="none">none</option>
+          <option value="tcp">tcp</option>
+          <option value="tls">tls</option>
+          <option value="http">http</option>
+          <option value="https">https</option>
+          <option value="script">script</option>
+          <option value="send">send</option>
+          <option value="binary">binary</option>
+        </select>
+      </div>
+      <div class="form-group" data-show-when="check_type:http,https" data-disable-when-hidden>
+        <label class="form-label" for="router-check-path">Check path</label>
+        <input class="form-control mono" id="router-check-path" name="check_path" placeholder="/">
+      </div>
+      <div class="form-group" data-show-when="check_type:http,https" data-disable-when-hidden>
+        <label class="form-label" for="router-check-host">Check host header</label>
+        <input class="form-control mono" id="router-check-host" name="check_host">
+      </div>
+      <div class="form-group" data-show-when="check_type:http,https" data-disable-when-hidden>
+        <label class="form-label" for="router-check-expect">Check HTTP expectation</label>
+        <select class="form-control" id="router-check-expect" name="check_expect">
+          <option value="code">code</option>
+          <option value="digest">digest</option>
+        </select>
+      </div>
+      <div class="form-group" data-show-when="check_type:http,https && !check_expect:digest" data-disable-when-hidden>
+        <label class="form-label" for="router-check-code">Check HTTP code</label>
+        <input class="form-control mono" id="router-check-code" name="check_code" type="number" min="100" max="599" placeholder="200">
+      </div>
+      <div class="form-group" data-show-when="check_type:http,https && check_expect:digest" data-disable-when-hidden>
+        <label class="form-label" for="router-check-digest">Check HTTP digest</label>
+        <input class="form-control mono" id="router-check-digest" name="check_digest">
+      </div>
+      <div class="form-group" data-show-when="check_type:script" data-disable-when-hidden>
+        <label class="form-label" for="router-check-script-path">Check script path</label>
+        <input class="form-control mono" id="router-check-script-path" name="check_script_path">
+      </div>
+      <div class="form-group" data-show-when="check_type:send" data-disable-when-hidden>
+        <label class="form-label" for="router-check-send-data">Check send data</label>
+        <input class="form-control mono" id="router-check-send-data" name="check_send_data">
+      </div>
+      <div class="form-group" data-show-when="check_type:send" data-disable-when-hidden>
+        <label class="form-label" for="router-check-send-expect">Check send expect</label>
+        <input class="form-control mono" id="router-check-send-expect" name="check_send_expect">
+      </div>
+      <div class="form-group" data-show-when="check_type:send" data-disable-when-hidden>
+        <label class="form-check"><input type="checkbox" name="check_send_tls" value="1"><span>Check send over TLS</span></label>
+      </div>
+      <div class="form-group" data-show-when="check_type:binary" data-disable-when-hidden>
+        <label class="form-label" for="router-check-binary-send">Check binary send (hex)</label>
+        <input class="form-control mono" id="router-check-binary-send" name="check_binary_send">
+      </div>
+      <div class="form-group" data-show-when="check_type:binary" data-disable-when-hidden>
+        <label class="form-label" for="router-check-binary-expect">Check binary expect (hex)</label>
+        <input class="form-control mono" id="router-check-binary-expect" name="check_binary_expect">
+      </div>
+      <div class="form-group" data-show-when="check_type:binary" data-disable-when-hidden>
+        <label class="form-check"><input type="checkbox" name="check_binary_tls" value="1"><span>Check binary over TLS</span></label>
+      </div>
+      <div class="form-group">
+        <label class="form-check"><input type="checkbox" name="table_disabled" value="1"><span>Table initially disabled</span></label>
+      </div>
+      <div class="form-group form-group-full">
+        <button type="submit" class="btn btn-default">Add router</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

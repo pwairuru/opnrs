@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Static Routes{% endblock %}
+{% block content %}
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Static Routes</h2></div>
+  <div class="panel-body flush">
+    {% if rows.len() == 0 %}
+    <div class="empty-state">No static routes configured.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Network</th><th>Gateway</th><th>Routing table</th><th>Description</th><th>Status</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+      <tr>
+        <td class="mono"><strong>{{ r.network }}</strong></td>
+        <td class="mono">{{ r.gateway }}</td>
+        <td class="mono">{{ r.rtable }}</td>
+        <td>{{ r.description }}</td>
+        <td>{% if r.enabled %}<span class="badge badge-success">enabled</span>{% else %}<span class="badge badge-muted">disabled</span>{% endif %}</td>
+        <td class="table-actions">
+          <a class="btn btn-default btn-xs" href="/interfaces/routes/edit/{{ r.id }}">Edit</a>
+          <form method="post" action="/interfaces/routes/{{ r.id }}/delete" class="inline-form js-confirm" data-confirm="Delete static route {{ r.network }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+</div>
+
+<form method="post" action="/interfaces/routes" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Add Static Route</h2></div>
+  <div class="panel-body">
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="network">Destination network (CIDR)</label>
+        <input class="form-control mono" type="text" id="network" name="network" required placeholder="10.99.0.0/24">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="gateway">Gateway</label>
+        <select class="form-control" id="gateway" name="gateway" required>
+          {% for g in gateways %}<option value="{{ g }}">{{ g }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="rtable">Routing table</label>
+        <select class="form-control" id="rtable" name="rtable">
+          <option value="">Default (use gateway routing table)</option>
+          <option value="0">0 - default table</option>
+          {% for r in rdomains %}<option value="{{ r.id }}">{{ r.id }} - {{ r.name }}</option>{% endfor %}
+        </select>
+        <div class="form-help">Optional route table for this route (<span class="mono">route -T N</span>).</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="description">Description</label>
+        <input class="form-control" type="text" id="description" name="description" maxlength="128">
+      </div>
+      <div class="form-group">
+        <label class="form-check"><input type="checkbox" name="enabled" value="1" checked><span>Enabled</span></label>
+      </div>
+    </div>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Add route</button>
+  </div>
+</form>
+{% endblock %}

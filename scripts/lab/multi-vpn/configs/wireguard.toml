@@ -1,0 +1,112 @@
+# Gateway WireGuard live handshake test fixture (opnrs-gw transit 10.30.0.1).
+[[firewall.rules]]
+id = "live-ssh"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em0"
+family = "inet"
+protocol = "tcp"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "port", value = 22 } }
+state = "keep"
+log = true
+quick = true
+label = "live-ssh"
+description = "keep lab SSH reachable on em0"
+
+[[firewall.rules]]
+id = "live-out"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "em0"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "live-out"
+description = "allow outbound management traffic"
+
+[[firewall.rules]]
+id = "transit-in"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em3"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "transit-in"
+description = "allow WireGuard UDP inbound on transit em3"
+
+[[firewall.rules]]
+id = "transit-out"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "em3"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "transit-out"
+description = "allow WireGuard UDP outbound on transit em3"
+
+[[firewall.rules]]
+id = "wg0-in"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "wg0"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "wg0-in"
+description = "allow decapsulated WireGuard traffic inbound on wg0"
+
+[[firewall.rules]]
+id = "wg0-out"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "wg0"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "wg0-out"
+description = "allow tunnel traffic outbound on wg0"
+
+[wireguard]
+enabled = true
+
+[[wireguard.interfaces]]
+id = "wg-lab-gw"
+name = "wg0"
+description = "multi-VM lab WireGuard server"
+private_key = "5js/TR0svA0i7iyZ+kzX6y8A4G8nq/biXbILF9pHdo4="
+listen_port = 51820
+addresses = ["10.40.0.1/24"]
+enabled = true
+
+[[wireguard.interfaces.peers]]
+id = "wg-lab-peer"
+description = "opnrs-peer wg1"
+public_key = "EORItk1i3Y5loyNg5dWovhL1fVgNHxbT6wY3fqcBbzE="
+endpoint = "10.30.0.2:51821"
+allowed_ips = ["10.40.0.2/32"]
+persistent_keepalive = 25
+enabled = true

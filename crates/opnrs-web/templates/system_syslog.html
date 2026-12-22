@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}System Logging{% endblock %}
+{% block content %}
+<form method="post" action="/system/syslog/settings" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">syslogd Settings</h2></div>
+  <div class="panel-body">
+    <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enable managed syslogd configuration</span></label>
+    <label class="form-check"><input type="checkbox" name="include_default" value="1"{% if include_default %} checked{% endif %}><span>Include default local OpenBSD logging rules</span></label>
+    <p class="form-help">Remote forwarding uses <span class="mono">@host[:port]</span> for UDP and <span class="mono">@tcp://host:port</span> for TCP. TCP requires an explicit port; UDP port is optional.</p>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save settings</button>
+  </div>
+</form>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Remote Syslog Servers</h2></div>
+  <div class="panel-body flush">
+    {% if servers.len() == 0 %}
+    <div class="empty-state">No remote syslog servers configured.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Host</th><th>Port</th><th>Protocol</th><th>Facility</th><th>Filter</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for s in servers %}
+      <tr>
+        <td class="mono">{{ s.host }}</td>
+        <td class="mono">{% if s.port.is_empty() %}<span class="muted">default</span>{% else %}{{ s.port }}{% endif %}</td>
+        <td>{{ s.protocol }}</td>
+        <td class="mono">{% if s.facility.is_empty() %}<span class="muted">&mdash;</span>{% else %}{{ s.facility }}{% endif %}</td>
+        <td class="mono">{{ s.filter }}</td>
+        <td class="table-actions">
+          <form method="post" action="/system/syslog/servers/{{ s.index }}/delete" class="inline-form js-confirm" data-confirm="Delete remote syslog server {{ s.host }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  <div class="panel-body">
+    <h3 class="sub-title">Add remote server</h3>
+    <form method="post" action="/system/syslog/servers" class="form-grid">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <div class="form-group">
+        <label class="form-label" for="syslog_host">Host (IP or DNS name)</label>
+        <input class="form-control mono" id="syslog_host" name="host" required placeholder="log.example.test">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="syslog_port">Port (optional for UDP, required for TCP)</label>
+        <input class="form-control mono" type="number" id="syslog_port" name="port" min="1" max="65535" placeholder="514">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="syslog_protocol">Protocol</label>
+        <select class="form-control" id="syslog_protocol" name="protocol">
+          <option value="udp">UDP</option>
+          <option value="tcp">TCP</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="syslog_facility">Facility (optional)</label>
+        <input class="form-control mono" id="syslog_facility" name="facility" placeholder="local0">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="syslog_filter">Filter selector</label>
+        <input class="form-control mono" id="syslog_filter" name="filter" value="*.*" placeholder="*.*">
+      </div>
+      <div class="form-group form-group-full">
+        <button type="submit" class="btn btn-default">Add remote server</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

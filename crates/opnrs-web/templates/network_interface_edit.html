@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Edit Interface{% endblock %}
+{% block content %}
+<form method="post" action="/interfaces/assignments/edit/{{ name }}" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Edit Interface: <span class="mono">{{ name }}</span></h2></div>
+  <div class="panel-body">
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="name">Device name</label>
+        <input class="form-control mono" type="text" id="name" value="{{ name }}" disabled>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="description">Description</label>
+        <input class="form-control" type="text" id="description" name="description" value="{{ description }}" maxlength="128">
+      </div>
+    </div>
+    <div class="form-grid">
+      {% include "partials/ip_fields.html" %}
+    </div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="rdomain">Routing domain</label>
+        <select class="form-control" id="rdomain" name="rdomain">
+          <option value=""{% if rdomain.is_empty() || rdomain.as_str() == "0" %} selected{% endif %}>Default routing domain (0)</option>
+          {% for r in rdomains %}<option value="{{ r.id }}"{% if r.selected %} selected{% endif %}>{{ r.id }} - {{ r.name }}</option>{% endfor %}
+        </select>
+        <div class="form-help">Assign this interface to an isolated routing domain.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-check"><input type="checkbox" name="mpls" value="1"{% if mpls %} checked{% endif %}><span>Enable MPLS forwarding</span></label>
+        <div class="form-help">Writes <span class="mono">mpls</span> to the interface configuration.</div>
+      </div>
+    </div>
+    <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enabled</span></label>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save changes</button>
+    <a class="btn btn-default" href="/interfaces/assignments">Cancel</a>
+  </div>
+</form>
+{% endblock %}

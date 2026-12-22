@@ -1,0 +1,79 @@
+# Gateway DVMRP live neighbor test fixture (opnrs-gw transit 10.30.0.1).
+[[firewall.rules]]
+id = "live-ssh"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em0"
+family = "inet"
+protocol = "tcp"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "port", value = 22 } }
+state = "keep"
+log = true
+quick = true
+label = "live-ssh"
+description = "keep lab SSH reachable on em0"
+
+[[firewall.rules]]
+id = "live-out"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "em0"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "live-out"
+description = "allow outbound management traffic"
+
+[[firewall.rules]]
+id = "transit-in"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em3"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "transit-in"
+description = "allow peer transit traffic inbound on em3"
+
+[[firewall.rules]]
+id = "transit-out"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "em3"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "transit-out"
+description = "allow peer transit traffic outbound on em3"
+
+[[network.interfaces]]
+name = "em3"
+description = "Transit link to opnrs-peer (address managed by lab setup)"
+enabled = true
+ipv4 = { mode = "none" }
+ipv6 = { mode = "none" }
+
+[dvmrp]
+enabled = true
+mfc_update = true
+robustness = 4
+
+[[dvmrp.interfaces]]
+name = "em3"
+passive = false
+metric = 1
+igmp_version = 2

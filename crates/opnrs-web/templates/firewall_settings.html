@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}Firewall Settings{% endblock %}
+{% block page_actions %}<a class="btn btn-default" href="/firewall/ddos">DDoS Protection</a><a class="btn btn-default" href="/firewall/rules">Rules</a>{% endblock %}
+{% block content %}
+<form method="post" action="/firewall/settings" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">pf(4) Settings</h2></div>
+  <div class="panel-body">
+    <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enable packet filter (load pf.conf on apply)</span></label>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="skip_interfaces">Skip interfaces</label>
+        <select class="form-control mono" id="skip_interfaces" name="skip_interfaces" multiple size="4">
+          {% for d in skip_interface_options %}<option value="{{ d.name }}"{% if d.selected %} selected{% endif %}>{{ d.name }}</option>{% endfor %}
+        </select>
+        <div class="form-help">Traffic on selected interfaces bypasses pf, typically <span class="mono">lo0</span>. Ctrl/Cmd-click to select multiple.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="log_interface">Log interface</label>
+        <select class="form-control mono" id="log_interface" name="log_interface">
+          <option value=""{% if log_interface.is_empty() %} selected{% endif %}>None</option>
+          {% for d in log_interface_options %}<option value="{{ d.name }}"{% if d.selected %} selected{% endif %}>{{ d.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="block_policy">Block policy</label>
+        <select class="form-control" id="block_policy" name="block_policy">
+          <option value="drop"{% if block_policy.as_str() == "drop" %} selected{% endif %}>Drop</option>
+          <option value="return"{% if block_policy.as_str() == "return" %} selected{% endif %}>Return</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="state_policy">State policy</label>
+        <select class="form-control" id="state_policy" name="state_policy">
+          <option value="floating"{% if state_policy.as_str() == "floating" %} selected{% endif %}>Floating</option>
+          <option value="if-bound"{% if state_policy.as_str() == "if-bound" %} selected{% endif %}>Interface bound</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="optimization">Optimization</label>
+        <select class="form-control" id="optimization" name="optimization">
+          <option value="normal"{% if optimization.as_str() == "normal" %} selected{% endif %}>Normal</option>
+          <option value="conservative"{% if optimization.as_str() == "conservative" %} selected{% endif %}>Conservative</option>
+          <option value="aggressive"{% if optimization.as_str() == "aggressive" %} selected{% endif %}>Aggressive</option>
+          <option value="high-latency"{% if optimization.as_str() == "high-latency" %} selected{% endif %}>High latency</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="syncookies">Syncookies</label>
+        <select class="form-control" id="syncookies" name="syncookies">
+          <option value="never"{% if syncookies.as_str() == "never" %} selected{% endif %}>Never</option>
+          <option value="adaptive"{% if syncookies.as_str() == "adaptive" %} selected{% endif %}>Adaptive</option>
+          <option value="always"{% if syncookies.as_str() == "always" %} selected{% endif %}>Always</option>
+        </select>
+        <div class="form-help">Use SYN cookies when the state table is exhausted. Adaptive enables them only under load.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="reassemble">Fragment reassembly</label>
+        <select class="form-control" id="reassemble" name="reassemble">
+          <option value="default"{% if reassemble.as_str() == "default" %} selected{% endif %}>pf default</option>
+          <option value="yes"{% if reassemble.as_str() == "yes" %} selected{% endif %}>Yes</option>
+          <option value="no"{% if reassemble.as_str() == "no" %} selected{% endif %}>No</option>
+          <option value="yes_no_df"{% if reassemble.as_str() == "yes_no_df" %} selected{% endif %}>Yes, no-df</option>
+          <option value="no_no_df"{% if reassemble.as_str() == "no_no_df" %} selected{% endif %}>No, no-df</option>
+        </select>
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label">State defaults</label>
+        <div class="form-check-row">
+          <label class="form-check"><input type="checkbox" name="state_defaults_pflow" value="1"{% if state_defaults_pflow %} checked{% endif %}><span>pflow</span></label>
+          <label class="form-check"><input type="checkbox" name="state_defaults_no_sync" value="1"{% if state_defaults_no_sync %} checked{% endif %}><span>no-sync</span></label>
+        </div>
+        <div class="form-help">Options applied to new state entries. Both unset leaves pf defaults unchanged.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="limit_states">Limit states</label>
+        <input class="form-control mono" type="number" id="limit_states" name="limit_states" value="{{ limit_states }}" min="1">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="limit_src_nodes">Limit source nodes</label>
+        <input class="form-control mono" type="number" id="limit_src_nodes" name="limit_src_nodes" value="{{ limit_src_nodes }}" min="1">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="limit_frags">Limit fragments</label>
+        <input class="form-control mono" type="number" id="limit_frags" name="limit_frags" value="{{ limit_frags }}" min="1">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="limit_tables">Limit tables</label>
+        <input class="form-control mono" type="number" id="limit_tables" name="limit_tables" value="{{ limit_tables }}" min="1">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="limit_table_entries">Limit table entries</label>
+        <input class="form-control mono" type="number" id="limit_table_entries" name="limit_table_entries" value="{{ limit_table_entries }}" min="1">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="limit_anchors">Limit anchors</label>
+        <input class="form-control mono" type="number" id="limit_anchors" name="limit_anchors" value="{{ limit_anchors }}" min="1">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="limit_pktdelay_pkts">Limit packet delay packets</label>
+        <input class="form-control mono" type="number" id="limit_pktdelay_pkts" name="limit_pktdelay_pkts" value="{{ limit_pktdelay_pkts }}" min="1">
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="timeouts">Timeouts (key value, one per line)</label>
+        <textarea class="form-control mono" id="timeouts" name="timeouts" rows="4" placeholder="tcp.established 86400">{{ timeouts }}</textarea>
+        <div class="form-help">Allowed keys: tcp.first, tcp.opening, tcp.established, tcp.closing, tcp.finwait, tcp.closed, udp.first, udp.single, udp.multiple, icmp.first, icmp.error, other.first, other.single, other.multiple, frag, interval, src.track.</div>
+      </div>
+    </div>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save settings</button>
+  </div>
+</form>
+{% endblock %}

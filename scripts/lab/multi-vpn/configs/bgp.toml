@@ -1,0 +1,94 @@
+# Gateway BGP IPv4 + IPv6 peer test fixture (opnrs-gw transit 10.30.0.1).
+[[firewall.rules]]
+id = "live-ssh"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em0"
+family = "inet"
+protocol = "tcp"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "port", value = 22 } }
+state = "keep"
+log = true
+quick = true
+label = "live-ssh"
+description = "keep lab SSH reachable on em0"
+
+[[firewall.rules]]
+id = "live-out"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "em0"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "live-out"
+description = "allow outbound management traffic"
+
+[[firewall.rules]]
+id = "transit-in"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em3"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "transit-in"
+description = "allow peer transit traffic inbound on em3"
+
+[[firewall.rules]]
+id = "transit-out"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "em3"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "transit-out"
+description = "allow peer transit traffic outbound on em3"
+
+[[network.interfaces]]
+name = "em3"
+description = "Transit link to opnrs-peer (address managed by lab setup)"
+enabled = true
+ipv4 = { mode = "none" }
+ipv6 = { mode = "none" }
+
+[[network.interfaces]]
+name = "vether0"
+description = "Gateway loopback network advertised over BGP"
+enabled = true
+ipv4 = { mode = "static", address = "10.31.0.1", subnet_bits = 24 }
+ipv6 = { mode = "static", address = "fd10:31::1", prefix_len = 64 }
+
+[bgp]
+enabled = true
+asn = 65001
+router_id = "10.31.0.1"
+log_updates = true
+networks = ["10.31.0.0/24", "fd10:31::/64"]
+
+[[bgp.neighbors]]
+address = "10.30.0.2"
+remote_as = 65002
+description = "opnrs-peer v4"
+enabled = true
+
+[[bgp.neighbors]]
+address = "fd10:30::2"
+remote_as = 65002
+description = "opnrs-peer v6"
+enabled = true

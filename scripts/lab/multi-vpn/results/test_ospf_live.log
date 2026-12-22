@@ -1,0 +1,28 @@
+[test_ospf_live] copying /run/media/wairuru/filos/projects/opnrs/scripts/lab/multi-vpn to /tmp/opnrs-multi-vpn.3446206c97ee150f on gateway and peer
+[multi-vpn:gw] backup snapshot saved in /tmp/opnrs-multi-vpn-state/backup
+[multi-vpn:peer] backup snapshot saved in /tmp/opnrs-multi-vpn-peer-state/backup
+[multi-vpn:gw] opnrsd apply (ospf.toml) succeeded
+[multi-vpn:peer] created interface vether0
+ospfd(ok)
+[multi-vpn:peer] started service ospfd with flags '-f /tmp/opnrs-multi-vpn-peer/ospfd.conf'
+ospf6d(ok)
+[multi-vpn:peer] started service ospf6d with flags '-f /tmp/opnrs-multi-vpn-peer/ospf6d.conf'
+PASS: test_ospf_live: gateway service ospfd is running
+PASS: test_ospf_live: gateway service ospf6d is running
+PASS: test_ospf_live: peer service ospfd is running
+PASS: test_ospf_live: peer service ospf6d is running
+PASS: test_ospf_live: ospfctl reports transit interface em3
+PASS: test_ospf_live: peer ospfctl reports transit interface em1
+PASS: test_ospf_live: ospf6ctl reports transit interface em3
+PASS: test_ospf_live: peer ospf6ctl reports transit interface em1
+PASS: test_ospf_live: gateway OSPFv2 neighbor 10.30.0.2 reached Full
+PASS: test_ospf_live: peer OSPFv2 neighbor 10.30.0.1 reached Full
+PASS: test_ospf_live: gateway OSPFv3 neighbor 10.30.0.2 reached Full
+PASS: test_ospf_live: peer OSPFv3 neighbor 10.30.0.1 reached Full
+PASS: test_ospf_live: gateway kernel route table learned 10.32.0.0/24 via OSPFv2
+PASS: test_ospf_live: peer kernel route table learned 10.31.0.0/24 via OSPFv2
+PASS: test_ospf_live: gateway kernel route table learned fd10:32::/64 via OSPFv3
+PASS: test_ospf_live: peer kernel route table learned fd10:31::/64 via OSPFv3
+PASS: test_ospf_live: OSPFv2/OSPFv3 live adjacency and route exchange complete
+[multi-vpn:peer] original system state restored
+[multi-vpn:gw] original system state restored

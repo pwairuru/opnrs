@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Ping{% endblock %}
+{% block content %}
+<form method="post" action="/diagnostics/ping" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Ping</h2></div>
+  <div class="panel-body">
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="target">Hostname or IP address</label>
+        <input class="form-control mono" id="target" name="target" value="{{ target }}" required placeholder="192.168.1.1">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="count">Count (1&ndash;10)</label>
+        <input class="form-control mono" type="number" id="count" name="count" value="{{ count }}" min="1" max="10">
+      </div>
+    </div>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Run ping</button>
+  </div>
+</form>
+{% if let Some(r) = result %}
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Result</h2><span class="badge {% if r.ok %}badge-success{% else %}badge-danger{% endif %}">exit {{ r.status }}</span></div>
+  <div class="panel-body">
+    <p class="form-help mono">{{ r.command }}</p>
+    <pre class="code-output">{{ r.output }}</pre>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

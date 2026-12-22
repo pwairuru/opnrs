@@ -1,0 +1,194 @@
+[[firewall.rules]]
+id = "live-ssh"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em0"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "keep lab SSH reachable"
+description = "keep lab SSH reachable"
+
+[[firewall.rules]]
+id = "live-out"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "em0"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "allow lab outbound traffic"
+description = "allow lab outbound traffic"
+
+[[firewall.rules]]
+id = "transit-in"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em3"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "allow tunnel underlay in"
+description = "allow tunnel underlay in"
+
+[[firewall.rules]]
+id = "transit-out"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "em3"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "allow tunnel underlay out"
+description = "allow tunnel underlay out"
+
+[[firewall.rules]]
+id = "gif-in"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "gif0"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "allow gif in"
+description = "allow gif in"
+
+[[firewall.rules]]
+id = "gif-out"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "gif0"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "allow gif out"
+description = "allow gif out"
+
+[[firewall.rules]]
+id = "gre-in"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "gre0"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "allow gre in"
+description = "allow gre in"
+
+[[firewall.rules]]
+id = "gre-out"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "gre0"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "allow gre out"
+description = "allow gre out"
+
+[[firewall.rules]]
+id = "vxlan-in"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "vxlan0"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "allow vxlan in"
+description = "allow vxlan in"
+
+[[firewall.rules]]
+id = "vxlan-out"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "vxlan0"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "allow vxlan out"
+description = "allow vxlan out"
+
+[[network.interfaces]]
+name = "em3"
+description = "Transit underlay to peer"
+enabled = true
+ipv4 = { mode = "static", address = "10.30.0.1", subnet_bits = 24 }
+ipv6 = { mode = "none" }
+
+[[network.tunnels]]
+id = "tun-gif"
+device = "gif0"
+kind = "gif"
+description = "GIF tunnel to peer"
+enabled = true
+local = "10.30.0.1"
+remote = "10.30.0.2"
+ipv4 = { mode = "static", address = "10.40.0.1", subnet_bits = 24 }
+ipv6 = { mode = "none" }
+
+[[network.tunnels]]
+id = "tun-gre"
+device = "gre0"
+kind = "gre"
+description = "GRE tunnel to peer"
+enabled = true
+local = "10.30.0.1"
+remote = "10.30.0.2"
+ttl = 64
+df = true
+ipv4 = { mode = "static", address = "10.41.0.1", subnet_bits = 24 }
+ipv6 = { mode = "none" }
+
+[[network.tunnels]]
+id = "tun-vxlan"
+device = "vxlan0"
+kind = "vxlan"
+description = "VXLAN point-to-point overlay to peer"
+enabled = true
+local = "10.30.0.1"
+remote = "10.30.0.2"
+remote_port = 4789
+vnetid = 100
+mtu = 1400
+ipv4 = { mode = "static", address = "10.42.0.1", subnet_bits = 24 }
+ipv6 = { mode = "none" }

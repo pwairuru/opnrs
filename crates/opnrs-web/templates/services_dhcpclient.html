@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% block title %}DHCP/SLAAC Clients{% endblock %}
+{% block content %}
+<form method="post" action="/services/dhcpclient/settings" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Client Daemon Settings</h2></div>
+  <div class="panel-body">
+    <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enable DHCP/SLAAC client daemons</span></label>
+    <label class="form-check"><input type="checkbox" name="rapid_commit" value="1"{% if rapid_commit %} checked{% endif %}><span>Request DHCPv6 rapid commit</span></label>
+    <label class="form-check"><input type="checkbox" name="slaacd" value="1"{% if slaacd %} checked{% endif %}><span>Enable slaacd(8) IPv6 SLAAC client</span></label>
+    <label class="form-check"><input type="checkbox" name="resolvd" value="1"{% if resolvd %} checked{% endif %}><span>Enable resolvd(8) nameserver proposal daemon</span></label>
+    <p class="form-help">Runs native OpenBSD dhcpleased(8), dhcp6leased(8), slaacd(8) and resolvd(8). Interface autoconf flags are set on assigned interfaces.</p>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save settings</button>
+  </div>
+</form>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">DHCPv4 Client Interfaces</h2></div>
+  <div class="panel-body flush">
+    {% if v4_interfaces.len() == 0 %}
+    <div class="empty-state">No DHCPv4 client interfaces configured.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Interface</th><th>Options</th><th>Hostname</th><th>Client ID</th><th>Vendor Class</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for i in v4_interfaces %}
+      <tr>
+        <td class="mono">{{ i.name }}</td>
+        <td>{{ i.options }}</td>
+        <td class="mono">{{ i.hostname }}</td>
+        <td class="mono">{{ i.client_id }}</td>
+        <td class="mono">{{ i.vendor_class_id }}</td>
+        <td class="table-actions">
+          <form method="post" action="/services/dhcpclient/v4/{{ i.index }}/delete" class="inline-form js-confirm" data-confirm="Delete DHCPv4 client interface {{ i.name }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  <div class="panel-body">
+    <h3 class="sub-title">Add DHCPv4 client interface</h3>
+    <form method="post" action="/services/dhcpclient/v4" class="form-grid">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <div class="form-group">
+        <label class="form-label" for="dhcpclient-name">Interface</label>
+        <select class="form-control mono" id="dhcpclient-name" name="name" required>
+          <option value="">Select interface</option>
+          {% for d in devices %}<option value="{{ d }}">{{ d }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="dhcpclient-hostname">Send hostname (optional)</label>
+        <input class="form-control mono" id="dhcpclient-hostname" name="send_hostname" placeholder="edge">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="dhcpclient-id">Client ID (optional)</label>
+        <input class="form-control mono" id="dhcpclient-id" name="client_id" placeholder="01:aa:bb:cc:dd:ee:ff">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="dhcpclient-vendor">Vendor class ID (optional)</label>
+        <input class="form-control mono" id="dhcpclient-vendor" name="vendor_class_id" placeholder="opnrs">
+      </div>
+      <div class="form-group form-group-full">
+        <div class="form-check-row">
+          <label class="form-check"><input type="checkbox" name="ignore_dns" value="1"><span>Ignore DNS from lease</span></label>
+          <label class="form-check"><input type="checkbox" name="ignore_routes" value="1"><span>Ignore routes from lease</span></label>
+          <label class="form-check"><input type="checkbox" name="prefer_ipv6" value="1"><span>Prefer IPv6-only</span></label>
+          <label class="form-check"><input type="checkbox" name="no_hostname" value="1"><span>Send no hostname</span></label>
+        </div>
+      </div>
+      <div class="form-group form-group-full"><button type="submit" class="btn btn-default">Add interface</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">DHCPv6 Prefix Delegation</h2></div>
+  <div class="panel-body flush">
+    {% if delegations.len() == 0 %}
+    <div class="empty-state">No prefix delegation rules configured.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Upstream</th><th>Downstream interfaces</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for d in delegations %}
+      <tr>
+        <td class="mono">{{ d.upstream }}</td>
+        <td class="mono">{{ d.downstreams }}</td>
+        <td class="table-actions">
+          <form method="post" action="/services/dhcpclient/pd/{{ d.index }}/delete" class="inline-form js-confirm" data-confirm="Delete prefix delegation for {{ d.upstream }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  <div class="panel-body">
+    <h3 class="sub-title">Add prefix delegation</h3>
+    <form method="post" action="/services/dhcpclient/pd" class="form-grid">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <div class="form-group">
+        <label class="form-label" for="dhcpclient-upstream">Upstream interface</label>
+        <select class="form-control mono" id="dhcpclient-upstream" name="upstream_interface" required>
+          <option value="">Select interface</option>
+          {% for d in devices %}<option value="{{ d }}">{{ d }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="dhcpclient-downstreams">Downstream interfaces</label>
+        <select class="form-control mono" id="dhcpclient-downstreams" name="downstream_interfaces" multiple size="4">
+          {% for d in devices %}<option value="{{ d }}">{{ d }}</option>{% endfor %}
+        </select>
+        <div class="form-help">Select one or more configured interfaces (Ctrl/Cmd-click for multiple). Prefix length defaults to /64.</div>
+      </div>
+      <div class="form-group form-group-full"><button type="submit" class="btn btn-default">Add prefix delegation</button></div>
+    </form>
+  </div>
+</div>
+{% endblock %}

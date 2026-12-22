@@ -1,0 +1,4 @@
+# Keep build parallelism low so the workstation/VM stay responsive while the
+# OpenBSD lab VM (running in VirtualBox) is being used for interactive tests.
+[build]
+jobs = 2

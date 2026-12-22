@@ -1,0 +1,329 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block page_actions %}
+{% if firewall_enabled %}<a class="btn btn-primary" href="/firewall/rules/new">Add firewall rule</a>{% endif %}
+{% endblock %}
+{% block content %}
+{% if command_errors.len() > 0 %}
+<div class="alert alert-warning" role="alert">
+  <strong>Some status commands failed:</strong> {{ command_errors.len() }} command(s) could not be executed. Run OPNrs on OpenBSD with the required privileges for live status.
+</div>
+{% endif %}
+
+<section class="dashboard-hero health-{{ health_class }}" aria-label="System health summary">
+  <div class="hero-status">
+    <span class="hero-icon" aria-hidden="true"><svg class="icon"><use href="#icon-shield"></use></svg></span>
+    <div class="hero-copy">
+      <div class="hero-eyebrow">System status</div>
+      <h2 class="hero-title">{{ health_title }}</h2>
+      <p class="hero-detail">{{ health_detail }}</p>
+    </div>
+  </div>
+  <div class="hero-live">
+    <span class="live-dot" aria-hidden="true"></span>
+    <div>
+      <strong>Live telemetry</strong>
+      <span>Charts refresh every 5 s &middot; last update <span class="mono" data-live-updated>{{ updated_at }}</span></span>
+    </div>
+  </div>
+</section>
+
+<section class="metric-grid" aria-label="Key metrics">
+  {% for tile in tiles %}
+  <article class="metric-tile tone-{{ tile.tone }}" data-metric="{{ tile.key }}">
+    <div class="metric-head">
+      <span class="metric-label"><svg class="icon" aria-hidden="true"><use href="#icon-{{ tile.icon }}"></use></svg>{{ tile.label }}</span>
+      {% if !tile.href.is_empty() %}<a class="metric-link" href="{{ tile.href }}" aria-label="Open {{ tile.label }}">&rsaquo;</a>{% endif %}
+    </div>
+    <div class="metric-value">{{ tile.value }}</div>
+    <div class="metric-detail">{{ tile.detail }}</div>
+    {% if tile.show_progress %}
+    <svg class="meter" viewBox="0 0 100 6" preserveAspectRatio="none" role="img" aria-label="{{ tile.progress_pct }} percent used">
+      <rect class="meter-track" x="0" y="0" width="100" height="6" rx="3"/>
+      <rect class="meter-fill fill-{{ tile.progress_tone }}" x="0" y="0" width="{{ tile.progress_pct }}" height="6" rx="3"/>
+    </svg>
+    {% endif %}
+  </article>
+  {% endfor %}
+</section>
+
+<div class="charts-grid" data-live-charts data-charts-url="/api/v1/status/charts">
+  <section class="panel chart-card" data-chart-card="traffic">
+    <div class="panel-heading">
+      <h2 class="panel-title"><svg class="icon" aria-hidden="true"><use href="#icon-activity"></use></svg>Interface Traffic</h2>
+      <span class="chart-legend">
+        <span class="legend-item"><span class="legend-dot rx"></span>RX <strong data-chart-rx-now>{{ traffic_chart.rx_now }}</strong></span>
+        <span class="legend-item"><span class="legend-dot tx"></span>TX <strong data-chart-tx-now>{{ traffic_chart.tx_now }}</strong></span>
+      </span>
+    </div>
+    <div class="panel-body">
+      <svg class="chart-svg" data-chart-svg viewBox="0 0 680 230" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Interface traffic rate in bytes per second over local time" {% if !traffic_chart.has_data %}hidden{% endif %}>
+        <g data-chart-y-ticks="traffic">
+          {% for tick in traffic_chart.y_ticks %}
+          <g class="chart-y-tick">
+            <line class="chart-grid-line" x1="68" y1="{{ tick.pos }}" x2="666" y2="{{ tick.pos }}"/>
+            <text class="chart-tick-label" x="60" y="{{ tick.pos }}" dy="0.32em" text-anchor="end">{{ tick.label }}</text>
+          </g>
+          {% endfor %}
+        </g>
+        <line class="chart-axis" x1="68" y1="12" x2="68" y2="198"/>
+        <line class="chart-axis" x1="68" y1="198" x2="666" y2="198"/>
+        <polyline class="chart-line tx" points="{{ traffic_chart.tx_points }}" data-chart-line="tx"/>
+        <polyline class="chart-line rx" points="{{ traffic_chart.rx_points }}" data-chart-line="rx"/>
+        <circle class="chart-dot tx-dot" data-chart-dot="tx" cx="{{ traffic_chart.tx_last_x }}" cy="{{ traffic_chart.tx_last_y }}" r="3.5"/>
+        <circle class="chart-dot rx-dot" data-chart-dot="rx" cx="{{ traffic_chart.rx_last_x }}" cy="{{ traffic_chart.rx_last_y }}" r="3.5"/>
+        <g data-chart-x-ticks="traffic">
+          {% for tick in traffic_chart.x_ticks %}
+          <g class="chart-x-tick">
+            <line class="chart-axis-tick" x1="{{ tick.pos }}" y1="198" x2="{{ tick.pos }}" y2="203"/>
+            <text class="chart-tick-label" x="{{ tick.pos }}" y="219" text-anchor="{{ tick.anchor }}">{{ tick.label }}</text>
+          </g>
+          {% endfor %}
+        </g>
+      </svg>
+      <div class="chart-meta" data-chart-meta {% if !traffic_chart.has_data %}hidden{% endif %}>
+        <span>Peak <strong data-chart-peak>{{ traffic_chart.max_label }}</strong></span>
+        <span data-chart-samples>{{ traffic_chart.sample_label }}</span>
+      </div>
+      {% if !traffic_chart.has_data %}
+      <div class="empty-state chart-empty" data-chart-empty>Collecting traffic samples&hellip; the chart fills as the daemon samples <span class="mono">netstat -i -b -n</span> over time.</div>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="panel chart-card" data-chart-card="pf">
+    <div class="panel-heading">
+      <h2 class="panel-title"><svg class="icon" aria-hidden="true"><use href="#icon-shield"></use></svg>PF State Table</h2>
+      <span class="chart-legend"><span class="legend-item"><span class="legend-dot pf"></span>Current <strong data-chart-current>{{ pf_chart.current }}</strong></span></span>
+    </div>
+    <div class="panel-body">
+      <svg class="chart-svg" data-chart-svg viewBox="0 0 680 230" preserveAspectRatio="xMidYMid meet" role="img" aria-label="PF state table entries over local time" {% if !pf_chart.has_data %}hidden{% endif %}>
+        <g data-chart-y-ticks="pf">
+          {% for tick in pf_chart.y_ticks %}
+          <g class="chart-y-tick">
+            <line class="chart-grid-line" x1="68" y1="{{ tick.pos }}" x2="666" y2="{{ tick.pos }}"/>
+            <text class="chart-tick-label" x="60" y="{{ tick.pos }}" dy="0.32em" text-anchor="end">{{ tick.label }}</text>
+          </g>
+          {% endfor %}
+        </g>
+        <line class="chart-axis" x1="68" y1="12" x2="68" y2="198"/>
+        <line class="chart-axis" x1="68" y1="198" x2="666" y2="198"/>
+        <polyline class="chart-line pf" points="{{ pf_chart.points }}" data-chart-line="pf"/>
+        <circle class="chart-dot pf-dot" data-chart-dot="pf" cx="{{ pf_chart.last_x }}" cy="{{ pf_chart.last_y }}" r="3.5"/>
+        <g data-chart-x-ticks="pf">
+          {% for tick in pf_chart.x_ticks %}
+          <g class="chart-x-tick">
+            <line class="chart-axis-tick" x1="{{ tick.pos }}" y1="198" x2="{{ tick.pos }}" y2="203"/>
+            <text class="chart-tick-label" x="{{ tick.pos }}" y="219" text-anchor="{{ tick.anchor }}">{{ tick.label }}</text>
+          </g>
+          {% endfor %}
+        </g>
+      </svg>
+      <div class="chart-meta" data-chart-meta {% if !pf_chart.has_data %}hidden{% endif %}>
+        <span>Peak <strong data-chart-peak>{{ pf_chart.max_label }}</strong></span>
+        <span data-chart-samples>{{ pf_chart.sample_label }}</span>
+      </div>
+      {% if !pf_chart.has_data %}
+      <div class="empty-state chart-empty" data-chart-empty>State table history appears after at least two pf samples.</div>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="panel chart-card chart-card-wide">
+    <div class="panel-heading">
+      <h2 class="panel-title"><svg class="icon" aria-hidden="true"><use href="#icon-network"></use></svg>Interface Traffic Volume</h2>
+      <span class="chart-legend chart-legend-note">
+        <span class="legend-item"><span class="legend-dot rx"></span>RX</span>
+        <span class="legend-item"><span class="legend-dot tx"></span>TX</span>
+        <span class="legend-note">Cumulative counters since boot</span>
+      </span>
+    </div>
+    <div class="panel-body">
+      {% if iface_bars.len() == 0 %}
+      <div class="empty-state chart-empty" data-iface-empty>No per-interface traffic counters available.</div>
+      {% endif %}
+      <div class="bar-chart" data-iface-bars {% if iface_bars.len() == 0 %}hidden{% endif %}>
+        {% for b in iface_bars %}
+        <div class="bar-row" data-iface-row="{{ b.name }}">
+          <span class="bar-label mono">{{ b.name }}</span>
+          <div class="bar-lines">
+            <span class="bar-track"><svg class="bar-svg" viewBox="0 0 100 8" preserveAspectRatio="none" role="img" aria-label="RX {{ b.rx_human }}"><rect class="bar-rx" data-bar="rx" width="{{ b.rx_pct }}" height="8" rx="2"/></svg></span>
+            <span class="bar-track"><svg class="bar-svg" viewBox="0 0 100 8" preserveAspectRatio="none" role="img" aria-label="TX {{ b.tx_human }}"><rect class="bar-tx" data-bar="tx" width="{{ b.tx_pct }}" height="8" rx="2"/></svg></span>
+          </div>
+          <span class="bar-values mono"><span class="rx-text" data-bar-rx-text>RX {{ b.rx_human }}</span> <span class="tx-text" data-bar-tx-text>TX {{ b.tx_human }}</span></span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="widgets">
+  <section class="widget">
+    <div class="widget-head">
+      <h2 class="widget-title"><svg class="icon" aria-hidden="true"><use href="#icon-laptop"></use></svg>System Information</h2>
+      <span class="badge {% if config_state.as_str() == "Applied" %}badge-success{% else %}badge-warning{% endif %}">{{ config_state }}</span>
+    </div>
+    <div class="widget-body">
+      <dl class="kv kv-dense">
+        <dt>Hostname</dt><dd>{{ fqdn }}</dd>
+        <dt>Platform</dt><dd>{{ platform }}</dd>
+        <dt>Version</dt><dd>OPNrs {{ version }}</dd>
+        <dt>Uptime</dt><dd class="mono">{{ uptime }}</dd>
+        <dt>Timezone</dt><dd>{{ timezone }}</dd>
+        <dt>Load average</dt><dd class="mono">{{ load_detail }}</dd>
+        <dt>CPU usage</dt><dd>{{ cpu_detail }}</dd>
+        <dt>Memory</dt><dd>{{ memory_detail }}</dd>
+        <dt>Root disk</dt><dd>{{ disk_detail }}</dd>
+        <dt>Configuration</dt><dd>{{ validation_summary }}</dd>
+      </dl>
+    </div>
+  </section>
+
+  {% if firewall_enabled %}
+  <section class="widget">
+    <div class="widget-head">
+      <h2 class="widget-title"><svg class="icon" aria-hidden="true"><use href="#icon-shield"></use></svg>Firewall (pf)</h2>
+      <span class="badge {% if pf_status.as_str() == "Enabled" %}badge-success{% else if pf_status.as_str() == "Disabled" %}badge-danger{% else %}badge-muted{% endif %}">{{ pf_status }}</span>
+    </div>
+    <div class="widget-body">
+      <dl class="kv kv-dense">
+        <dt>Packet filter</dt><dd>{{ pf_status }}</dd>
+        <dt>State entries</dt><dd class="mono">{{ pf_entries }}</dd>
+        <dt>State searches</dt><dd class="mono">{{ pf_search_detail }}</dd>
+        <dt>Block policy</dt><dd>{{ pf_policy_detail }}</dd>
+        <dt>State limit</dt><dd>{{ pf_limit_detail }}</dd>
+        <dt>Filter rules</dt><dd>{{ pf_rules_detail }}</dd>
+        <dt>NAT</dt><dd>{{ pf_nat_detail }}</dd>
+      </dl>
+      <div class="widget-links">
+        <a href="/firewall/rules">Firewall rules</a>
+        <a href="/firewall/nat/port_forward">Port forwards</a>
+        <a href="/diagnostics/firewall-log">Firewall log</a>
+      </div>
+    </div>
+  </section>
+  {% endif %}
+
+  <section class="widget widget-wide">
+    <div class="widget-head">
+      <h2 class="widget-title"><svg class="icon" aria-hidden="true"><use href="#icon-network"></use></svg>Interfaces</h2>
+      <div class="widget-tools">
+        <span class="badge {% if iface_total > 0 && iface_up_count == iface_total %}badge-success{% else if iface_up_count == 0 %}badge-muted{% else %}badge-warning{% endif %}">{{ iface_up_count }} / {{ iface_total }} up</span>
+        <a class="btn btn-default btn-xs" href="/status/interfaces">Details</a>
+      </div>
+    </div>
+    <div class="widget-body flush">
+      {% if interfaces.len() == 0 %}
+      <div class="empty-state">No interface status available. On OpenBSD, <span class="mono">ifconfig -a</span> output is shown here.</div>
+      {% else %}
+      <table class="table table-striped dashboard-table">
+        <thead><tr><th>Interface</th><th>Description</th><th>Addresses</th><th>Link</th><th>MTU</th><th>Traffic (RX / TX)</th></tr></thead>
+        <tbody>
+        {% for i in interfaces %}
+        <tr>
+          <td class="mono iface-name">{{ i.name }}</td>
+          <td>{% if i.description.is_empty() %}<span class="muted">&mdash;</span>{% else %}{{ i.description }}{% endif %}</td>
+          <td class="mono">{% for a in i.addresses %}<span class="pill">{{ a }}</span>{% endfor %}{% if i.addresses.len() == 0 %}<span class="muted">&mdash;</span>{% endif %}</td>
+          <td><span class="status-dot {{ i.link_class }}"></span>{{ i.link }}</td>
+          <td>{{ i.mtu }}</td>
+          <td class="mono">{% if i.has_traffic %}<span class="rx-text">RX {{ i.rx_human }}</span><span class="traffic-sep">/</span><span class="tx-text">TX {{ i.tx_human }}</span>{% else %}<span class="muted">&mdash;</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="widget">
+    <div class="widget-head">
+      <h2 class="widget-title"><svg class="icon" aria-hidden="true"><use href="#icon-services"></use></svg>Services</h2>
+      <div class="widget-tools">
+        <span class="badge badge-info">{{ service_count }} enabled</span>
+        <a class="btn btn-default btn-xs" href="/status/services">Details</a>
+      </div>
+    </div>
+    <div class="widget-body">
+      {% if services.len() == 0 %}
+      <div class="empty-state">No rc.d services reported as enabled.</div>
+      {% else %}
+      <div class="pill-list service-pills">
+        {% for s in services %}<span class="badge badge-info">{{ s }}</span>{% endfor %}
+      </div>
+      {% endif %}
+      <h3 class="widget-subtitle">Configured features</h3>
+      <div class="feature-list">
+        {% for f in features %}
+        <a class="feature-chip {% if f.enabled %}is-on{% else %}is-off{% endif %}" href="{{ f.href }}">
+          <span class="feature-top">
+            <span class="status-dot {% if f.enabled %}status-ok{% else %}status-unknown{% endif %}"></span>
+            <span class="feature-name">{{ f.name }}</span>
+            <span class="feature-state">{% if f.enabled %}On{% else %}Off{% endif %}</span>
+          </span>
+          <span class="feature-detail">{{ f.detail }}</span>
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <section class="widget widget-wide">
+    <div class="widget-head">
+      <h2 class="widget-title"><svg class="icon" aria-hidden="true"><use href="#icon-route"></use></svg>Routing Table</h2>
+      <div class="widget-tools">
+        <span class="badge">{{ route_summary }}</span>
+        <a class="btn btn-default btn-xs" href="/status/routes">Details</a>
+      </div>
+    </div>
+    <div class="widget-body flush">
+      <div class="gateway-strip">
+        {% for g in default_gateways %}
+        <div class="gateway-card">
+          <span class="gateway-family">{{ g.family }} default</span>
+          {% if g.available %}
+          <span class="gateway-address mono">{{ g.gateway }}</span>
+          <span class="gateway-iface">via <span class="mono">{{ g.interface }}</span></span>
+          {% else %}
+          <span class="gateway-address muted">{{ g.gateway }}</span>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      {% if routes.len() == 0 %}
+      <div class="empty-state">No routes available from the routing table.</div>
+      {% else %}
+      <div class="table-scroll route-scroll">
+        <table class="table table-striped dashboard-table">
+          <thead><tr><th>Family</th><th>Destination</th><th>Gateway</th><th>Interface</th><th>Flags</th></tr></thead>
+          <tbody>
+          {% for r in routes %}
+          <tr>
+            <td>{{ r.family }}</td>
+            <td class="mono">{{ r.destination }}</td>
+            <td class="mono">{{ r.gateway }}</td>
+            <td class="mono">{{ r.interface }}</td>
+            <td class="mono">{{ r.flags }}</td>
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+
+  {% if issues.len() > 0 %}
+  <section class="widget widget-wide">
+    <div class="widget-head">
+      <h2 class="widget-title"><svg class="icon" aria-hidden="true"><use href="#icon-audit"></use></svg>Configuration Notes</h2>
+    </div>
+    <div class="widget-body">
+      <ul class="issue-list">
+        {% for issue in issues %}<li>{{ issue }}</li>{% endfor %}
+      </ul>
+    </div>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

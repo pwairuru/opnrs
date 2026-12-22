@@ -1,0 +1,24 @@
+[test_npppd_l2tp_live] copying /run/media/wairuru/filos/projects/opnrs/scripts/lab/multi-vpn to /tmp/opnrs-multi-vpn.ff117a9fe55580a6 on gateway and peer
+[multi-vpn:gw] backup snapshot saved in /tmp/opnrs-multi-vpn-state/backup
+[multi-vpn:peer] backup snapshot saved in /tmp/opnrs-multi-vpn-peer-state/backup
+[multi-vpn:gw] opnrsd apply (npppd.toml) succeeded
+PASS: test_npppd_l2tp_live: gateway service npppd is running
+PASS: test_npppd_l2tp_live: pipex enabled by npppd plugin apply
+PASS: test_npppd_l2tp_live: npppd users file is private 0600
+PASS: test_npppd_l2tp_live: rendered npppd.conf declares L2TP tunnel
+PASS: test_npppd_l2tp_live: rendered npppd.conf listens on transit 10.30.0.1
+PASS: test_npppd_l2tp_live: rendered npppd users file contains labuser
+PASS: test_npppd_l2tp_live: gateway npppctl session all responds on the npppd control socket
+PASS: test_npppd_l2tp_live: gateway npppd UDP/1701 socket is bound to 10.30.0.1
+[test_npppd_l2tp_live] peer client tool probe: l2tp=absent l2tpd=absent xl2tpd=absent pptp=absent pppd=/usr/sbin/pppd pppoe=absent 
+[test_npppd_l2tp_live] no OpenBSD base L2TP/PPTP client tool found (base pppd is PPPoE/serial only); full PPP session handshake is a documented gap
+[test_npppd_l2tp_live] L2TP probe output: L2TP SCCRP received: message-type=2 protocol-version=0x0100 assigned-tunnel-id=1 receive-window=4 header-tunnel-id=1 ns=0 nr=1
+L2TP SCCCN sent: message-type=3 tunnel-id=1
+L2TP control connection established and closed cleanly with npppd
+PASS: test_npppd_l2tp_live: npppd replied with L2TP SCCRP to peer SCCRQ
+PASS: test_npppd_l2tp_live: L2TP SCCRP contains a non-zero Assigned Tunnel ID AVP
+PASS: test_npppd_l2tp_live: peer sent SCCCN to complete the L2TP control connection
+PASS: test_npppd_l2tp_live: peer sent StopCCN and closed the L2TP control connection
+PASS: test_npppd_l2tp_live: npppd live L2TP control-plane connection verified (full PPP session blocked by missing base L2TP client tool)
+[multi-vpn:peer] original system state restored
+[multi-vpn:gw] original system state restored

@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}Backups &amp; Revisions{% endblock %}
+{% block page_actions %}
+<a class="btn btn-default" href="/system/backup/export">Export configuration</a>
+{% endblock %}
+{% block content %}
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Configuration Revisions</h2></div>
+  <div class="panel-body flush">
+    {% if revisions.len() == 0 %}
+    <div class="empty-state">No revisions recorded yet.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Created</th><th>Note</th><th>Revision ID</th><th>SHA-256</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for r in revisions %}
+      <tr>
+        <td class="nowrap">{{ r.created_at }}</td>
+        <td>{{ r.note }}</td>
+        <td class="mono">{{ r.id }}</td>
+        <td class="mono">{{ r.sha256_short }}&hellip;</td>
+        <td class="table-actions">
+          <form method="post" action="/system/backup/rollback/{{ r.id }}" class="inline-form js-confirm" data-confirm="Restore revision {{ r.id }}? The current configuration is saved as a new revision first.">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-default btn-xs">Restore</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+</div>
+
+<form method="post" action="/system/backup/encrypt" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Encrypted Backup</h2></div>
+  <div class="panel-body">
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="backup_passphrase">Passphrase (8&ndash;256 characters)</label>
+        <input class="form-control" type="password" id="backup_passphrase" name="passphrase" minlength="8" required autocomplete="new-password">
+      </div>
+    </div>
+    <p class="form-help">Creates an Argon2id + AEAD encrypted configuration file below /var/db/opnrs/backups/encrypted/.</p>
+    {% if encrypted_files.len() > 0 %}
+    <table class="table"><thead><tr><th>Stored encrypted backups</th></tr></thead><tbody>
+    {% for f in encrypted_files %}<tr><td class="mono">{{ f }}</td></tr>{% endfor %}
+    </tbody></table>
+    {% endif %}
+  </div>
+  <div class="panel-footer form-actions"><button type="submit" class="btn btn-primary">Create encrypted backup</button></div>
+</form>
+
+<form method="post" action="/system/backup/decrypt-import" class="panel js-confirm" data-confirm="Decrypt and restore this configuration as a new revision?">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Restore Encrypted Backup</h2></div>
+  <div class="panel-body">
+    <div class="form-group">
+      <label class="form-label" for="encrypted_passphrase">Passphrase</label>
+      <input class="form-control" type="password" id="encrypted_passphrase" name="passphrase" minlength="8" required autocomplete="off">
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="encrypted_data">Base64 backup data</label>
+      <textarea class="form-control mono" id="encrypted_data" name="encrypted_data" rows="6" required placeholder="OPNRSBAK1... base64"></textarea>
+    </div>
+    <label class="form-check"><input type="checkbox" name="apply" value="1"> Apply immediately after restore</label>
+  </div>
+  <div class="panel-footer form-actions"><button type="submit" class="btn btn-primary">Restore encrypted backup</button></div>
+</form>
+
+<form method="post" action="/system/backup/import" class="panel js-confirm" data-confirm="Replace the current configuration with the imported JSON?">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Import Configuration</h2></div>
+  <div class="panel-body">
+    <div class="form-group">
+      <label class="form-label" for="config_json">Configuration JSON</label>
+      <textarea class="form-control mono" id="config_json" name="config_json" rows="10" placeholder='{"version": 1, ...}' required></textarea>
+      <div class="form-help">Paste a configuration previously exported from OPNrs. Imported configuration is validated and stored as a new revision; apply it afterwards.</div>
+    </div>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Import configuration</button>
+  </div>
+</form>
+{% endblock %}

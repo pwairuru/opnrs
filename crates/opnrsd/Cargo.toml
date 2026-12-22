@@ -1,0 +1,37 @@
+[package]
+name = "opnrsd"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "OPNrs firewall/router daemon and CLI for OpenBSD"
+
+[[bin]]
+name = "opnrsd"
+path = "src/main.rs"
+
+[dependencies]
+opnrs-core.workspace = true
+opnrs-config.workspace = true
+opnrs-net.workspace = true
+opnrs-plugins.workspace = true
+opnrs-apply.workspace = true
+opnrs-auth.workspace = true
+opnrs-logging.workspace = true
+opnrs-web.workspace = true
+clap.workspace = true
+chrono.workspace = true
+tokio.workspace = true
+axum.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+libc.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
+tower.workspace = true
+tokio-rustls.workspace = true
+rustls.workspace = true
+rustls-pemfile.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

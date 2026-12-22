@@ -1,0 +1,91 @@
+# Gateway CARP failover with opnrs-peer test fixture (shared VIP 10.30.0.100/24).
+[[firewall.rules]]
+id = "live-ssh"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em0"
+family = "inet"
+protocol = "tcp"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "port", value = 22 } }
+state = "keep"
+log = true
+quick = true
+label = "live-ssh"
+description = "keep lab SSH reachable on em0"
+
+[[firewall.rules]]
+id = "live-out"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "em0"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "live-out"
+description = "allow outbound management traffic"
+
+[[firewall.rules]]
+id = "transit-in"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em3"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "transit-in"
+description = "allow CARP advertisements inbound on transit em3"
+
+[[firewall.rules]]
+id = "transit-out"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "em3"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "transit-out"
+description = "allow CARP advertisements outbound on transit em3"
+
+[[network.interfaces]]
+name = "em3"
+description = "Transit CARP parent (address managed by lab setup)"
+enabled = true
+ipv4 = { mode = "none" }
+ipv6 = { mode = "none" }
+
+[ha]
+enabled = true
+preempt = true
+
+[ha.pfsync]
+enabled = false
+
+[ha.config_sync]
+enabled = false
+
+[[ha.carp]]
+id = "carp-transit"
+device = "carp0"
+parent = "em3"
+address = "10.30.0.100"
+prefix_len = 24
+vhid = 100
+advbase = 1
+advskew = 10
+pass = "LabCarpPass2026"
+description = "shared transit CARP VIP"
+enabled = true

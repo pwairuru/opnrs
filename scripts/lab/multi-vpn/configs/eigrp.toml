@@ -1,0 +1,115 @@
+# Gateway EIGRPv4 + EIGRPv6 peer test fixture (opnrs-gw transit 10.30.0.1).
+[[firewall.rules]]
+id = "live-ssh"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em0"
+family = "inet"
+protocol = "tcp"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "port", value = 22 } }
+state = "keep"
+log = true
+quick = true
+label = "live-ssh"
+description = "keep lab SSH reachable on em0"
+
+[[firewall.rules]]
+id = "live-out"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "em0"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "live-out"
+description = "allow outbound management traffic"
+
+[[firewall.rules]]
+id = "transit-in"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em3"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "transit-in"
+description = "allow peer transit traffic inbound on em3"
+
+[[firewall.rules]]
+id = "transit-out"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "em3"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "transit-out"
+description = "allow peer transit traffic outbound on em3"
+
+[[firewall.rules]]
+id = "eigrp-vether-in"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "vether0"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "eigrp-vether-in"
+description = "allow EIGRP multicast on the advertised gateway vether"
+
+[[firewall.rules]]
+id = "eigrp-vether-out"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "vether0"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "eigrp-vether-out"
+description = "allow EIGRP multicast out the advertised gateway vether"
+
+[[network.interfaces]]
+name = "em3"
+description = "Transit link to opnrs-peer (address managed by lab setup)"
+enabled = true
+ipv4 = { mode = "none" }
+ipv6 = { mode = "none" }
+
+[[network.interfaces]]
+name = "vether0"
+description = "Gateway network advertised into EIGRP"
+enabled = true
+ipv4 = { mode = "static", address = "10.31.0.1", subnet_bits = 24 }
+ipv6 = { mode = "static", address = "fd10:31::1", prefix_len = 64 }
+
+[eigrp]
+enabled = true
+router_id = "10.31.0.1"
+ipv4_asn = 65001
+ipv4_interfaces = ["em3", "vether0"]
+ipv4_redistribute_connected = true
+ipv6_asn = 65001
+ipv6_interfaces = ["em3", "vether0"]
+ipv6_redistribute_connected = true

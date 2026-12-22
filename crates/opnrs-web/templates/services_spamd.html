@@ -1,0 +1,301 @@
+{% extends "base.html" %}
+{% block title %}Spamd{% endblock %}
+{% block content %}
+<form method="post" action="/services/spamd/settings" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Spamd Settings</h2></div>
+  <div class="panel-body">
+    <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enable spamd(8) SMTP tarpit</span></label>
+    <p class="form-help">Changes are saved to a new configuration revision and marked pending. Apply changes to write <span class="mono">/etc/mail/spamd.conf</span>, <span class="mono">/etc/mail/spamd.alloweddomains</span> and <span class="mono">/etc/mail/spamd.key</span> (mode 0600), install the pf anchor <span class="mono">opnrs-plugin-spamd</span> when PF interfaces are configured, and restart spamd and spamlogd.</p>
+
+    <fieldset class="form-fieldset">
+      <legend>Mode and listener</legend>
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label" for="spamd_mode">Operating mode</label>
+          <select class="form-control" id="spamd_mode" name="mode">
+            <option value="greylist"{% if mode.as_str() == "greylist" %} selected{% endif %}>Greylist (black, white and greytrapping)</option>
+            <option value="blacklist_only"{% if mode.as_str() == "blacklist_only" %} selected{% endif %}>Blacklist only (-b)</option>
+          </select>
+          <div class="form-help">Greylist is the spamd default with blacklist and whitelist tables populated by spamd-setup and spamlogd. Blacklist only rejects only hosts in the spamd table.</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="spamd_error_code">Rejection code</label>
+          <select class="form-control" id="spamd_error_code" name="error_code">
+            <option value="450"{% if error_code.as_str() == "450" %} selected{% endif %}>450 temporary failure (default)</option>
+            <option value="550"{% if error_code.as_str() == "550" %} selected{% endif %}>550 permanent failure (-5)</option>
+          </select>
+          <div class="form-help">SMTP reply code returned to blacklisted hosts. 450 asks the sender to retry later; 550 rejects permanently.</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="spamd_bind_address">Bind address</label>
+          <input class="form-control mono" id="spamd_bind_address" name="bind_address" value="{{ bind_address }}" placeholder="127.0.0.1" required>
+          <div class="form-help">Address for <span class="mono">-l</span> and the pf <span class="mono">divert-to</span> target. Default 127.0.0.1.</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="spamd_port">Listen port</label>
+          <input class="form-control mono" type="number" id="spamd_port" name="port" value="{{ port }}" min="1" max="65535" required>
+          <div class="form-help">SMTP tarpit port for <span class="mono">-p</span>. Default 8025.</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="spamd_max_connections">Maximum connections</label>
+          <input class="form-control mono" type="number" id="spamd_max_connections" name="max_connections" value="{{ max_connections }}" min="1" required>
+          <div class="form-help"><span class="mono">-c</span> default 800. At least 1.</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="spamd_max_black">Maximum blacklist connections (optional)</label>
+          <input class="form-control mono" type="number" id="spamd_max_black" name="max_black" value="{{ max_black }}" min="1">
+          <div class="form-help"><span class="mono">-B</span> limit for blacklisted hosts. Must not exceed maximum connections.</div>
+        </div>
+        <div class="form-group" data-show-when="mode:greylist">
+          <label class="form-label" for="spamd_low_priority_mx">Low priority MX address (optional)</label>
+          <input class="form-control mono" id="spamd_low_priority_mx" name="low_priority_mx" value="{{ low_priority_mx }}" placeholder="192.0.2.1">
+          <div class="form-help"><span class="mono">-M</span> local IPv4 address advertised as a low priority MX for greytrapping.</div>
+        </div>
+        <div class="form-group">
+          <label class="form-check"><input type="checkbox" name="verbose" value="1"{% if verbose %} checked{% endif %}><span>Verbose logging (-v)</span></label>
+          <label class="form-check"><input type="checkbox" name="debug" value="1"{% if debug %} checked{% endif %}><span>Debug mode (-d, do not fork into background)</span></label>
+          <div class="form-help">Debug mode is intended for troubleshooting and keeps spamd in the foreground.</div>
+        </div>
+      </div>
+    </fieldset>
+
+    <fieldset class="form-fieldset" data-show-when="mode:greylist">
+      <legend>Greylist timings and limits</legend>
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label" for="spamd_passtime_minutes">Pass time (minutes)</label>
+          <input class="form-control mono" type="number" id="spamd_passtime_minutes" name="passtime_minutes" value="{{ passtime_minutes }}" min="1" required>
+          <div class="form-help"><span class="mono">-G</span> first field: how long a tuple must wait before it is passed. Default 25 minutes.</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="spamd_greyexp_hours">Tuple expiry (hours)</label>
+          <input class="form-control mono" type="number" id="spamd_greyexp_hours" name="greyexp_hours" value="{{ greyexp_hours }}" min="1" required>
+          <div class="form-help"><span class="mono">-G</span> second field: greylist tuple expiry. Default 4 hours.</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="spamd_whiteexp_hours">Whitelist expiry (hours)</label>
+          <input class="form-control mono" type="number" id="spamd_whiteexp_hours" name="whiteexp_hours" value="{{ whiteexp_hours }}" min="1" required>
+          <div class="form-help"><span class="mono">-G</span> third field: greylist whitelist expiry. Default 864 hours (36 days).</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="spamd_grey_stutter_seconds">Grey stutter (seconds)</label>
+          <input class="form-control mono" type="number" id="spamd_grey_stutter_seconds" name="grey_stutter_seconds" value="{{ grey_stutter_seconds }}" min="0" max="90" required>
+          <div class="form-help"><span class="mono">-S</span> stutter delay for greylisted connections, 0 to 90 seconds. Default 10.</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="spamd_char_delay_seconds">Character delay (seconds)</label>
+          <input class="form-control mono" type="number" id="spamd_char_delay_seconds" name="char_delay_seconds" value="{{ char_delay_seconds }}" min="0" max="10" required>
+          <div class="form-help"><span class="mono">-s</span> delay per character sent to spammers, 0 to 10 seconds. Default 1.</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="spamd_receive_window">Receive window (bytes, optional)</label>
+          <input class="form-control mono" type="number" id="spamd_receive_window" name="receive_window" value="{{ receive_window }}" min="1" max="2147483647">
+          <div class="form-help"><span class="mono">-w</span> socket receive buffer window. Leave blank for the system default.</div>
+        </div>
+      </div>
+    </fieldset>
+
+    <fieldset class="form-fieldset">
+      <legend>SMTP banner and TLS</legend>
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label" for="spamd_banner_hostname">Banner hostname (optional)</label>
+          <input class="form-control mono" id="spamd_banner_hostname" name="banner_hostname" value="{{ banner_hostname }}" placeholder="mail.example.test">
+          <div class="form-help"><span class="mono">-h</span> hostname shown in the SMTP greeting.</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="spamd_banner_version">Banner version (optional)</label>
+          <input class="form-control mono" id="spamd_banner_version" name="banner_version" value="{{ banner_version }}" placeholder="OpenBSD-spamd">
+          <div class="form-help"><span class="mono">-n</span> greeting version token (no whitespace; letters, digits and <span class="mono">-_. /:@+=, %</span>).</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="spamd_tls_cert">TLS certificate path (optional)</label>
+          <input class="form-control mono" id="spamd_tls_cert" name="tls_cert" value="{{ tls_cert }}" placeholder="/etc/ssl/spamd.crt">
+          <div class="form-help"><span class="mono">-C</span> PEM certificate path; requires a TLS key path as well.</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="spamd_tls_key">TLS key path (optional)</label>
+          <input class="form-control mono" id="spamd_tls_key" name="tls_key" value="{{ tls_key }}" placeholder="/etc/ssl/private/spamd.key">
+          <div class="form-help"><span class="mono">-K</span> PEM private key path; requires a TLS certificate path as well.</div>
+        </div>
+      </div>
+    </fieldset>
+
+    <fieldset class="form-fieldset">
+      <legend>Sync, allowed domains and list order</legend>
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label" for="spamd_sync_listen">Sync listen interface (optional)</label>
+          <select class="form-control mono" id="spamd_sync_listen" name="sync_listen">
+            <option value="">None (system default)</option>
+            {% for d in sync_listen_options %}<option value="{{ d.name }}"{% if d.selected %} selected{% endif %}>{{ d.name }}</option>{% endfor %}
+          </select>
+          <div class="form-help"><span class="mono">-y</span> interface listening for spamd sync messages.</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="spamd_sync_targets">Sync targets (one per line, optional)</label>
+          <textarea class="form-control mono" id="spamd_sync_targets" name="sync_targets" rows="2" placeholder="em1:1&#10;192.0.2.20">{{ sync_targets }}</textarea>
+          <div class="form-help"><span class="mono">-Y</span> target interface[:ttl], IPv4 address or hostname. Repeat as needed.</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="spamd_sync_key">Synchronization key {% if sync_key_set %}<span class="badge badge-info">stored</span>{% endif %}</label>
+          <input class="form-control mono" type="password" id="spamd_sync_key" name="sync_key" autocomplete="new-password" spellcheck="false" placeholder="{% if sync_key_set %}stored, leave blank to keep{% else %}optional shared key{% endif %}">
+          <div class="form-help">Written to <span class="mono">/etc/mail/spamd.key</span> with mode 0600. The stored key is never displayed; leave blank to keep the current value.</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="spamd_allowed_domains">Allowed domains (one per line, optional)</label>
+          <textarea class="form-control mono" id="spamd_allowed_domains" name="allowed_domains" rows="3" placeholder="example.test&#10;@example.org">{{ allowed_domains }}</textarea>
+          <div class="form-help">Written to <span class="mono">/etc/mail/spamd.alloweddomains</span> for greytrapping destination suffixes. A leading @ is optional.</div>
+        </div>
+        <div class="form-group form-group-full">
+          <label class="form-label" for="spamd_all_order">All list order (one name per line or comma separated)</label>
+          <textarea class="form-control mono" id="spamd_all_order" name="all_order" rows="3" placeholder="blacklist1&#10;allowlist1">{{ all_order }}</textarea>
+          <div class="form-help">Order of names in the <span class="mono">spamd.conf</span> <span class="mono">all:</span> entry. White list names may repeat so one whitelist applies to multiple blacklists. New lists are added automatically and deleted names are removed.</div>
+        </div>
+      </div>
+    </fieldset>
+
+    <fieldset class="form-fieldset">
+      <legend>PF diversion and spamlogd</legend>
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label" for="spamd_pf_interfaces">PF diversion interfaces (optional)</label>
+          <select class="form-control mono" id="spamd_pf_interfaces" name="pf_interfaces" multiple size="4">
+            {% for d in interface_options %}<option value="{{ d.name }}"{% if d.selected %} selected{% endif %}>{{ d.name }}</option>{% endfor %}
+          </select>
+          <div class="form-help">Interfaces receiving SMTP traffic for the <span class="mono">opnrs-plugin-spamd</span> pf anchor. Greylist mode diverts SMTP to spamd and passes whitelisted senders; blacklist-only mode diverts only the spamd table. Leave empty to manage pf rules separately. Ctrl/Cmd-click to select multiple.</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="spamd_pf_smtp_port">PF SMTP port</label>
+          <input class="form-control mono" type="number" id="spamd_pf_smtp_port" name="pf_smtp_port" value="{{ pf_smtp_port }}" min="1" max="65535" required>
+          <div class="form-help">Destination port matched by the pf anchor divert and log rules. Default 25.</div>
+        </div>
+        <div class="form-group form-group-full">
+          <label class="form-check"><input type="checkbox" name="spamlogd_enabled" value="1"{% if spamlogd_enabled %} checked{% endif %}><span>Enable spamlogd(8) to maintain the greylist whitelist from pf logs</span></label>
+          <label class="form-check" data-show-when="spamlogd_enabled:checked"><input type="checkbox" name="spamlogd_debug" value="1"{% if spamlogd_debug %} checked{% endif %}><span>Debug mode (-D)</span></label>
+          <label class="form-check" data-show-when="spamlogd_enabled:checked"><input type="checkbox" name="spamlogd_inbound_only" value="1"{% if spamlogd_inbound_only %} checked{% endif %}><span>Track inbound connections only (-I)</span></label>
+          <div class="form-help">spamlogd is started only in greylist mode. It reads outgoing SMTP log entries from the pflog interface to populate the whitelist table.</div>
+        </div>
+        <div class="form-group" data-show-when="spamlogd_enabled:checked">
+          <label class="form-label" for="spamd_spamlogd_interface">spamlogd interface (optional)</label>
+          <select class="form-control mono" id="spamd_spamlogd_interface" name="spamlogd_interface">
+            <option value="">None (system default)</option>
+            {% for d in spamlogd_interface_options %}<option value="{{ d.name }}"{% if d.selected %} selected{% endif %}>{{ d.name }}</option>{% endfor %}
+          </select>
+          <div class="form-help"><span class="mono">-i</span> interface to watch for whitelist traffic.</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="spamd_spamlogd_pflog_interface">pflog interface</label>
+          <select class="form-control mono" id="spamd_spamlogd_pflog_interface" name="spamlogd_pflog_interface" required>
+            {% for d in spamlogd_pflog_interface_options %}<option value="{{ d.name }}"{% if d.selected %} selected{% endif %}>{{ d.name }}</option>{% endfor %}
+          </select>
+          <div class="form-help"><span class="mono">-l</span> pflog(4) interface receiving log entries. Default pflog0.</div>
+        </div>
+        <div class="form-group" data-show-when="spamlogd_enabled:checked">
+          <label class="form-label" for="spamd_spamlogd_whiteexp">spamlogd whitelist expiry (hours, optional)</label>
+          <input class="form-control mono" type="number" id="spamd_spamlogd_whiteexp" name="spamlogd_whiteexp" value="{{ spamlogd_whiteexp }}" min="1" max="2160">
+          <div class="form-help"><span class="mono">-W</span> whitelist entry expiry from 1 to 2160 hours. Default 864.</div>
+        </div>
+        <div class="form-group" data-show-when="spamlogd_enabled:checked">
+          <label class="form-label" for="spamd_spamlogd_sync_targets">spamlogd sync targets (one per line, optional)</label>
+          <textarea class="form-control mono" id="spamd_spamlogd_sync_targets" name="spamlogd_sync_targets" rows="2" placeholder="192.0.2.20">{{ spamlogd_sync_targets }}</textarea>
+          <div class="form-help"><span class="mono">-Y</span> sync targets for spamlogd, same syntax as spamd sync targets.</div>
+        </div>
+      </div>
+    </fieldset>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save settings</button>
+  </div>
+</form>
+
+<div class="panel">
+  <div class="panel-heading">
+    <h2 class="panel-title">Spamd Lists</h2>
+    <span class="badge badge-muted">{{ lists.len() }} list(s)</span>
+  </div>
+  <div class="panel-body">
+    <p class="form-help"><span class="mono">spamd.conf</span> uses an <span class="mono">all:</span> entry to order the configured lists. Current order: <span class="mono">{{ all_order_display }}</span></p>
+    {% if warnings.len() > 0 %}
+    {% for warning in warnings %}
+    <div class="alert alert-warning" role="status">{{ warning }}</div>
+    {% endfor %}
+    {% endif %}
+  </div>
+  <div class="panel-body flush">
+    {% if lists.len() == 0 %}
+    <div class="empty-state">No spamd lists configured.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Name</th><th>Capability</th><th>Method</th><th>Source</th><th>Message</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for l in lists %}
+      <tr>
+        <td class="mono">{{ l.name }}</td>
+        <td><span class="badge {% if l.capability.as_str() == "black" %}badge-danger{% else %}badge-info{% endif %}">{{ l.capability }}</span></td>
+        <td class="mono">{{ l.method }}</td>
+        <td class="mono">{{ l.source }}</td>
+        <td>{% if l.message_summary.is_empty() %}<span class="muted">none</span>{% else %}{{ l.message_summary }}{% endif %}</td>
+        <td class="table-actions">
+          <form method="post" action="/services/spamd/lists/{{ l.index }}/delete" class="inline-form js-confirm" data-confirm="Delete spamd list {{ l.name }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  <div class="panel-body">
+    <h3 class="sub-title">Add list</h3>
+    <form method="post" action="/services/spamd/lists" class="form-grid">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <div class="form-group">
+        <label class="form-label" for="spamd_list_name">Name</label>
+        <input class="form-control mono" id="spamd_list_name" name="name" required placeholder="blacklist1" pattern="[A-Za-z0-9][A-Za-z0-9._-]{0,63}">
+        <div class="form-help">Tag name used in <span class="mono">all:</span> order. The name <span class="mono">all</span> is reserved.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="spamd_list_capability">Capability</label>
+        <select class="form-control" id="spamd_list_capability" name="capability">
+          <option value="black">black</option>
+          <option value="white">white</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="spamd_list_method">Method</label>
+        <select class="form-control" id="spamd_list_method" name="method">
+          <option value="file">file (local path)</option>
+          <option value="http">http</option>
+          <option value="https">https</option>
+          <option value="ftp">ftp</option>
+          <option value="exec">exec (root command)</option>
+        </select>
+        <div class="form-help">How spamd-setup retrieves addresses. http, https and ftp sources omit the scheme; exec runs a root command and reads addresses from standard output.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="spamd_list_source">Source</label>
+        <input class="form-control mono" id="spamd_list_source" name="source" required placeholder="/etc/mail/spamd.blacklist">
+        <div class="form-help">Absolute file path for file, host/path without scheme for remote methods, or absolute command line for exec.</div>
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="spamd_list_message">Rejection message (required for blacklists unless a message file is set)</label>
+        <textarea class="form-control mono" id="spamd_list_message" name="message" rows="2" placeholder="554 5.7.1 Blacklisted by spamd"></textarea>
+        <div class="form-help">Rendered as <span class="mono">:msg="..."</span>. Specify either an inline message or a message file, not both.</div>
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="spamd_list_message_file">Message file (optional)</label>
+        <input class="form-control mono" id="spamd_list_message_file" name="message_file" placeholder="/etc/mail/spamd.msg">
+        <div class="form-help">Absolute path rendered as <span class="mono">:msg=/path</span>. Leave empty when using an inline message.</div>
+      </div>
+      <div class="form-group form-group-full">
+        <button type="submit" class="btn btn-default">Add list</button>
+        <div class="form-help">New lists are appended to the <span class="mono">all:</span> order when missing. Deleting a list also removes its name from the order.</div>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

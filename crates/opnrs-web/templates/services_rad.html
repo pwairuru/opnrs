@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Router Advertisements{% endblock %}
+{% block content %}
+<form method="post" action="/services/rad/settings" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Router Advertisement Settings</h2></div>
+  <div class="panel-body">
+    <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enable router advertisements (rad)</span></label>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save settings</button>
+  </div>
+</form>
+
+{% for i in interfaces %}
+<div class="panel">
+  <div class="panel-heading">
+    <h2 class="panel-title">Interface: <span class="mono">{{ i.interface }}</span></h2>
+    <form method="post" action="/services/rad/interfaces/{{ i.index }}/delete" class="inline-form js-confirm" data-confirm="Delete RAD configuration for {{ i.interface }}?">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+    </form>
+  </div>
+  <div class="panel-body">
+    <dl class="kv">
+      <dt>Prefixes</dt><dd class="mono">{% if !i.prefixes.is_empty() %}{{ i.prefixes }}{% else %}<span class="muted">auto-discover</span>{% endif %}</dd>
+      <dt>RDNSS</dt><dd class="mono">{% if !i.rdnss.is_empty() %}{{ i.rdnss }}{% else %}<span class="muted">&mdash;</span>{% endif %}</dd>
+      <dt>DNSSL</dt><dd class="mono">{% if !i.dnssl.is_empty() %}{{ i.dnssl }}{% else %}<span class="muted">&mdash;</span>{% endif %}</dd>
+      <dt>Router lifetime</dt><dd>{{ i.router_lifetime }} s</dd>
+      <dt>Flags</dt><dd>managed={{ i.managed }}, other={{ i.other }}, auto prefix={{ i.auto_prefix }}</dd>
+    </dl>
+  </div>
+</div>
+{% endfor %}
+
+<form method="post" action="/services/rad/interfaces" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Add RAD Interface</h2></div>
+  <div class="panel-body">
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="interface">Interface</label>
+        <select class="form-control mono" id="interface" name="interface" required>
+          <option value="">Select interface</option>
+          {% for d in devices %}<option value="{{ d }}">{{ d }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="router_lifetime">Router lifetime (s)</label>
+        <input class="form-control mono" type="number" id="router_lifetime" name="router_lifetime" value="1800" min="0" max="9000" required>
+      </div>
+      <div class="form-group form-group-full" data-show-when="!auto_prefix:checked" data-disable-when-hidden>
+        <label class="form-label" for="prefixes">Prefixes (IPv6 CIDR, one per line)</label>
+        <textarea class="form-control mono" id="prefixes" name="prefixes" rows="3" placeholder="2001:db8:1::/64"></textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="rdnss">RDNSS servers (one per line)</label>
+        <textarea class="form-control mono" id="rdnss" name="rdnss" rows="2" placeholder="2001:db8:1::1"></textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="dnssl">DNSSL search domains (one per line)</label>
+        <textarea class="form-control mono" id="dnssl" name="dnssl" rows="2" placeholder="home.arpa"></textarea>
+      </div>
+    </div>
+    <div class="form-check-row">
+      <label class="form-check"><input type="checkbox" name="managed" value="1"><span>Managed (M flag)</span></label>
+      <label class="form-check"><input type="checkbox" name="other" value="1"><span>Other (O flag)</span></label>
+      <label class="form-check"><input type="checkbox" name="auto_prefix" value="1"><span>Auto-discover prefixes</span></label>
+    </div>
+    <p class="form-help">When auto-discover is off, only the prefixes listed above are advertised.</p>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Add RAD interface</button>
+  </div>
+</form>
+{% endblock %}

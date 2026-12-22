@@ -1,0 +1,79 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/opnrs-core",
+    "crates/opnrs-pf",
+    "crates/opnrs-net",
+    "crates/opnrs-services",
+    "crates/opnrs-auth",
+    "crates/opnrs-config",
+    "crates/opnrs-plugins",
+    "crates/opnrs-apply",
+    "crates/opnrs-logging",
+    "crates/opnrs-web",
+    "crates/opnrsd",
+    "crates/opnrs-runtime",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.80"
+license = "ISC"
+authors = ["OPNrs contributors"]
+repository = "https://example.invalid/opnrs"
+
+[workspace.dependencies]
+opnrs-core = { path = "crates/opnrs-core" }
+opnrs-pf = { path = "crates/opnrs-pf" }
+opnrs-net = { path = "crates/opnrs-net" }
+opnrs-services = { path = "crates/opnrs-services" }
+opnrs-auth = { path = "crates/opnrs-auth" }
+opnrs-config = { path = "crates/opnrs-config" }
+opnrs-plugins = { path = "crates/opnrs-plugins" }
+opnrs-apply = { path = "crates/opnrs-apply" }
+opnrs-logging = { path = "crates/opnrs-logging" }
+opnrs-web = { path = "crates/opnrs-web" }
+opnrs-runtime = { path = "crates/opnrs-runtime" }
+
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.8"
+thiserror = "2"
+uuid = { version = "1", features = ["v4", "serde"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt", "ansi", "json"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal", "sync", "time", "fs"] }
+axum = { version = "0.8", features = ["macros"] }
+askama = "0.12"
+argon2 = "0.5"
+rand = "0.8"
+sha2 = "0.10"
+hmac = "0.12"
+subtle = "2"
+base64 = "0.22"
+hex = "0.4"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std", "serde"] }
+ipnet = { version = "2", features = ["serde"] }
+libc = "0.2"
+clap = { version = "4", features = ["derive", "env"] }
+tempfile = "3"
+tower = { version = "0.5", features = ["util"] }
+http-body-util = "0.1"
+hyper = { version = "1", features = ["http1", "server"] }
+hyper-util = { version = "0.1", features = ["tokio", "service", "server"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12", "logging"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+rustls-pemfile = "2"
+sha1 = "0.10"
+ring = "0.17"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = "symbols"
+
+[profile.dev]
+debug = 1

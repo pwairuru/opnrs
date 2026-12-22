@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}inetd{% endblock %}
+{% block content %}
+<form method="post" action="/services/inetd/settings" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">inetd Service Settings</h2></div>
+  <div class="panel-body">
+    <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enable inetd internet superserver</span></label>
+    <p class="form-help">Internal services (daytime, echo, discard, chargen, time) require service names present in <span class="mono">/etc/services</span>.</p>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save settings</button>
+  </div>
+</form>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">inetd Services</h2></div>
+  <div class="panel-body flush">
+    {% if services.len() == 0 %}
+    <div class="empty-state">No inetd services configured.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Service</th><th>Bind</th><th>Type</th><th>Proto</th><th>Wait/Max</th><th>User</th><th>Program/Internal</th><th>Args</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for s in services %}
+      <tr>
+        <td class="mono">{{ s.service }}</td>
+        <td class="mono">{{ s.bind }}</td>
+        <td>{{ s.socket_type }}</td>
+        <td>{{ s.protocol }}</td>
+        <td class="mono">{{ s.wait_max }}</td>
+        <td class="mono">{{ s.user }}</td>
+        <td class="mono">{% if s.internal %}internal{% if !s.program.is_empty() %} ({{ s.program }}){% endif %}{% else %}{{ s.program }}{% endif %}</td>
+        <td class="mono">{{ s.args }}</td>
+        <td class="table-actions">
+          <form method="post" action="/services/inetd/services/{{ s.index }}/delete" class="inline-form js-confirm" data-confirm="Delete inetd service {{ s.service }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  <div class="panel-body">
+    <h3 class="sub-title">Add service</h3>
+    <form method="post" action="/services/inetd/services" class="form-grid">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <div class="form-group">
+        <label class="form-label" for="inetd-service">Service</label>
+        <input class="form-control mono" id="inetd-service" name="service" required placeholder="echo">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="inetd-bind">Bind address</label>
+        <input class="form-control mono" id="inetd-bind" name="bind_address" placeholder="127.0.0.1" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="inetd-socket-type">Socket type</label>
+        <select class="form-control" id="inetd-socket-type" name="socket_type">
+          <option value="stream">stream</option>
+          <option value="dgram">dgram</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="inetd-protocol">Protocol</label>
+        <select class="form-control" id="inetd-protocol" name="protocol">
+          <option value="tcp">tcp</option>
+          <option value="udp">udp</option>
+          <option value="tcp6">tcp6</option>
+          <option value="udp6">udp6</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="inetd-max">Max instances (optional)</label>
+        <input class="form-control mono" id="inetd-max" name="max_instances" type="number" min="0" max="255">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="inetd-user">User</label>
+        <input class="form-control mono" id="inetd-user" name="user" value="nobody" required>
+      </div>
+      <div class="form-group" data-show-when="!internal:checked" data-disable-when-hidden>
+        <label class="form-label" for="inetd-program">Program (optional)</label>
+        <input class="form-control mono" id="inetd-program" name="program" placeholder="/usr/libexec/echo">
+      </div>
+      <div class="form-group form-group-full" data-show-when="!internal:checked" data-disable-when-hidden>
+        <label class="form-label" for="inetd-args">Args (space separated, simple args only)</label>
+        <input class="form-control mono" id="inetd-args" name="args" placeholder="-n">
+      </div>
+      <div class="form-group form-group-full">
+        <div class="form-check-row">
+          <label class="form-check"><input type="checkbox" name="wait" value="1"><span>Wait (single-threaded)</span></label>
+          <label class="form-check"><input type="checkbox" name="internal" value="1"><span>Internal service</span></label>
+        </div>
+      </div>
+      <div class="form-group form-group-full">
+        <button type="submit" class="btn btn-default">Add service</button>
+      </div>
+    </form>
+    <p class="form-help">Internal daytime, echo, discard, chargen and time services require service names from <span class="mono">/etc/services</span>. External services need a program path.</p>
+  </div>
+</div>
+{% endblock %}

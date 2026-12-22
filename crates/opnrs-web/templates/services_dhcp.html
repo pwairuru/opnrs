@@ -1,0 +1,198 @@
+{% extends "base.html" %}
+{% block title %}DHCPv4 Server{% endblock %}
+{% block content %}
+<form method="post" action="/services/dhcp/settings" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">DHCPv4 Server Settings</h2></div>
+  <div class="panel-body">
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enable DHCPv4 server (dhcpd)</span></label>
+        <label class="form-check"><input type="checkbox" name="authoritative" value="1"{% if authoritative %} checked{% endif %}><span>Authoritative server</span></label>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="default_lease_time">Default lease time (seconds)</label>
+        <input class="form-control mono" type="number" id="default_lease_time" name="default_lease_time" value="{{ default_lease }}" min="1" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="max_lease_time">Maximum lease time (seconds)</label>
+        <input class="form-control mono" type="number" id="max_lease_time" name="max_lease_time" value="{{ max_lease }}" min="1" required>
+      </div>
+    </div>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save settings</button>
+  </div>
+</form>
+
+{% for p in pools %}
+<div class="panel">
+  <div class="panel-heading">
+    <h2 class="panel-title">Pool: <span class="mono">{{ p.interface }}</span> &mdash; {{ p.subnet }}/{{ p.subnet_bits }}</h2>
+    <form method="post" action="/services/dhcp/pools/{{ p.index }}/delete" class="inline-form js-confirm" data-confirm="Delete this DHCP pool?">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <button type="submit" class="btn btn-danger btn-xs">Delete pool</button>
+    </form>
+  </div>
+  <div class="panel-body">
+    <dl class="kv">
+      <dt>Range</dt><dd class="mono">{{ p.range_start }} &ndash; {{ p.range_end }}</dd>
+      <dt>Routers</dt><dd class="mono">{% if !p.routers.is_empty() %}{{ p.routers }}{% else %}<span class="muted">&mdash;</span>{% endif %}</dd>
+      <dt>DNS servers</dt><dd class="mono">{% if !p.dns_servers.is_empty() %}{{ p.dns_servers }}{% else %}<span class="muted">&mdash;</span>{% endif %}</dd>
+      <dt>Domain</dt><dd>{{ p.domain }}</dd>
+      <dt>Domain search</dt><dd class="mono">{% if !p.domain_search.is_empty() %}{{ p.domain_search }}{% else %}<span class="muted">&mdash;</span>{% endif %}</dd>
+      <dt>Next server</dt><dd class="mono">{% if !p.next_server.is_empty() %}{{ p.next_server }}{% else %}<span class="muted">&mdash;</span>{% endif %}</dd>
+      <dt>Boot file</dt><dd class="mono">{% if !p.boot_file.is_empty() %}{{ p.boot_file }}{% else %}<span class="muted">&mdash;</span>{% endif %}</dd>
+      <dt>TFTP server</dt><dd class="mono">{% if !p.tftp_server.is_empty() %}{{ p.tftp_server }}{% else %}<span class="muted">&mdash;</span>{% endif %}</dd>
+      <dt>Description</dt><dd>{{ p.description }}</dd>
+    </dl>
+  </div>
+  <div class="panel-body flush">
+    {% if p.reservations.len() == 0 %}
+    <div class="empty-state">No static reservations in this pool.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>MAC address</th><th>IP address</th><th>Hostname</th><th>Description</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for r in p.reservations %}
+      <tr>
+        <td class="mono">{{ r.mac }}</td>
+        <td class="mono">{{ r.ip }}</td>
+        <td>{{ r.hostname }}</td>
+        <td>{{ r.description }}</td>
+        <td class="table-actions">
+          <form method="post" action="/services/dhcp/pools/{{ p.index }}/reservations/{{ r.index }}/delete" class="inline-form js-confirm" data-confirm="Delete reservation {{ r.mac }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  <div class="panel-body">
+    <h3 class="sub-title">Add static reservation</h3>
+    <form method="post" action="/services/dhcp/pools/{{ p.index }}/reservations" class="form-grid">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <div class="form-group">
+        <label class="form-label">MAC address</label>
+        <input class="form-control mono" name="mac" required placeholder="aa:bb:cc:dd:ee:ff">
+      </div>
+      <div class="form-group">
+        <label class="form-label">IP address</label>
+        <input class="form-control mono" name="ip" required placeholder="192.168.1.10">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Hostname (optional)</label>
+        <input class="form-control" name="hostname" placeholder="printer">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Description</label>
+        <input class="form-control" name="description">
+      </div>
+      <div class="form-group form-group-full">
+        <button type="submit" class="btn btn-default">Add reservation</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endfor %}
+
+<form method="post" action="/services/dhcp/pools" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Add DHCP Pool</h2></div>
+  <div class="panel-body">
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="interface">Interface</label>
+        <select class="form-control mono" id="interface" name="interface" required>
+          <option value="">Select interface</option>
+          {% for d in devices %}<option value="{{ d }}">{{ d }}</option>{% endfor %}
+        </select>
+        <div class="form-help">A configured interface with a static IPv4 address in this subnet.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="subnet">Subnet</label>
+        <input class="form-control mono" id="subnet" name="subnet" required placeholder="192.168.1.0">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="subnet_bits">Prefix length</label>
+        <input class="form-control mono" type="number" id="subnet_bits" name="subnet_bits" min="8" max="30" value="24" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="range_start">Range start</label>
+        <input class="form-control mono" id="range_start" name="range_start" required placeholder="192.168.1.100">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="range_end">Range end</label>
+        <input class="form-control mono" id="range_end" name="range_end" required placeholder="192.168.1.200">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="routers">Routers (one per line)</label>
+        <textarea class="form-control mono" id="routers" name="routers" rows="2" placeholder="192.168.1.1"></textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="dns_servers">DNS servers (one per line)</label>
+        <textarea class="form-control mono" id="dns_servers" name="dns_servers" rows="2" placeholder="192.168.1.1"></textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="domain">Domain</label>
+        <input class="form-control" id="domain" name="domain" placeholder="home.arpa">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ntp_servers">NTP servers (one per line)</label>
+        <textarea class="form-control mono" id="ntp_servers" name="ntp_servers" rows="2"></textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="description">Description</label>
+        <input class="form-control" id="description" name="description">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="domain_search">Domain search (one per line)</label>
+        <textarea class="form-control mono" id="domain_search" name="domain_search" rows="2" placeholder="home.arpa"></textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="next_server">Next server / PXE (IPv4, optional)</label>
+        <input class="form-control mono" id="next_server" name="next_server" placeholder="192.168.1.2">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="boot_file">Boot file (optional)</label>
+        <input class="form-control mono" id="boot_file" name="boot_file" placeholder="pxelinux.0">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="tftp_server">TFTP server (optional)</label>
+        <input class="form-control mono" id="tftp_server" name="tftp_server" placeholder="tftp.example.test">
+      </div>
+    </div>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Add pool</button>
+  </div>
+</form>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Active DHCP Leases</h2></div>
+  <div class="panel-body flush">
+    {% if leases.len() == 0 %}
+    <div class="empty-state">No active leases found in <span class="mono">/var/db/dhcpd.leases</span>.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>IP address</th><th>MAC address</th><th>Hostname</th><th>State</th><th>Ends</th></tr></thead>
+      <tbody>
+      {% for l in leases %}
+      <tr>
+        <td class="mono">{{ l.ip }}</td>
+        <td class="mono">{{ l.mac }}</td>
+        <td>{{ l.hostname }}</td>
+        <td>{{ l.state }}</td>
+        <td class="mono">{{ l.ends }}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,435 @@
+# Live network coverage: rdomain/rtable, VLAN/svlan, all trunk protocols,
+# aggr LACP, MPLS interfaces, full PPPoE options and GIF/GRE/VXLAN modes.
+[[firewall.rules]]
+id = "live-ssh"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em0"
+family = "inet"
+protocol = "tcp"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "port", value = 22 } }
+state = "keep"
+log = true
+quick = true
+label = "live-ssh"
+description = "keep lab SSH reachable"
+
+[[firewall.rules]]
+id = "live-out"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "em0"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "live-out"
+description = "allow lab outbound traffic"
+
+[[firewall.rules]]
+id = "guest-rd"
+enabled = true
+action = "pass"
+direction = "in"
+rdomain = 1
+rtable = 1
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "guest-rd"
+description = "match guest routing domain traffic"
+
+[[network.rdomains]]
+id = 1
+name = "guest"
+description = "Live guest routing domain"
+enabled = true
+
+[[network.interfaces]]
+name = "em0"
+description = "Live lab management/WAN - not reloaded by apply"
+enabled = true
+ipv4 = { mode = "static", address = "192.168.100.140", subnet_bits = 24 }
+ipv6 = { mode = "none" }
+
+[[network.interfaces]]
+name = "vether0"
+description = "Live tunnel/VLAN parent"
+enabled = true
+ipv4 = { mode = "static", address = "10.250.0.1", subnet_bits = 24 }
+ipv6 = { mode = "static", address = "fd10:250::1", prefix_len = 64 }
+mpls = true
+
+[[network.interfaces]]
+name = "vether3"
+description = "Live guest rdomain interface"
+enabled = true
+ipv4 = { mode = "static", address = "10.99.0.1", subnet_bits = 24 }
+ipv6 = { mode = "none" }
+rdomain = 1
+
+[[network.interfaces]]
+name = "vether1"
+description = "Live link aggregation member 1"
+enabled = true
+ipv4 = { mode = "none" }
+ipv6 = { mode = "none" }
+
+[[network.interfaces]]
+name = "vether2"
+description = "Live link aggregation member 2"
+enabled = true
+ipv4 = { mode = "none" }
+ipv6 = { mode = "none" }
+
+[[network.interfaces]]
+name = "vether4"
+description = "Live link aggregation member 4"
+enabled = true
+ipv4 = { mode = "none" }
+ipv6 = { mode = "none" }
+
+[[network.interfaces]]
+name = "vether5"
+description = "Live link aggregation member 5"
+enabled = true
+ipv4 = { mode = "none" }
+ipv6 = { mode = "none" }
+
+[[network.interfaces]]
+name = "vether6"
+description = "Live link aggregation member 6"
+enabled = true
+ipv4 = { mode = "none" }
+ipv6 = { mode = "none" }
+
+[[network.interfaces]]
+name = "vether7"
+description = "Live link aggregation member 7"
+enabled = true
+ipv4 = { mode = "none" }
+ipv6 = { mode = "none" }
+
+[[network.interfaces]]
+name = "vether8"
+description = "Live link aggregation member 8"
+enabled = true
+ipv4 = { mode = "none" }
+ipv6 = { mode = "none" }
+
+[[network.interfaces]]
+name = "vether9"
+description = "Live link aggregation member 9"
+enabled = true
+ipv4 = { mode = "none" }
+ipv6 = { mode = "none" }
+
+[[network.interfaces]]
+name = "vether10"
+description = "Live link aggregation member 10"
+enabled = true
+ipv4 = { mode = "none" }
+ipv6 = { mode = "none" }
+
+[[network.interfaces]]
+name = "vether11"
+description = "Live link aggregation member 11"
+enabled = true
+ipv4 = { mode = "none" }
+ipv6 = { mode = "none" }
+
+[[network.interfaces]]
+name = "vether12"
+description = "Live link aggregation member 12"
+enabled = true
+ipv4 = { mode = "none" }
+ipv6 = { mode = "none" }
+
+[[network.interfaces]]
+name = "vether13"
+description = "Live link aggregation member 13"
+enabled = true
+ipv4 = { mode = "none" }
+ipv6 = { mode = "none" }
+
+[[network.gateways]]
+id = "gw-guest"
+name = "GUEST_GW"
+interface = "vether3"
+family = "inet"
+address = "10.99.0.254"
+default_gateway = false
+far = false
+description = "Guest rdomain gateway"
+enabled = true
+rtable = 1
+
+[[network.static_routes]]
+id = "rt-guest"
+network = "192.0.2.0/24"
+gateway = "GUEST_GW"
+description = "Guest rdomain static route"
+enabled = true
+rtable = 1
+
+[[network.vlans]]
+id = "vlan100"
+device = "vlan100"
+parent = "vether0"
+tag = 100
+description = "Live 802.1Q VLAN"
+enabled = true
+ipv4 = { mode = "none" }
+ipv6 = { mode = "none" }
+rxprio = "packet"
+txprio = 2
+rdomain = 1
+
+[[network.vlans]]
+id = "svlan200"
+device = "svlan200"
+parent = "vether0"
+tag = 200
+description = "Live 802.1ad SVLAN"
+enabled = true
+ipv4 = { mode = "none" }
+ipv6 = { mode = "none" }
+rxprio = "outer"
+txprio = "packet"
+
+[[network.trunks]]
+id = "trunk-failover"
+device = "trunk0"
+members = ["vether1", "vether2"]
+protocol = "failover"
+description = "Failover trunk"
+enabled = true
+ipv4 = { mode = "none" }
+ipv6 = { mode = "none" }
+
+[[network.trunks]]
+id = "trunk-loadbalance"
+device = "trunk1"
+members = ["vether4", "vether5"]
+protocol = "loadbalance"
+description = "Load balance trunk"
+enabled = true
+ipv4 = { mode = "none" }
+ipv6 = { mode = "none" }
+
+[[network.trunks]]
+id = "trunk-roundrobin"
+device = "trunk2"
+members = ["vether6", "vether7"]
+protocol = "roundrobin"
+description = "Round robin trunk"
+enabled = true
+ipv4 = { mode = "none" }
+ipv6 = { mode = "none" }
+
+[[network.trunks]]
+id = "trunk-broadcast"
+device = "trunk3"
+members = ["vether8", "vether9"]
+protocol = "broadcast"
+description = "Broadcast trunk"
+enabled = true
+ipv4 = { mode = "none" }
+ipv6 = { mode = "none" }
+
+[[network.trunks]]
+id = "trunk-none"
+device = "trunk4"
+members = ["vether10", "vether11"]
+protocol = "none"
+description = "Disabled forwarding trunk"
+enabled = true
+ipv4 = { mode = "none" }
+ipv6 = { mode = "none" }
+
+[[network.aggr]]
+id = "aggr0"
+device = "aggr0"
+members = ["vether12", "vether13"]
+lacpmode = "passive"
+lacptimeout = "fast"
+description = "LACP aggregation"
+enabled = true
+ipv4 = { mode = "none" }
+ipv6 = { mode = "none" }
+
+[[network.mpls_interfaces]]
+id = "mpe-live"
+device = "mpe0"
+kind = "mpe"
+description = "Live MPLS PE"
+enabled = true
+mplslabel = 100
+tunneldomain = 1
+ipv4 = { mode = "none" }
+ipv6 = { mode = "none" }
+
+[[network.mpls_interfaces]]
+id = "mpw-live"
+device = "mpw0"
+kind = "mpw"
+description = "Live MPLS pseudowire"
+enabled = true
+mplslabel = 101
+pwecw = true
+pwefat = true
+pweneighbor = { label = 201, neighbor = "192.0.2.1" }
+ipv4 = { mode = "none" }
+ipv6 = { mode = "none" }
+
+[[network.mpls_interfaces]]
+id = "mpip-live"
+device = "mpip0"
+kind = "mpip"
+description = "Live MPLS IP pseudowire"
+enabled = true
+mplslabel = 102
+pwefat = true
+pweneighbor = { label = 202, neighbor = "2001:db8::1" }
+ipv4 = { mode = "none" }
+ipv6 = { mode = "none" }
+
+[[network.pppoe_interfaces]]
+id = "pppoe-live"
+device = "pppoe0"
+parent = "em0"
+description = "Live PPPoE client"
+enabled = true
+auth_proto = "pap"
+auth_name = "liveuser"
+auth_key = "livepppoepass"
+peer_proto = "chap"
+peer_name = "peeruser"
+peer_key = "peerpass"
+peer_flags = ["callin", "norechallenge"]
+service = "liveservice"
+ac = "liveac"
+mtu = 1492
+ipv6_eui64 = true
+add_default_route = false
+dial_on_demand = true
+add_ipv6_default_route = false
+rdomain = 1
+
+[[network.tunnels]]
+id = "gif-live"
+device = "gif0"
+kind = "gif"
+description = "Live GIF tunnel"
+enabled = true
+local = "192.168.100.140"
+remote = "192.0.2.10"
+df = true
+ipv4 = { mode = "none" }
+ipv6 = { mode = "none" }
+
+[[network.tunnels]]
+id = "gre-live"
+device = "gre0"
+kind = "gre"
+description = "Live GRE tunnel"
+enabled = true
+local = "192.168.100.140"
+remote = "192.0.2.20"
+vnetid = 7
+ttl = 64
+df = true
+tunneldomain = 1
+keepalive = { period = 10, count = 3 }
+rxprio = "outer"
+txprio = "packet"
+vnetflowid = true
+ipv4 = { mode = "none" }
+ipv6 = { mode = "none" }
+
+[[network.tunnels]]
+id = "mgre-live"
+device = "mgre0"
+kind = "mgre"
+description = "Live MGRE tunnel"
+enabled = true
+local = "192.0.2.30"
+ipv4 = { mode = "none" }
+ipv6 = { mode = "none" }
+
+[[network.tunnels]]
+id = "egre-live"
+device = "egre0"
+kind = "egre"
+description = "Live EGRE tunnel"
+enabled = true
+local = "192.168.100.140"
+remote = "192.0.2.21"
+vnetid = 8
+df = true
+ipv4 = { mode = "none" }
+ipv6 = { mode = "none" }
+
+[[network.tunnels]]
+id = "nvgre-live"
+device = "nvgre0"
+kind = "nvgre"
+description = "Live NVGRE overlay"
+enabled = true
+local = "192.168.100.140"
+remote = "239.1.1.40"
+parent = "vether0"
+vnetid = 42
+ipv4 = { mode = "none" }
+ipv6 = { mode = "none" }
+
+[[network.tunnels]]
+id = "vxlan-p2p"
+device = "vxlan0"
+kind = "vxlan"
+description = "Live VXLAN point-to-point"
+enabled = true
+local = "192.168.100.140"
+remote = "192.0.2.11"
+remote_port = 4789
+vnetid = 42
+ttl = 64
+mtu = 1400
+ipv4 = { mode = "none" }
+ipv6 = { mode = "none" }
+
+[[network.tunnels]]
+id = "vxlan-learning"
+device = "vxlan1"
+kind = "vxlan"
+description = "Live VXLAN learning"
+enabled = true
+local = "192.168.100.140"
+remote = "239.1.1.50"
+parent = "vether0"
+vnetid = 43
+ipv4 = { mode = "none" }
+ipv6 = { mode = "none" }
+
+[[network.tunnels]]
+id = "vxlan-endpoint"
+device = "vxlan2"
+kind = "vxlan"
+description = "Live VXLAN endpoint mode"
+enabled = true
+local = "192.168.100.140"
+vnetid = 44
+endpoints = [{ dest_address = "192.0.2.60", dest_mac = "02:00:00:00:00:60" }]
+ipv4 = { mode = "none" }
+ipv6 = { mode = "none" }
+
+[service_rtables]
+unbound = 1

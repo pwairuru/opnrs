@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% block title %}Dynamic DNS{% endblock %}
+{% block content %}
+<form method="post" action="/services/ddns/settings" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Dynamic DNS Settings</h2></div>
+  <div class="panel-body">
+    <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enable dynamic DNS updates</span></label>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="ddns_update_interval">Update interval (seconds)</label>
+        <input class="form-control mono" type="number" id="ddns_update_interval" name="update_interval_secs" value="{{ update_interval_secs }}" min="10" max="86400" required>
+      </div>
+    </div>
+    <p class="form-help">Passwords and TSIG key secrets are stored as secrets and never displayed after saving. Secrets are represented as <span class="mono">[redacted]</span>.</p>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save settings</button>
+  </div>
+</form>
+
+<form method="post" action="/services/ddns/update" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Update Now</h2></div>
+  <div class="panel-body">
+    <p class="form-help">Runs a dynamic DNS update for every enabled service using the discovered WAN address.</p>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-default">Update now</button>
+  </div>
+</form>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Last Update Status</h2></div>
+  <div class="panel-body flush">
+    {% if status.len() == 0 %}
+    <div class="empty-state">No dynamic DNS update status recorded yet.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Service</th><th>Result</th><th>Address</th><th>Message</th><th>Updated</th></tr></thead>
+      <tbody>
+      {% for s in status %}
+      <tr>
+        <td>{{ s.name }}</td>
+        <td>{% if s.ok %}<span class="badge badge-success">ok</span>{% else %}<span class="badge badge-danger">failed</span>{% endif %}</td>
+        <td class="mono">{{ s.address }}</td>
+        <td>{{ s.message }}</td>
+        <td class="mono">{{ s.updated_at }}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Dynamic DNS Services</h2></div>
+  <div class="panel-body flush">
+    {% if services.len() == 0 %}
+    <div class="empty-state">No dynamic DNS services configured.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Name</th><th>Provider</th><th>Details</th><th>Secret</th><th>Status</th><th>Description</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for s in services %}
+      <tr>
+        <td class="mono">{{ s.name }}</td>
+        <td>{{ s.provider }}</td>
+        <td class="mono">{{ s.details }}</td>
+        <td>{% if s.secret_set %}<span class="badge badge-info">set</span> <span class="mono muted">[redacted]</span>{% else %}<span class="muted">&mdash;</span>{% endif %}</td>
+        <td>{% if s.enabled %}<span class="badge badge-success">enabled</span>{% else %}<span class="badge badge-muted">disabled</span>{% endif %}</td>
+        <td>{{ s.description }}</td>
+        <td class="table-actions">
+          <form method="post" action="/services/ddns/services/{{ s.id }}/delete" class="inline-form js-confirm" data-confirm="Delete dynamic DNS service {{ s.name }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  <div class="panel-body">
+    <h3 class="sub-title">Add dynamic DNS service</h3>
+    <form method="post" action="/services/ddns/services" class="form-grid">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <div class="form-group">
+        <label class="form-label" for="ddns_name">Name</label>
+        <input class="form-control" id="ddns_name" name="name" required placeholder="home.example.test">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ddns_provider">Provider</label>
+        <select class="form-control" id="ddns_provider" name="provider">
+          <option value="dyn_dns2">DynDNS2</option>
+          <option value="http">HTTP update URL</option>
+          <option value="rfc2136">RFC 2136 (TSIG)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ddns_description">Description</label>
+        <input class="form-control" id="ddns_description" name="description">
+      </div>
+      <div class="form-group" data-show-when="provider:dyn_dns2,rfc2136">
+        <label class="form-label" for="ddns_server">Server (DynDNS2 host/URL or RFC 2136 IP)</label>
+        <input class="form-control mono" id="ddns_server" name="server" placeholder="members.dyndns.org">
+      </div>
+      <div class="form-group" data-show-when="provider:dyn_dns2">
+        <label class="form-label" for="ddns_hostname">Hostname (DynDNS2)</label>
+        <input class="form-control mono" id="ddns_hostname" name="hostname" placeholder="home.example.test">
+      </div>
+      <div class="form-group" data-show-when="provider:dyn_dns2,http">
+        <label class="form-label" for="ddns_username">Username (DynDNS2 required, HTTP optional)</label>
+        <input class="form-control" id="ddns_username" name="username" autocomplete="off">
+      </div>
+      <div class="form-group" data-show-when="provider:dyn_dns2,http">
+        <label class="form-label" for="ddns_password">Password (DynDNS2 required, HTTP optional)</label>
+        <input class="form-control" type="password" id="ddns_password" name="password" autocomplete="new-password" spellcheck="false">
+      </div>
+      <div class="form-group" data-show-when="provider:http">
+        <label class="form-label" for="ddns_update_url">Update URL (HTTP)</label>
+        <input class="form-control mono" id="ddns_update_url" name="update_url" placeholder="https://dns.example.test/update?hostname={hostname}&amp;ip={address}">
+      </div>
+      <div class="form-group" data-show-when="provider:http">
+        <label class="form-label" for="ddns_method">HTTP method</label>
+        <select class="form-control" id="ddns_method" name="method">
+          <option value="get">GET</option>
+          <option value="post">POST</option>
+        </select>
+      </div>
+      <div class="form-group" data-show-when="provider:rfc2136">
+        <label class="form-label" for="ddns_port">RFC 2136 port (default 53)</label>
+        <input class="form-control mono" type="number" id="ddns_port" name="port" min="1" max="65535" placeholder="53">
+      </div>
+      <div class="form-group" data-show-when="provider:rfc2136">
+        <label class="form-label" for="ddns_zone">RFC 2136 zone</label>
+        <input class="form-control mono" id="ddns_zone" name="zone" placeholder="example.test">
+      </div>
+      <div class="form-group" data-show-when="provider:rfc2136">
+        <label class="form-label" for="ddns_record">RFC 2136 record</label>
+        <input class="form-control mono" id="ddns_record" name="record" placeholder="home.example.test">
+      </div>
+      <div class="form-group" data-show-when="provider:rfc2136">
+        <label class="form-label" for="ddns_ttl">RFC 2136 TTL (default 300)</label>
+        <input class="form-control mono" type="number" id="ddns_ttl" name="ttl" min="0" placeholder="300">
+      </div>
+      <div class="form-group" data-show-when="provider:rfc2136">
+        <label class="form-label" for="ddns_key_name">TSIG key name</label>
+        <input class="form-control mono" id="ddns_key_name" name="key_name" placeholder="home.example.test.">
+      </div>
+      <div class="form-group" data-show-when="provider:rfc2136">
+        <label class="form-label" for="ddns_key_secret">TSIG key secret (base64)</label>
+        <input class="form-control mono" type="password" id="ddns_key_secret" name="key_secret" autocomplete="new-password" spellcheck="false">
+      </div>
+      <div class="form-group" data-show-when="provider:rfc2136">
+        <label class="form-label" for="ddns_key_algorithm">TSIG algorithm</label>
+        <select class="form-control" id="ddns_key_algorithm" name="key_algorithm">
+          <option value="hmac-sha256">hmac-sha256</option>
+          <option value="hmac-sha512">hmac-sha512</option>
+        </select>
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-check"><input type="checkbox" name="enabled" value="1" checked><span>Enabled</span></label>
+      </div>
+      <div class="form-group form-group-full">
+        <button type="submit" class="btn btn-default">Add service</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

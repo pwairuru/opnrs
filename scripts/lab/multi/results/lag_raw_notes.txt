@@ -1,0 +1,402 @@
+OpenBSD 8.0 link aggregation raw lab notes
+============================================
+
+Date: 2026-12-18
+Hosts: opnrs-gw (192.168.100.144, gw01.lab.test) and opnrs-client
+(192.168.100.141, client.lab.test), both OpenBSD 8.0 GENERIC#82 amd64 on
+VirtualBox 7.2.6.
+
+Script: scripts/lab/multi/lag_raw_check.sh
+
+Usage from the workstation (uses the workstation key for wairuru + doas on
+both VMs and VBoxManage on the host for nicpromisc2/3 on em1/em2 only):
+
+    sh scripts/lab/multi/lag_raw_check.sh
+
+Usage from gateway root (no VBoxManage there, so nicpromisc2/3 allow-all must
+already be set on em1/em2 of both VMs from the host):
+
+    LAG_SSH_KEY=/root/.ssh/id_rsa sh scripts/lab/multi/lag_raw_check.sh
+
+The script snapshots hostname.em1/em2, ifconfig em1/em2 state, hostname list,
+default routes and existing trunk/aggr interfaces, and restores everything
+from an EXIT trap. It runs only on client em1+em2 and gateway em1+em2 (the two
+separate intnet segments), uses 10.99.0.1/24 on gateway and 10.99.0.2/24 on
+client for runtime logical interfaces, and never touches em0, management
+addresses or default routes. Client dhcpleased is stopped while its em1 is a
+LAG member and restarted at cleanup.
+
+Baseline snapshot before testing
+--------------------------------
+
+Gateway:
+    /etc/hostname.em1: inet 10.10.0.1 255.255.255.0 / up
+    /etc/hostname.em2: inet 10.20.0.1 255.255.255.0 / up
+    em1: UP,BROADCAST,RUNNING,SIMPLEX,MULTICAST, active, lladdr 08:00:27:ea:a0:b3,
+         inet 10.10.0.1 netmask 0xffffff00
+    em2: UP,BROADCAST,RUNNING,SIMPLEX,MULTICAST, active, lladdr 08:00:27:ee:78:17,
+         inet 10.20.0.1 netmask 0xffffff00
+    default route: 192.168.100.1 on em0
+    trunk/aggr interfaces: none
+
+Client:
+    /etc/hostname.em1: dhcp / up
+    /etc/hostname.em2: inet 10.20.0.10 255.255.255.0 / up
+    em1: UP,BROADCAST,RUNNING,SIMPLEX,MULTICAST,AUTOCONF4, active,
+         lladdr 08:00:27:0d:98:e6, no inet
+    em2: UP,BROADCAST,RUNNING,SIMPLEX,MULTICAST, active, lladdr 08:00:27:8d:15:57,
+         inet 10.20.0.10 netmask 0xffffff00
+    default route: none
+    trunk/aggr interfaces: none
+
+Both VMs: pf enabled with "pass all flags S/SA" and block rules on ports
+6000:6010 and user 55 only. No existing trunk* or aggr* interfaces.
+
+Runtime commands used
+---------------------
+
+Trunk on both VMs (logical interface trunk0):
+
+    ifconfig em1 inet ADDR delete          # remove existing addresses first
+    ifconfig em2 inet ADDR delete
+    ifconfig em1 up
+    ifconfig em2 up
+    ifconfig trunk0 create
+    ifconfig trunk0 trunkproto <failover|loadbalance|roundrobin|broadcast|none>
+    ifconfig trunk0 trunkport em1
+    ifconfig trunk0 trunkport em2
+    ifconfig trunk0 inet 10.99.0.1/24      # or 10.99.0.2/24 on client
+    ifconfig trunk0 up
+
+Note: passing the netmask without the keyword, for example
+"ifconfig trunk0 inet 10.99.0.1 255.255.255.0", produced netmask 0xff000000
+(/8) in this exploration. Use CIDR (10.99.0.1/24) or
+"inet 10.99.0.1 netmask 255.255.255.0".
+
+Aggr LACP on both VMs (logical interface aggr0):
+
+    ifconfig em1 inet ADDR delete
+    ifconfig em2 inet ADDR delete
+    ifconfig em1 up
+    ifconfig em2 up
+    ifconfig aggr0 create
+    ifconfig aggr0 lacpmode active|passive
+    ifconfig aggr0 lacptimeout slow|fast
+    ifconfig aggr0 trunkport em1
+    ifconfig aggr0 trunkport em2
+    ifconfig aggr0 inet 10.99.0.1/24      # or 10.99.0.2/24 on client
+    ifconfig aggr0 up
+
+aggr0 defaults to "trunkproto lacp" after create, and it uses the same
+"trunkport" keyword as trunk(4). lacpmode and lacptimeout are accepted on
+aggr0. fast timeout is visible in LACP state as the "timeout" flag; slow is
+not. Member links must be up with carrier active; after bringing them up or
+changing trunk/aggr membership the em(4) carrier goes "no carrier" for about
+4 to 5 seconds before returning active, so polls waited for status active.
+
+Persistent /etc/hostname.* syntax derived from the accepted ifconfig
+arguments (not written or reboot-tested by this script; hostname files were
+verified unchanged):
+
+    /etc/hostname.em1:  up
+    /etc/hostname.em2:  up
+    /etc/hostname.trunk0:
+        trunkproto loadbalance
+        trunkport em1
+        trunkport em2
+        inet 10.99.0.1 netmask 255.255.255.0
+        up
+    /etc/hostname.aggr0:
+        lacpmode active
+        lacptimeout slow
+        trunkport em1
+        trunkport em2
+        inet 10.99.0.1 netmask 255.255.255.0
+        up
+
+Member hostname files should configure only "up" while the logical interface
+holds the inet address. Ensure member interfaces are up and carrier active
+before/while adding them on boot.
+
+VirtualBox lab quirks and test harness workarounds
+--------------------------------------------------
+
+1. VBox internal networking default nicpromisc deny drops frames when trunk
+   or aggr members use a different MAC than the VBox-configured NIC MAC.
+   Trunk failover to the secondary member and multi-member traffic worked
+   only after setting allow-all on the em1/em2 NICs of both VMs:
+       VBoxManage controlvm opnrs-gw nicpromisc2 allow-all
+       VBoxManage controlvm opnrs-gw nicpromisc3 allow-all
+       VBoxManage controlvm opnrs-client nicpromisc2 allow-all
+       VBoxManage controlvm opnrs-client nicpromisc3 allow-all
+   A change to nicpromisc needs a link down/up bounce to take effect. The
+   script sets nicpromisc2/3 to allow-all on em1/em2 only, leaves NIC 1 (em0)
+   and NIC 4 (em3) untouched, and restores the original policies (deny here)
+   on exit before bouncing links again.
+
+2. trunk(4) puts member interfaces into PROMISC,ALLMULTI
+   (flags=8b43<UP,BROADCAST,RUNNING,PROMISC,ALLMULTI,SIMPLEX,MULTICAST>).
+   aggr(4) members do not get PROMISC or ALLMULTI
+   (flags=8843<UP,BROADCAST,RUNNING,SIMPLEX,MULTICAST>). In this lab,
+   LACP negotiates to collecting,distributing but ping traffic to the
+   aggr0 MAC fails unless the member interfaces are promiscuous. The script
+   runs a bare tcpdump per member on both VMs during each aggr case to put
+   em1/em2 in PROMISC, verifies flags show PROMISC, and kills the helpers
+   and confirms flags return to 8843 afterward.
+
+3. Admin-down of em1 on only one VM does not propagate carrier loss to the
+   peer over VirtualBox intnet. For trunk failover, gateway-only "ifconfig
+   em1 down" makes the gateway use em2 but the client still transmits on its
+   master em1, so ping fails. Downing em1 on both ends simulates link loss
+   and both ends forward over em2. For aggr, the member-down test was also
+   done on both ends.
+
+4. "ifconfig trunk0 trunkport em1 master" on an already-added port returned
+   "ifconfig: trunk0 em1: SIOCSTRUNKPORT: Device busy" in exploration;
+   default failover master selection put em1 as master when it was added
+   first.
+
+trunk(4) protocol results
+-------------------------
+
+All runs used ping between gateway 10.99.0.1 and client 10.99.0.2, cleared
+10.99.0.1/10.99.0.2 ARP entries before pings, and sampled member counters
+with netstat -I em1/em2 (plain Ipkts/Opkts).
+
+failover: PASS
+  ifconfig trunk0 (gateway):
+    trunk0: flags=8843<UP,BROADCAST,RUNNING,SIMPLEX,MULTICAST> mtu 1500
+        lladdr 08:00:27:ea:a0:b3
+        trunk: trunkproto failover
+            em2 port
+            em1 port master,active
+        groups: trunk
+        status: active
+        inet 10.99.0.1 netmask 0xffffff00 broadcast 10.99.0.255
+  Client had the same protocol/ports with its MAC and 10.99.0.2.
+  Baseline ping both directions: 3 transmitted, 3 received, 0.0% loss,
+  gw->cl pingrc=0, cl->gw pingrc=0.
+
+  Single-side failure test:
+    ifconfig em1 down (gateway only), then ifconfig trunk0 showed:
+            em2 port active
+            em1 port master
+    ping gw->cl: 2 transmitted, 0 received, 100.0% packet loss, pingrc=1.
+    (Client still transmitted on master em1, which is down on gateway.)
+
+  Both-ends failure test (down em1 on gateway and client):
+    gateway and client both showed:
+            em2 port active
+            em1 port master
+    Ping gateway->client: 3/3 received, 0.0% loss, pingrc=0.
+    Ping client->gateway: 3/3 received, 0.0% loss, pingrc=0.
+
+  Restore em1 up on both ends (carrier wait 4s/0s):
+    trunk0 returned to "em1 port master,active", "em2 port".
+    Ping both ways: 3/3 received, 0.0% loss, pingrc=0.
+
+loadbalance: PASS
+  ifconfig trunk0 both sides: trunkproto loadbalance, "em2 port active",
+  "em1 port master,active", status active.
+  Gateway->client 10 pings: 10 transmitted, 10 received, 0.0% loss, pingrc=0.
+  Client->gateway 3 pings: 3/3, 0.0% loss, pingrc=0.
+  Member counter deltas around the 10 gateway pings:
+    gateway em1: Ipkts 1287->1287 (+0), Opkts 1299->1299 (+0)
+    gateway em2: Ipkts 1557->1567 (+10), Opkts 1640->1650 (+10)
+    client  em1: Ipkts 1568->1568 (+0), Opkts 2656->2656 (+0)
+    client  em2: Ipkts 1617->1627 (+10), Opkts 1706->1716 (+10)
+  One ICMP flow stayed entirely on em2; loadbalance hashes a flow to a member
+  rather than alternating packets.
+
+roundrobin: PASS
+  ifconfig trunk0 both sides: trunkproto roundrobin, both em2 and
+  em1 master,active with status active.
+  Gateway->client 10 pings: 10/10, 0.0% loss, pingrc=0.
+  Client->gateway 3 pings: 3/3, 0.0% loss, pingrc=0.
+  Member counter deltas around the 10 gateway pings:
+    gateway em1: Ipkts 1289->1294 (+5), Opkts 1302->1307 (+5)
+    gateway em2: Ipkts 1575->1580 (+5), Opkts 1659->1664 (+5)
+    client  em1: Ipkts 1570->1575 (+5), Opkts 2658->2663 (+5)
+    client  em2: Ipkts 1635->1640 (+5), Opkts 1730->1735 (+5)
+  Frames alternated across em1 and em2 in both directions (5/5 each).
+
+broadcast: PASS
+  ifconfig trunk0 both sides: trunkproto broadcast, both em2 and
+  em1 master,active with status active.
+  Gateway->client 10 pings: 10 transmitted, 10 received, 27 duplicates,
+  0.0% loss, pingrc=0.
+  Client->gateway 3 pings: 3 transmitted, 3 received, 6 duplicates, pingrc=0.
+  Member counter deltas around the 10 gateway pings:
+    gateway em1: Ipkts 1303->1323 (+20), Opkts 1316->1326 (+10)
+    gateway em2: Ipkts 1588->1608 (+20), Opkts 1672->1682 (+10)
+    client  em1: Ipkts 1583->1593 (+10), Opkts 2672->2692 (+20)
+    client  em2: Ipkts 1647->1657 (+10), Opkts 1739->1759 (+20)
+  Every request and reply was sent on both members, producing duplicates on
+  both sides.
+
+none: PASS (interface exists, no connectivity expected)
+  ifconfig trunk0 (gateway):
+    trunk0: flags=8843<UP,BROADCAST,RUNNING,SIMPLEX,MULTICAST> mtu 1500
+        lladdr 08:00:27:ea:a0:b3
+        trunk: trunkproto none
+            em2 port
+            em1 port
+        groups: trunk
+        status: active
+        inet 10.99.0.1 netmask 0xffffff00 broadcast 10.99.0.255
+  Client had the same with 10.99.0.2. Member em1/em2 both active.
+  ping gw->cl: 2 transmitted, 0 received, 100.0% loss, pingrc=1.
+  ping cl->gw: 2 transmitted, 0 received, 100.0% loss, pingrc=1.
+
+aggr(4) LACP results
+--------------------
+
+active/active, lacptimeout slow: PASS
+  Gateway aggr0:
+    aggr0: flags=8843<UP,BROADCAST,RUNNING,SIMPLEX,MULTICAST> mtu 1500
+        lladdr fe:e1:ba:d1:44:e7
+        trunk: trunkproto lacp
+        trunk id: [(8000,fe:e1:ba:d1:44:e7,0035,0000,0000),
+                   (8000,fe:e1:ba:dc:49:3c,0030,0000,0000)]
+            em1 lacp actor system pri 0x8000 mac fe:e1:ba:d1:44:e7, key 0x35, port pri 0x8000 number 0x2
+            em1 lacp actor state activity,aggregation,sync,collecting,distributing
+            em1 lacp partner system pri 0x8000 mac fe:e1:ba:dc:49:3c, key 0x30, port pri 0x8000 number 0x2
+            em1 lacp partner state activity,aggregation,sync,collecting,distributing
+            em1 port active,collecting,distributing
+            em2 ... same actor/partner state with port number 0x3
+            em2 port active,collecting,distributing
+        groups: aggr
+        status: active
+        inet 10.99.0.1 netmask 0xffffff00 broadcast 10.99.0.255
+  Client aggr0 had its own fe:e1:ba:dc:49:3c MAC/key 0x30 and partner
+  fe:e1:ba:d1:44:e7/key 0x35, both ports active,collecting,distributing,
+  status active, 10.99.0.2/24. Active ports reached 2 on gateway after 4s,
+  client 0s.
+  Pings both ways: 3/3, 0.0% loss, pingrc=0.
+  Down em1 on both ends:
+    gateway/client ifconfig aggr0 showed em1 lacp actor state ...defaulted,
+    partner system pri 0x0 mac 00:00:00:00:00:00, port disabled;
+    em2 port active,collecting,distributing; status active.
+    Pings both ways: 3/3, 0.0% loss, pingrc=0.
+  Restore em1 up on both ends: both ports active,collecting,distributing
+  again (gateway wait 3s, client 0s); pings both ways 3/3, 0.0% loss, rc=0.
+
+active/active, lacptimeout fast: PASS
+  Gateway aggr0:
+    trunk: trunkproto lacp
+        em1 lacp actor state activity,timeout,aggregation,sync,collecting,distributing
+        em1 lacp partner state activity,timeout,aggregation,sync,collecting,distributing
+        em1 port active,collecting,distributing
+        em2 lacp actor/partner state activity,timeout,aggregation,sync,collecting,distributing
+        em2 port active,collecting,distributing
+        status: active
+        inet 10.99.0.1 netmask 0xffffff00 broadcast 10.99.0.255
+  Client showed the same with timeout in all LACP states and its own
+  fe:e1:ba:dd:f9:f0/key 0x31, status active, 10.99.0.2/24.
+  Pings both ways: 3/3, 0.0% loss, pingrc=0.
+  Down em1 both ends: em1 disabled/defaulted, em2 active,collecting,distributing,
+  status active; pings both ways 3/3, 0.0% loss, rc=0.
+  Restore em1 up: both active,collecting,distributing (wait 5s/0s), pings
+  both ways 3/3, 0.0% loss, rc=0.
+
+active/passive, lacptimeout slow: FAILED to form a forwarding aggregation
+  Command was gw active/slow, client passive/slow.
+  Gateway aggr0 (after 12s wait):
+    trunk: trunkproto lacp
+        em1 lacp actor state activity,aggregation,sync
+        em1 lacp partner system pri 0x8000 mac fe:e1:ba:de:87:e5, key 0x32, port pri 0x8000 number 0x2
+        em1 lacp partner state aggregation,collecting
+        em1 port active
+        em2 lacp actor state activity,aggregation,sync
+        em2 lacp partner state aggregation
+        em2 port active
+        status: no carrier
+        inet 10.99.0.1 netmask 0xffffff00 broadcast 10.99.0.255
+  Client aggr0:
+    trunk: trunkproto lacp
+        em1 lacp actor state aggregation,sync,collecting
+        em1 lacp partner system pri 0x8000 mac fe:e1:ba:d3:9e:79, key 0x37, port pri 0x8000 number 0x2
+        em1 lacp partner state activity,aggregation,sync
+        em1 port active,collecting
+        em2 lacp actor state aggregation,sync
+        em2 lacp partner state activity,aggregation
+        em2 port active
+        status: no carrier
+        inet 10.99.0.2 netmask 0xffffff00 broadcast 10.99.0.255
+  No port reached active,collecting,distributing on either side (0 active
+  ports); aggr0 status no carrier. ping gw->cl and cl->gw: 0 received,
+  100.0% loss, pingrc=1 both. Manual follow-up with active/passive fast
+  timeout and with roles reversed (gateway passive, client active) also
+  stayed non-forwarding with partner state missing Synchronization and no
+  collecting+distributing; tcpdump showed actor LACPDUs with sync bit but
+  partner TLVs/ifconfig partner state still missing sync. This is an
+  OpenBSD 8.0 aggr(4) passive-mode behavior observed in this lab.
+
+passive/passive, lacptimeout slow: does not aggregate as expected
+  Both sides showed:
+    trunk: trunkproto lacp
+        em1 lacp actor state aggregation,sync
+        em1 lacp partner system pri 0x8000 mac fe:e1:ba:d4:29:71, key 0x38, ... (gateway)
+        em1 lacp partner state aggregation
+        em1 port active
+        em2 (same pattern)
+        status: no carrier
+        inet 10.99.0.1 (gw) / 10.99.0.2 (client) netmask 0xffffff00
+  Both sides exchanged LACP system/partner info, but neither entered
+  collecting,distributing; ports stayed "active" only, status no carrier.
+  Ping gw->cl and cl->gw: 2 transmitted, 0 received, 100.0% loss, pingrc=1.
+
+trunkproto lacp and trunkproto none checks
+------------------------------------------
+
+On both gateway and client:
+
+    # ifconfig trunk0 create
+    # ifconfig trunk0 trunkproto lacp
+    ifconfig: trunk0: SIOCSTRUNK: Protocol not supported
+    trunkproto lacp rc=1
+    # ifconfig trunk0
+    trunk0: flags=8802<BROADCAST,SIMPLEX,MULTICAST> mtu 1500
+        lladdr 00:00:00:00:00:00
+        trunk: trunkproto roundrobin
+        groups: trunk
+        media: Ethernet autoselect
+        status: no carrier
+
+trunkproto lacp is rejected by OpenBSD 8.0 trunk(4); the interface remains
+at its create default trunkproto roundrobin. LACP is configured with aggr(4).
+trunkproto none is accepted (rc=0) and shows "trunk: trunkproto none"; its
+ping failure is recorded above under trunk none.
+
+Final cleanup and VM state
+--------------------------
+
+After the full script run (final cleanup from the EXIT path plus manual check
+after the restarted-session interruption was cleaned):
+
+Gateway:
+    lag interfaces: none
+    em1 flags=8843<UP,BROADCAST,RUNNING,SIMPLEX,MULTICAST> mtu 1500,
+        lladdr 08:00:27:ea:a0:b3, status active,
+        inet 10.10.0.1 netmask 0xffffff00 broadcast 10.10.0.255
+    em2 flags=8843<...>, lladdr 08:00:27:ee:78:17, status active,
+        inet 10.20.0.1 netmask 0xffffff00 broadcast 10.20.0.255
+    hostname.em1 unchanged, hostname.em2 unchanged
+    default route inet: 192.168.100.1 em0; default route unchanged
+    tcpdump: none; dhcpleased: running
+
+Client:
+    lag interfaces: none
+    em1 flags=808843<UP,BROADCAST,RUNNING,SIMPLEX,MULTICAST,AUTOCONF4> mtu 1500,
+        lladdr 08:00:27:0d:98:e6, status active (no inet, original dhcp state)
+    em2 flags=8843<...>, lladdr 08:00:27:8d:15:57, status active,
+        inet 10.20.0.10 netmask 0xffffff00 broadcast 10.20.0.255
+    hostname.em1 unchanged, hostname.em2 unchanged
+    default route inet: none (unchanged)
+    tcpdump: none; dhcpleased: running
+
+VirtualBox final policy: nicpromisc2 and nicpromisc3 deny on both VMs
+(restored from allow-all). Baseline data-plane check after cleanup:
+    gateway -> client 10.20.0.10: 2 transmitted, 2 received, 0.0% loss, rc=0
+    client -> gateway 10.20.0.1: 2 transmitted, 2 received, 0.0% loss, rc=0
+Remote /tmp/opnrs-lag-raw state directory removed on both VMs.

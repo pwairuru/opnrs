@@ -1,0 +1,160 @@
+# Gateway OpenVPN server live tunnel test fixture.
+# The openvpn plugin is opt-in (not in Config::default plugins), so it is
+# listed explicitly here. The package itself is installed through the real
+# OPNrs plugin enable API before this fixture is applied.
+[[firewall.rules]]
+id = "live-ssh"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em0"
+family = "inet"
+protocol = "tcp"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "port", value = 22 } }
+state = "keep"
+log = true
+quick = true
+label = "live-ssh"
+description = "keep lab SSH reachable on em0"
+
+[[firewall.rules]]
+id = "live-out"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "em0"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "live-out"
+description = "allow outbound management traffic"
+
+[[firewall.rules]]
+id = "transit-in"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em3"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "transit-in"
+description = "allow OpenVPN UDP inbound on transit em3"
+
+[[firewall.rules]]
+id = "transit-out"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "em3"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "transit-out"
+description = "allow OpenVPN UDP outbound on transit em3"
+
+[[firewall.rules]]
+id = "tun3-in"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "tun3"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "tun3-in"
+description = "allow OpenVPN tunnel traffic inbound on tun3"
+
+[[firewall.rules]]
+id = "tun3-out"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "tun3"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "tun3-out"
+description = "allow OpenVPN tunnel traffic outbound on tun3"
+
+[plugins]
+enabled = [
+    "network",
+    "firewall",
+    "nat",
+    "dhcp",
+    "dns",
+    "rad",
+    "ntp",
+    "wireguard",
+    "routing",
+    "ipsec",
+    "relayd",
+    "npppd",
+    "nsd",
+    "inetd",
+    "ifstated",
+    "dhcpclient",
+    "dhcrelay",
+    "httpd",
+    "unwind",
+    "snmpd",
+    "lldpd",
+    "smtpd",
+    "proxies",
+    "ha",
+    "multiwan",
+    "shaper",
+    "acme",
+    "ddns",
+    "captiveportal",
+    "pflow",
+    "syslog",
+    "monitoring",
+    "aaa",
+    "backup",
+    "geoip",
+    "wireless",
+    "openvpn",
+]
+
+[openvpn]
+enabled = true
+
+[[openvpn.instances]]
+id = "vpn-lab-server"
+name = "labserver"
+description = "multi-VM lab OpenVPN server"
+enabled = true
+role = "server"
+proto = "udp"
+port = 1194
+dev = "tun3"
+server_network = "10.40.9.0/24"
+ca_path = "/etc/opnrs/openvpn-lab/pki/ca.crt"
+cert_path = "/etc/opnrs/openvpn-lab/pki/server.crt"
+key_path = "/etc/opnrs/openvpn-lab/pki/server.key"
+cipher = "AES-256-GCM"
+auth = "SHA256"
+client_to_client = false
+redirect_gateway = false
+push_routes = []
+push_dns = []
+keepalive_interval = 10
+keepalive_timeout = 120

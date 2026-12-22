@@ -1,0 +1,94 @@
+# Live full LDPD configuration: MD5 signatures, per-interface/targeted hello
+# timers, neighbor block and VPLS L2VPN with pseudowire.
+[[firewall.rules]]
+id = "live-ssh"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em0"
+family = "inet"
+protocol = "tcp"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "port", value = 22 } }
+state = "keep"
+log = true
+quick = true
+label = "live-ssh"
+description = "keep lab SSH reachable"
+
+[[firewall.rules]]
+id = "live-out"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "em0"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "live-out"
+description = "allow lab outbound traffic"
+
+[[network.interfaces]]
+name = "em0"
+description = "Live lab management/WAN - not reloaded by apply"
+enabled = true
+ipv4 = { mode = "static", address = "192.168.100.140", subnet_bits = 24 }
+ipv6 = { mode = "none" }
+
+[[network.interfaces]]
+name = "vether0"
+description = "OPNrs live LDP interface"
+enabled = true
+ipv4 = { mode = "static", address = "10.250.0.1", subnet_bits = 24 }
+ipv6 = { mode = "static", address = "fd10:250::1", prefix_len = 64 }
+
+[[network.mpls_interfaces]]
+id = "mpw-ldp"
+device = "mpw0"
+kind = "mpw"
+description = "VPLS pseudowire"
+enabled = true
+ipv4 = { mode = "none" }
+ipv6 = { mode = "none" }
+
+[ldp]
+enabled = true
+router_id = "10.250.0.1"
+transport_preference = "ipv4"
+ds_cisco_interop = true
+fib_update = true
+ipv4_enabled = true
+ipv4_interfaces = [{ name = "vether0", link_hello_holdtime = 9, link_hello_interval = 3 }]
+ipv4_targeted_neighbors = [{ address = "192.0.2.2", targeted_hello_holdtime = 90, targeted_hello_interval = 10 }]
+ipv4_explicit_null = true
+ipv4_gtsm_enable = true
+ipv4_keepalive = 120
+ipv4_targeted_hello_accept = true
+ipv4_transport_address = "10.250.0.1"
+ipv6_enabled = false
+
+[[ldp.tcp_md5sig]]
+action = "password"
+secret = "ldpsecret"
+prefix = "192.0.2.0/24"
+
+[[ldp.neighbors]]
+lsr_id = "192.0.2.2"
+keepalive = 90
+gtsm_enable = true
+gtsm_hops = 2
+
+[[ldp.neighbors.md5sig]]
+action = "password"
+secret = "nbrsecret"
+
+[[ldp.l2vpns]]
+name = "CUST_A"
+kind = "vpls"
+mtu = 1500
+pw_type = "ethernet-tagged"
+interfaces = []
+pseudowires = [{ interface = "mpw0", pw_id = 100, neighbor_id = "192.0.2.2", control_word = false, status_tlv = false }]

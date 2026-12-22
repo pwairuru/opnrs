@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Suricata IDS{% endblock %}
+{% block content %}
+<form method="post" action="/services/suricata/settings" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Suricata Settings</h2></div>
+  <div class="panel-body">
+    <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enable Suricata</span></label>
+    <p class="form-help">Suricata is an optional OpenBSD package. Enabling the Suricata plugin from System &gt; Plugins installs the package automatically.</p>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="suricata_mode">Mode</label>
+        <select class="form-control" id="suricata_mode" name="mode">
+          <option value="ids" selected>IDS (alert only)</option>
+        </select>
+        <div class="form-help">IPS inline blocking mode is not implemented and is intentionally hidden.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="suricata_update_interval">Rule update interval (hours)</label>
+        <input class="form-control mono" type="number" id="suricata_update_interval" name="update_interval_hours" value="{{ update_interval_hours }}" min="1" max="168" required>
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="suricata_interfaces">Capture interfaces</label>
+        <select class="form-control mono" id="suricata_interfaces" name="interfaces" multiple size="4">
+          {% for d in interface_options %}<option value="{{ d.name }}"{% if d.selected %} selected{% endif %}>{{ d.name }}</option>{% endfor %}
+        </select>
+        <div class="form-help">Select one or more configured interfaces (Ctrl/Cmd-click for multiple).</div>
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="suricata_home_net">HOME_NET (one CIDR per line)</label>
+        <textarea class="form-control mono" id="suricata_home_net" name="home_net" rows="4" placeholder="192.168.0.0/16&#10;10.0.0.0/8">{{ home_net }}</textarea>
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="suricata_external_net">EXTERNAL_NET (one CIDR, $HOME_NET or !$HOME_NET per line)</label>
+        <textarea class="form-control mono" id="suricata_external_net" name="external_net" rows="3" placeholder="!$HOME_NET">{{ external_net }}</textarea>
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="suricata_rule_files">Rule files (one file name per line)</label>
+        <textarea class="form-control mono" id="suricata_rule_files" name="rule_files" rows="3" placeholder="suricata.rules">{{ rule_files }}</textarea>
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="suricata_default_rule_path">Default rule path</label>
+        <input class="form-control mono" type="text" id="suricata_default_rule_path" name="default_rule_path" value="{{ default_rule_path }}" placeholder="/var/db/suricata/rules">
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-check"><input type="checkbox" name="eve_enabled" value="1"{% if eve_enabled %} checked{% endif %}><span>Enable EVE JSON logging</span></label>
+      </div>
+      <div class="form-group form-group-full" data-show-when="eve_enabled:checked">
+        <label class="form-label" for="suricata_eve_path">EVE log path</label>
+        <input class="form-control mono" type="text" id="suricata_eve_path" name="eve_path" value="{{ eve_path }}" placeholder="/var/log/opnrs/suricata/eve.json">
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="suricata_description">Description</label>
+        <input class="form-control" type="text" id="suricata_description" name="description" value="{{ description }}" maxlength="128">
+      </div>
+    </div>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save settings</button>
+  </div>
+</form>
+{% endblock %}

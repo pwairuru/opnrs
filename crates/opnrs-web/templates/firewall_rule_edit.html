@@ -1,0 +1,246 @@
+{% extends "base.html" %}
+{% block title %}{% if is_new %}Add Firewall Rule{% else %}Edit Firewall Rule{% endif %}{% endblock %}
+{% block content %}
+<form method="post" action="{% if is_new %}/firewall/rules/new{% else %}/firewall/rules/{{ id }}/edit{% endif %}" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">{% if is_new %}Add Firewall Rule{% else %}Edit Firewall Rule{% endif %}</h2></div>
+  <div class="panel-body">
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="action">Action</label>
+        <select class="form-control" id="action" name="action">
+          <option value="pass"{% if action.as_str() == "pass" %} selected{% endif %}>Pass</option>
+          <option value="block"{% if action.as_str() == "block" %} selected{% endif %}>Block</option>
+          <option value="reject"{% if action.as_str() == "reject" %} selected{% endif %}>Reject (block return)</option>
+          <option value="match"{% if action.as_str() == "match" %} selected{% endif %}>Match</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="direction">Direction</label>
+        <select class="form-control" id="direction" name="direction">
+          <option value="in"{% if direction.as_str() == "in" %} selected{% endif %}>In</option>
+          <option value="out"{% if direction.as_str() == "out" %} selected{% endif %}>Out</option>
+          <option value="any"{% if direction.as_str() == "any" %} selected{% endif %}>Any</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="interface">Interface</label>
+        <select class="form-control mono" id="interface" name="interface">
+          <option value="">None (use routing domain)</option>
+          {% for d in interface_options %}<option value="{{ d.name }}"{% if d.selected %} selected{% endif %}>{{ d.name }}</option>{% endfor %}
+        </select>
+        <div class="form-help">Required unless a routing domain is set. Cannot be combined with rdomain.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="rdomain">Routing domain (optional, 0-255)</label>
+        <input class="form-control mono" type="number" id="rdomain" name="rdomain" min="0" max="255" value="{{ rdomain }}" placeholder="0">
+        <div class="form-help">Renders <span class="mono">on rdomain N</span> instead of <span class="mono">on interface</span>. Leave the interface empty when using this.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="rtable">Routing table rtable (optional, 0-255)</label>
+        <input class="form-control mono" type="number" id="rtable" name="rtable" min="0" max="255" value="{{ rtable }}" placeholder="0">
+        <div class="form-help">Renders the pf <span class="mono">rtable N</span> filter option to look up inbound packets in table N.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="family">Address family</label>
+        <select class="form-control" id="family" name="family">
+          <option value="any"{% if family.as_str() == "any" %} selected{% endif %}>Any</option>
+          <option value="inet"{% if family.as_str() == "inet" %} selected{% endif %}>IPv4 (inet)</option>
+          <option value="inet6"{% if family.as_str() == "inet6" %} selected{% endif %}>IPv6 (inet6)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="protocol">Protocol</label>
+        <select class="form-control" id="protocol" name="protocol">
+          <option value="any"{% if protocol.as_str() == "any" %} selected{% endif %}>Any</option>
+          <option value="tcp"{% if protocol.as_str() == "tcp" %} selected{% endif %}>TCP</option>
+          <option value="udp"{% if protocol.as_str() == "udp" %} selected{% endif %}>UDP</option>
+          <option value="tcp_udp"{% if protocol.as_str() == "tcp_udp" %} selected{% endif %}>TCP/UDP</option>
+          <option value="icmp"{% if protocol.as_str() == "icmp" %} selected{% endif %}>ICMP</option>
+          <option value="icmp6"{% if protocol.as_str() == "icmp6" %} selected{% endif %}>ICMPv6</option>
+          <option value="gre"{% if protocol.as_str() == "gre" %} selected{% endif %}>GRE</option>
+          <option value="esp"{% if protocol.as_str() == "esp" %} selected{% endif %}>ESP</option>
+          <option value="ah"{% if protocol.as_str() == "ah" %} selected{% endif %}>AH</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="state">State</label>
+        <select class="form-control" id="state" name="state">
+          <option value="keep"{% if state.as_str() == "keep" %} selected{% endif %}>Keep state</option>
+          <option value="modulate"{% if state.as_str() == "modulate" %} selected{% endif %}>Modulate state</option>
+          <option value="synproxy"{% if state.as_str() == "synproxy" %} selected{% endif %}>Synproxy state</option>
+          <option value="none"{% if state.as_str() == "none" %} selected{% endif %}>No state (required for block/reject/match)</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-grid">
+      {% include "partials/endpoint_src.html" %}
+      {% include "partials/endpoint_dst.html" %}
+    </div>
+    <div class="form-grid">
+      <div class="form-group" data-show-when="protocol:icmp,icmp6" data-disable-when-hidden>
+        <label class="form-label" for="icmp_type">ICMP type (optional)</label>
+        <input class="form-control mono" type="text" id="icmp_type" name="icmp_type" value="{{ icmp_type }}" placeholder="echoreq">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="schedule">Schedule (optional)</label>
+        <select class="form-control" id="schedule" name="schedule">
+          <option value="">None</option>
+          {% for s in schedules %}<option value="{{ s }}"{% if s.as_str() == schedule.as_str() %} selected{% endif %}>{{ s }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="label">Label (optional)</label>
+        <input class="form-control" type="text" id="label" name="label" value="{{ label }}" maxlength="63">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="description">Description</label>
+        <input class="form-control" type="text" id="description" name="description" value="{{ description }}" maxlength="256">
+      </div>
+    </div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="gateway">Gateway or group (route-to, optional)</label>
+        <select class="form-control" id="gateway" name="gateway">
+          <option value="">None</option>
+          {% for g in gateways %}<option value="{{ g }}"{% if g.as_str() == gateway.as_str() %} selected{% endif %}>{{ g }}</option>{% endfor %}
+        </select>
+        <div class="form-help">Route matching packets through the selected gateway or multi-WAN group.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="reply_to">Reply-to gateway (optional)</label>
+        <select class="form-control" id="reply_to" name="reply_to">
+          <option value="">None</option>
+          {% for g in gateways %}<option value="{{ g }}"{% if g.as_str() == reply_to.as_str() %} selected{% endif %}>{{ g }}</option>{% endfor %}
+        </select>
+        <div class="form-help">Cannot be combined with route-to gateway.</div>
+      </div>
+      <div class="form-group" data-show-when="action:pass && !state:none" data-disable-when-hidden>
+        <label class="form-label" for="state_limiter">State limiter (optional)</label>
+        <select class="form-control" id="state_limiter" name="state_limiter">
+          <option value="">None</option>
+          {% for l in state_limiters %}<option value="{{ l }}"{% if l.as_str() == state_limiter.as_str() %} selected{% endif %}>{{ l }}</option>{% endfor %}
+        </select>
+        <div class="form-help">Only applies to pass rules. Define limiters under Traffic Shaping.</div>
+      </div>
+      <div class="form-group" data-show-when="action:pass && !state:none" data-disable-when-hidden>
+        <label class="form-label" for="source_limiter">Source limiter (optional)</label>
+        <select class="form-control" id="source_limiter" name="source_limiter">
+          <option value="">None</option>
+          {% for l in source_limiters %}<option value="{{ l }}"{% if l.as_str() == source_limiter.as_str() %} selected{% endif %}>{{ l }}</option>{% endfor %}
+        </select>
+        <div class="form-help">Only applies to pass rules. Define limiters under Traffic Shaping.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="shaper_class">Traffic shaping class (optional)</label>
+        <select class="form-control" id="shaper_class" name="shaper_class">
+          <option value="">None</option>
+          {% for c in shaper_classes %}<option value="{{ c }}"{% if c.as_str() == shaper_class.as_str() %} selected{% endif %}>{{ c }}</option>{% endfor %}
+        </select>
+        <div class="form-help">Applies the class priority and delay unless overridden below. Define classes under Traffic Shaping.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="queue">Egress queue (optional)</label>
+        <select class="form-control" id="queue" name="queue">
+          <option value="">None</option>
+          {% for q in shaper_queues %}<option value="{{ q }}"{% if q.as_str() == queue.as_str() %} selected{% endif %}>{{ q }}</option>{% endfor %}
+        </select>
+        <div class="form-help">Applies <span class="mono">set queue</span> to matching packets. Define queues and policies under Traffic Shaping.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="delay_ms">Packet delay in ms (optional)</label>
+        <input class="form-control mono" type="number" id="delay_ms" name="delay_ms" min="0" max="65535" value="{{ delay_ms }}" placeholder="0">
+        <div class="form-help">0 to 65535 milliseconds.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="prio">Priority (optional)</label>
+        <input class="form-control mono" type="number" id="prio" name="prio" min="0" max="7" value="{{ prio }}" placeholder="0-7">
+        <div class="form-help">Queueing priority 0 (lowest) to 7 (highest).</div>
+      </div>
+    </div>
+    <fieldset class="form-fieldset" data-show-when="protocol:tcp" data-disable-when-hidden>
+      <legend>TCP flags (only with protocol TCP)</legend>
+      <label class="form-check"><input type="checkbox" name="use_flags" value="1"{% if use_flags %} checked{% endif %}><span>Match specific TCP flags</span></label>
+      <div class="form-grid" data-show-when="use_flags:checked" data-disable-when-hidden>
+        <div class="form-group">
+          <label class="form-label" for="flags_set">Flags set</label>
+          <select class="form-control mono" id="flags_set" name="flags_set" multiple size="6">
+            {% for f in flags_set_options %}<option value="{{ f.letter }}"{% if f.selected %} selected{% endif %}>{{ f.label }}</option>{% endfor %}
+          </select>
+          <div class="form-help">Select one or more flags (Ctrl/Cmd-click). Example: S (SYN).</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="flags_keep">Flags keep</label>
+          <select class="form-control mono" id="flags_keep" name="flags_keep" multiple size="6">
+            {% for f in flags_keep_options %}<option value="{{ f.letter }}"{% if f.selected %} selected{% endif %}>{{ f.label }}</option>{% endfor %}
+          </select>
+          <div class="form-help">Flags preserved in the state entry. Typical value: SA.</div>
+        </div>
+      </div>
+    </fieldset>
+    <fieldset class="form-fieldset" data-show-when="action:pass && !state:none" data-disable-when-hidden>
+      <legend>DDoS protection and connection limits</legend>
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label" for="max_src_states">Max source states</label>
+          <input class="form-control mono" type="number" id="max_src_states" name="max_src_states" min="1" value="{{ max_src_states }}">
+          <div class="form-help">Renders <span class="mono">max-src-states N</span>.</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="max_src_nodes">Max source nodes</label>
+          <input class="form-control mono" type="number" id="max_src_nodes" name="max_src_nodes" min="1" value="{{ max_src_nodes }}">
+          <div class="form-help">Renders <span class="mono">max-src-nodes N</span>.</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="max_src_conn">Max connections per source</label>
+          <input class="form-control mono" type="number" id="max_src_conn" name="max_src_conn" min="1" value="{{ max_src_conn }}">
+          <div class="form-help">Renders <span class="mono">max-src-conn N</span>.</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="max_src_conn_rate_count">Connection rate count</label>
+          <input class="form-control mono" type="number" id="max_src_conn_rate_count" name="max_src_conn_rate_count" min="1" value="{{ max_src_conn_rate_count }}">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="max_src_conn_rate_seconds">Connection rate seconds</label>
+          <input class="form-control mono" type="number" id="max_src_conn_rate_seconds" name="max_src_conn_rate_seconds" min="1" value="{{ max_src_conn_rate_seconds }}">
+          <div class="form-help">Set both count and seconds to render <span class="mono">max-src-conn-rate C/S</span>.</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="source_track">Source tracking</label>
+          <select class="form-control" id="source_track" name="source_track">
+            <option value=""{% if source_track.as_str() == "" %} selected{% endif %}>None</option>
+            <option value="rule"{% if source_track.as_str() == "rule" %} selected{% endif %}>Per rule</option>
+            <option value="global"{% if source_track.as_str() == "global" %} selected{% endif %}>Global</option>
+          </select>
+          <div class="form-help">Global tracking cannot be combined with max-src-conn, max-src-conn-rate or max-src-nodes.</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="overload_table">Overload table</label>
+          <input class="form-control mono" type="text" id="overload_table" name="overload_table" value="{{ overload_table }}" maxlength="32" placeholder="ddos_overloaded">
+          <div class="form-help">Table names must start with a letter and use letters, digits or underscore.</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="overload_flush">Overload flush</label>
+          <select class="form-control" id="overload_flush" name="overload_flush">
+            <option value=""{% if overload_flush.as_str() == "" %} selected{% endif %}>None</option>
+            <option value="flush"{% if overload_flush.as_str() == "flush" %} selected{% endif %}>Flush</option>
+            <option value="global"{% if overload_flush.as_str() == "global" %} selected{% endif %}>Flush global</option>
+          </select>
+        </div>
+      </div>
+      <label class="form-check"><input type="checkbox" name="no_sync" value="1"{% if no_sync %} checked{% endif %}><span>No state sync (no-sync)</span></label>
+      <p class="form-help">Limits apply to pass rules with state tracking. Overload tables are created automatically with <span class="mono">persist</span> and a block rule for the table is placed immediately before the first rule that references it; earlier rules such as an SSH guard keep matching first. An overload table requires max-src-conn or max-src-conn-rate.</p>
+    </fieldset>
+    <div class="form-check-row">
+      <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enabled</span></label>
+      <label class="form-check"><input type="checkbox" name="log" value="1"{% if log %} checked{% endif %}><span>Log packets</span></label>
+      <label class="form-check"><input type="checkbox" name="quick" value="1"{% if quick %} checked{% endif %}><span>Quick (stop on match)</span></label>
+      <label class="form-check"><input type="checkbox" name="pflow" value="1"{% if pflow %} checked{% endif %}><span>pflow accounting</span></label>
+    </div>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">{% if is_new %}Create rule{% else %}Save changes{% endif %}</button>
+    <a class="btn btn-default" href="/firewall/rules">Cancel</a>
+  </div>
+</form>
+{% endblock %}

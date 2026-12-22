@@ -1,0 +1,297 @@
+{% extends "base.html" %}
+{% block title %}Monitoring{% endblock %}
+{% block page_actions %}
+<a class="btn btn-default" href="/metrics">Prometheus endpoint (/metrics)</a>
+{% endblock %}
+{% block content %}
+<div class="charts-grid">
+  <section class="panel chart-card">
+    <div class="panel-heading">
+      <h2 class="panel-title">PF State Table (opnrs_pf_states, last 1h)</h2>
+      <span class="chart-legend"><span class="legend-item">Latest <span class="mono">{{ pf_chart.latest_label }}</span></span></span>
+    </div>
+    <div class="panel-body">
+      {% if pf_chart.has_data %}
+      <svg class="chart-svg" viewBox="0 0 600 160" preserveAspectRatio="none" role="img" aria-label="PF state table metric chart">
+        <line class="chart-grid-line" x1="0" y1="10" x2="600" y2="10"/>
+        <line class="chart-grid-line" x1="0" y1="80" x2="600" y2="80"/>
+        <line class="chart-axis" x1="0" y1="150" x2="600" y2="150"/>
+        <polyline class="chart-line pf" points="{{ pf_chart.points }}" data-chart-line="pf"/>
+      </svg>
+      <div class="chart-meta"><span>Peak <span class="mono">{{ pf_chart.max_label }}</span></span><span>{{ pf_chart.sample_label }}</span></div>
+      {% else %}
+      <div class="empty-state chart-empty">No <span class="mono">opnrs_pf_states</span> samples recorded in the last hour.</div>
+      {% endif %}
+    </div>
+  </section>
+  <section class="panel chart-card">
+    <div class="panel-heading">
+      <h2 class="panel-title">Load Average (opnrs_load1, last 1h)</h2>
+      <span class="chart-legend"><span class="legend-item">Latest <span class="mono">{{ load_chart.latest_label }}</span></span></span>
+    </div>
+    <div class="panel-body">
+      {% if load_chart.has_data %}
+      <svg class="chart-svg" viewBox="0 0 600 160" preserveAspectRatio="none" role="img" aria-label="Load average metric chart">
+        <line class="chart-grid-line" x1="0" y1="10" x2="600" y2="10"/>
+        <line class="chart-grid-line" x1="0" y1="80" x2="600" y2="80"/>
+        <line class="chart-axis" x1="0" y1="150" x2="600" y2="150"/>
+        <polyline class="chart-line rx" points="{{ load_chart.points }}" data-chart-line="load"/>
+      </svg>
+      <div class="chart-meta"><span>Peak <span class="mono">{{ load_chart.max_label }}</span></span><span>{{ load_chart.sample_label }}</span></div>
+      {% else %}
+      <div class="empty-state chart-empty">No <span class="mono">opnrs_load1</span> samples recorded in the last hour.</div>
+      {% endif %}
+    </div>
+  </section>
+</div>
+
+<form method="post" action="/status/monitoring/settings" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Monitoring Settings</h2></div>
+  <div class="panel-body">
+    <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enable monitoring and alert evaluation</span></label>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="mon_sample_interval">Sample interval (seconds)</label>
+        <input class="form-control mono" type="number" id="mon_sample_interval" name="sample_interval_secs" value="{{ sample_interval_secs }}" min="1" max="3600" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="mon_retention">Retention (days)</label>
+        <input class="form-control mono" type="number" id="mon_retention" name="retention_days" value="{{ retention_days }}" min="1" max="365" required>
+      </div>
+      <div class="form-group">
+        <label class="form-check"><input type="checkbox" name="prometheus_enabled" value="1"{% if prometheus_enabled %} checked{% endif %}><span>Enable Prometheus endpoint</span></label>
+        <label class="form-check"><input type="checkbox" name="prometheus_public" value="1"{% if prometheus_public %} checked{% endif %}><span>Public Prometheus endpoint (no bearer token)</span></label>
+      </div>
+      <div class="form-group" data-show-when="prometheus_enabled:checked && !prometheus_public:checked">
+        <label class="form-label" for="mon_prometheus_token">Prometheus bearer token {% if prometheus_token_set %}<span class="badge badge-info">set</span> <span class="mono muted">[redacted]</span>{% endif %}</label>
+        <input class="form-control mono" type="password" id="mon_prometheus_token" name="prometheus_token" autocomplete="new-password" spellcheck="false" placeholder="{% if prometheus_token_set %}Leave blank to keep stored token{% else %}Optional bearer token{% endif %}">
+      </div>
+      <div class="form-group" data-show-when="prometheus_enabled:checked && !prometheus_public:checked">
+        <label class="form-label" for="mon_clear_token">&nbsp;</label>
+        <label class="form-check"><input type="checkbox" id="mon_clear_token" name="clear_prometheus_token" value="1"><span>Clear stored Prometheus token</span></label>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="mon_smtp_host">SMTP host (optional)</label>
+        <input class="form-control mono" id="mon_smtp_host" name="smtp_host" value="{{ smtp_host }}" placeholder="smtp.example.test">
+      </div>
+      <div class="form-group" data-show-when="smtp_host:*">
+        <label class="form-label" for="mon_smtp_port">SMTP port</label>
+        <input class="form-control mono" type="number" id="mon_smtp_port" name="smtp_port" value="{{ smtp_port }}" min="1" max="65535">
+      </div>
+      <div class="form-group" data-show-when="smtp_host:*">
+        <label class="form-label" for="mon_smtp_username">SMTP username (optional)</label>
+        <input class="form-control" id="mon_smtp_username" name="smtp_username" value="{{ smtp_username }}" autocomplete="off">
+      </div>
+      <div class="form-group" data-show-when="smtp_host:*">
+        <label class="form-label" for="mon_smtp_password">SMTP password {% if smtp_password_set %}<span class="badge badge-info">set</span> <span class="mono muted">[redacted]</span>{% endif %}</label>
+        <input class="form-control" type="password" id="mon_smtp_password" name="smtp_password" autocomplete="new-password" spellcheck="false" placeholder="{% if smtp_password_set %}Leave blank to keep stored password{% else %}SMTP AUTH password{% endif %}">
+      </div>
+      <div class="form-group" data-show-when="smtp_host:*">
+        <label class="form-label" for="mon_smtp_from">From address</label>
+        <input class="form-control mono" id="mon_smtp_from" name="smtp_from" value="{{ smtp_from }}" placeholder="monitor@example.test">
+      </div>
+      <div class="form-group form-group-full" data-show-when="smtp_host:*">
+        <label class="form-label" for="mon_smtp_to">To addresses (one per line or comma-separated)</label>
+        <textarea class="form-control mono" id="mon_smtp_to" name="smtp_to" rows="2" placeholder="ops@example.test">{{ smtp_to }}</textarea>
+      </div>
+    </div>
+    <p class="form-help">SMTP password and Prometheus token are stored as secrets and never rendered. Leave the secret fields blank to keep the stored values.</p>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save settings</button>
+  </div>
+</form>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Webhooks</h2></div>
+  <div class="panel-body flush">
+    {% if webhooks.len() == 0 %}
+    <div class="empty-state">No webhooks configured.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Name</th><th>URL</th><th>Status</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for w in webhooks %}
+      <tr>
+        <td>{{ w.name }}</td>
+        <td class="mono">{{ w.url }}</td>
+        <td>{% if w.enabled %}<span class="badge badge-success">enabled</span>{% else %}<span class="badge badge-muted">disabled</span>{% endif %}</td>
+        <td class="table-actions">
+          <form method="post" action="/status/monitoring/webhooks/{{ w.id }}/delete" class="inline-form js-confirm" data-confirm="Delete webhook {{ w.name }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  <div class="panel-body">
+    <h3 class="sub-title">Add webhook</h3>
+    <form method="post" action="/status/monitoring/webhooks" class="form-grid">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <div class="form-group">
+        <label class="form-label" for="mon_webhook_name">Name</label>
+        <input class="form-control" id="mon_webhook_name" name="name" required placeholder="ops-chat">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="mon_webhook_url">URL</label>
+        <input class="form-control mono" type="url" id="mon_webhook_url" name="url" required placeholder="https://hooks.example.test/alert">
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-check"><input type="checkbox" name="enabled" value="1" checked><span>Enabled</span></label>
+      </div>
+      <div class="form-group form-group-full">
+        <button type="submit" class="btn btn-default">Add webhook</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Alert Rules</h2></div>
+  <div class="panel-body flush">
+    {% if alert_rules.len() == 0 %}
+    <div class="empty-state">No alert rules configured.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Name</th><th>Metric</th><th>Threshold</th><th>Duration</th><th>Severity</th><th>Webhooks</th><th>Emails</th><th>Status</th><th>Description</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for r in alert_rules %}
+      <tr>
+        <td>{{ r.name }}</td>
+        <td class="mono">{{ r.metric }}</td>
+        <td class="mono">{{ r.threshold }}</td>
+        <td class="mono">{{ r.duration_secs }}s</td>
+        <td><span class="badge badge-info">{{ r.severity }}</span></td>
+        <td class="mono">{{ r.webhooks }}</td>
+        <td class="mono">{{ r.emails }}</td>
+        <td>{% if r.enabled %}<span class="badge badge-success">enabled</span>{% else %}<span class="badge badge-muted">disabled</span>{% endif %}</td>
+        <td>{{ r.description }}</td>
+        <td class="table-actions">
+          <form method="post" action="/status/monitoring/rules/{{ r.id }}/delete" class="inline-form js-confirm" data-confirm="Delete alert rule {{ r.name }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  <div class="panel-body">
+    <h3 class="sub-title">Add alert rule</h3>
+    <form method="post" action="/status/monitoring/rules" class="form-grid">
+      <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+      <div class="form-group">
+        <label class="form-label" for="mon_rule_name">Name</label>
+        <input class="form-control" id="mon_rule_name" name="name" required placeholder="High PF states">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="mon_rule_metric">Metric</label>
+        <select class="form-control" id="mon_rule_metric" name="metric">
+          <option value="pf_states_high">pf_states_high</option>
+          <option value="load1_high">load1_high</option>
+          <option value="disk_usage_percent_high">disk_usage_percent_high</option>
+          <option value="interface_down">interface_down</option>
+          <option value="service_down">service_down</option>
+          <option value="config_dirty">config_dirty</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="mon_rule_threshold">Threshold</label>
+        <input class="form-control mono" type="number" step="any" id="mon_rule_threshold" name="threshold" required placeholder="50000">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="mon_rule_duration">Duration (seconds)</label>
+        <input class="form-control mono" type="number" id="mon_rule_duration" name="duration_secs" value="60" min="1" max="86400">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="mon_rule_severity">Severity</label>
+        <select class="form-control" id="mon_rule_severity" name="severity">
+          <option value="info">info</option>
+          <option value="warning">warning</option>
+          <option value="critical">critical</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="mon_rule_webhooks">Webhook IDs or names (comma-separated)</label>
+        <input class="form-control mono" id="mon_rule_webhooks" name="webhooks" placeholder="ops-chat">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="mon_rule_emails">Email recipients (comma-separated or one per line)</label>
+        <textarea class="form-control mono" id="mon_rule_emails" name="emails" rows="2" placeholder="ops@example.test"></textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="mon_rule_description">Description</label>
+        <input class="form-control" id="mon_rule_description" name="description">
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-check"><input type="checkbox" name="enabled" value="1" checked><span>Enabled</span></label>
+      </div>
+      <div class="form-group form-group-full">
+        <button type="submit" class="btn btn-default">Add alert rule</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-heading">
+    <h2 class="panel-title">Recent Alert Events</h2>
+    <span class="badge badge-info">{{ active_alerts }} active</span>
+  </div>
+  <div class="panel-body flush">
+    {% if events.len() == 0 %}
+    <div class="empty-state">No alert events recorded.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Rule</th><th>Metric</th><th>Target</th><th>Severity</th><th>Value</th><th>Threshold</th><th>Started</th><th>Resolved</th><th>Message</th></tr></thead>
+      <tbody>
+      {% for e in events %}
+      <tr>
+        <td>{{ e.rule_name }}</td>
+        <td class="mono">{{ e.metric }}</td>
+        <td class="mono">{{ e.target }}</td>
+        <td><span class="badge badge-info">{{ e.severity }}</span></td>
+        <td class="mono">{{ e.value }}</td>
+        <td class="mono">{{ e.threshold }}</td>
+        <td class="mono">{{ e.started }}</td>
+        <td>{% if e.resolution_open %}<span class="badge badge-warning">active</span>{% else %}<span class="mono">{{ e.resolved }}</span>{% endif %}</td>
+        <td>{{ e.message }}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+</div>
+
+<form method="post" action="/status/monitoring/test-notify" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Test Notification</h2></div>
+  <div class="panel-body">
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="mon_test_webhook">Webhook (optional)</label>
+        <select class="form-control" id="mon_test_webhook" name="webhook_id">
+          <option value="">(none)</option>
+          {% for w in webhooks %}{% if w.enabled %}<option value="{{ w.id }}">{{ w.name }}</option>{% endif %}{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="mon_test_email">Email recipient (optional)</label>
+        <input class="form-control mono" type="email" id="mon_test_email" name="email" placeholder="ops@example.test">
+      </div>
+    </div>
+    <p class="form-help">Sends a test notification through the selected webhook and/or the configured SMTP server.</p>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-default">Send test notification</button>
+  </div>
+</form>
+{% endblock %}

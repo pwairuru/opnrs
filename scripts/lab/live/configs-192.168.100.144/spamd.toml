@@ -1,0 +1,61 @@
+# Live spamd greylist fixture: local blacklist file, sync key, PF diversion.
+# Baseline guard rules included in every fixture: preserve SSH on the lab LAN
+# and allow outbound traffic; OPNrs appends the implicit default-deny last.
+[[firewall.rules]]
+id = "live-ssh"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em0"
+family = "inet"
+protocol = "tcp"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "port", value = 22 } }
+state = "keep"
+log = true
+quick = true
+label = "live-ssh"
+description = "keep lab SSH reachable"
+
+[[firewall.rules]]
+id = "live-out"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "em0"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "live-out"
+description = "allow lab outbound traffic"
+
+[spamd]
+enabled = true
+mode = "greylist"
+error_code = "450"
+max_connections = 200
+bind_address = "127.0.0.1"
+port = 18025
+banner_hostname = "spamd.live.example"
+banner_version = "OPNrs-Spamd-Live"
+passtime_minutes = 25
+greyexp_hours = 4
+whiteexp_hours = 864
+grey_stutter_seconds = 0
+char_delay_seconds = 0
+allowed_domains = ["example.test"]
+all_order = ["liveblack"]
+pf_interfaces = ["vether0"]
+pf_smtp_port = 25
+sync_key = "LiveSpamdSyncKey-2026"
+spamlogd_enabled = false
+
+[[spamd.lists]]
+name = "liveblack"
+capability = "black"
+message = "554 5.7.1 Blacklisted by OPNrs live spamd test"
+method = "file"
+source = "/tmp/opnrs-spamd-list/blacklist.txt"

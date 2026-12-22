@@ -1,0 +1,66 @@
+# Captive portal with LDAP authentication against a live ldapd over LDAPS.
+[[firewall.rules]]
+id = "live-ssh"
+enabled = true
+action = "pass"
+direction = "in"
+interface = "em0"
+family = "inet"
+protocol = "tcp"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "port", value = 22 } }
+state = "keep"
+log = true
+quick = true
+label = "live-ssh"
+description = "keep lab SSH reachable"
+
+[[firewall.rules]]
+id = "live-out"
+enabled = true
+action = "pass"
+direction = "out"
+interface = "em0"
+family = "any"
+protocol = "any"
+source = { address = { type = "any" }, port = { type = "any" } }
+destination = { address = { type = "any" }, port = { type = "any" } }
+state = "keep"
+quick = true
+label = "live-out"
+description = "allow lab outbound traffic"
+
+[[network.interfaces]]
+name = "em0"
+description = "Live lab management/WAN, not reloaded by apply"
+enabled = true
+ipv4 = { mode = "static", address = "192.168.100.140", subnet_bits = 24 }
+ipv6 = { mode = "none" }
+
+[[network.interfaces]]
+name = "vether0"
+description = "OPNrs live test interface 0"
+enabled = true
+ipv4 = { mode = "static", address = "10.250.0.1", subnet_bits = 24 }
+ipv6 = { mode = "none" }
+
+[captiveportal]
+enabled = true
+interfaces = ["vether0"]
+portal_port = 18088
+title = "Live LDAP Portal"
+welcome_text = "Live LDAP captive portal"
+session_timeout_secs = 3600
+idle_timeout_secs = 600
+auth_methods = ["ldap"]
+
+[captiveportal.ldap]
+enabled = true
+url = "ldaps://127.0.0.1:1636"
+base_dn = "ou=users,dc=lab,dc=example"
+user_filter = "(uid={username})"
+group_attribute = "memberOf"
+timeout_secs = 5
+tls_ca_path = "/tmp/opnrs-ldap/ca.crt"
+verify_tls = true
+description = "live ldapd test directory"

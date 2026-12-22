@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}Link Aggregation (LACP){% endblock %}
+{% block page_actions %}
+<a class="btn btn-default" href="/interfaces/trunks">Trunks</a>
+<a class="btn btn-default" href="/interfaces/assignments">Interfaces</a>
+{% endblock %}
+{% block content %}
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Link Aggregation (LACP)</h2></div>
+  <div class="panel-body">
+    <p>OpenBSD <span class="mono">aggr(4)</span> interfaces provide IEEE 802.1AX link aggregation with LACP. Add physical interfaces as members, choose <span class="mono">active</span> or <span class="mono">passive</span> LACP mode, and choose the <span class="mono">slow</span> or <span class="mono">fast</span> LACP timeout.</p>
+    <p>LACP is not supported on <span class="mono">trunk(4)</span> on OpenBSD 7.9 and later. Use <span class="mono">aggr(4)</span> for LACP bundles and keep <span class="mono">trunk(4)</span> for failover, loadbalance, roundrobin, broadcast or none.</p>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Aggregation Interfaces</h2></div>
+  <div class="panel-body flush">
+    {% if rows.len() == 0 %}
+    <div class="empty-state">No link aggregation interfaces configured.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Device</th><th>Members</th><th>LACP mode</th><th>LACP timeout</th><th>Addresses</th><th>Rdomain</th><th>MTU</th><th>Status</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for a in rows %}
+      <tr>
+        <td class="mono"><strong>{{ a.device }}</strong>{% if !a.description.is_empty() %}<div class="form-help">{{ a.description }}</div>{% endif %}</td>
+        <td class="mono">{{ a.members }}</td>
+        <td class="mono">{{ a.lacpmode }}</td>
+        <td class="mono">{{ a.lacptimeout }}</td>
+        <td class="mono">{{ a.address }}</td>
+        <td class="mono">{{ a.rdomain }}</td>
+        <td class="mono">{{ a.mtu }}</td>
+        <td>{% if a.enabled %}<span class="badge badge-success">enabled</span>{% else %}<span class="badge badge-muted">disabled</span>{% endif %}</td>
+        <td class="table-actions">
+          <a class="btn btn-default btn-xs" href="{{ a.edit_url }}">Edit</a>
+          <form method="post" action="{{ a.delete_url }}" class="inline-form js-confirm" data-confirm="Delete aggr interface {{ a.device }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+</div>
+
+<form method="post" action="{{ form_action }}" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">{{ form_title }}</h2></div>
+  <div class="panel-body">
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="aggr_device">Aggregation device</label>
+        <input class="form-control mono" type="text" id="aggr_device" name="device" value="{{ device }}" required placeholder="aggr0" maxlength="15" pattern="aggr[0-9]+">
+        <div class="form-help">Must match <span class="mono">aggr&lt;digits&gt;</span>, for example <span class="mono">aggr0</span>.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="aggr_description">Description</label>
+        <input class="form-control" type="text" id="aggr_description" name="description" value="{{ description }}" maxlength="128" placeholder="Core uplink bundle">
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="aggr_members">Member interfaces</label>
+        <select class="form-control mono" id="aggr_members" name="members" multiple size="6" required>
+          {% for m in member_options %}<option value="{{ m.name }}"{% if m.selected %} selected{% endif %}>{{ m.name }}</option>{% endfor %}
+        </select>
+        <div class="form-help">Select at least one physical interface (Ctrl/Cmd-click). Configured interfaces: {{ candidates.join(", ") }}</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="aggr_lacpmode">LACP mode</label>
+        <select class="form-control" id="aggr_lacpmode" name="lacpmode">
+          <option value="active"{% if lacpmode.as_str() == "active" %} selected{% endif %}>active</option>
+          <option value="passive"{% if lacpmode.as_str() == "passive" %} selected{% endif %}>passive</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="aggr_lacptimeout">LACP timeout</label>
+        <select class="form-control" id="aggr_lacptimeout" name="lacptimeout">
+          <option value="slow"{% if lacptimeout.as_str() == "slow" %} selected{% endif %}>slow</option>
+          <option value="fast"{% if lacptimeout.as_str() == "fast" %} selected{% endif %}>fast</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="aggr_rdomain">Routing domain</label>
+        <select class="form-control" id="aggr_rdomain" name="rdomain">
+          <option value=""{% if rdomain.is_empty() || rdomain.as_str() == "0" %} selected{% endif %}>Default routing domain (0)</option>
+          {% for r in rdomains %}<option value="{{ r.id }}"{% if r.selected %} selected{% endif %}>{{ r.id }} - {{ r.name }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="form-grid">
+      {% include "partials/ip_fields.html" %}
+    </div>
+    <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enabled</span></label>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">{% if is_edit %}Save changes{% else %}Add aggregation interface{% endif %}</button>
+    {% if is_edit %}<a class="btn btn-default" href="/interfaces/aggr">Cancel</a>{% endif %}
+  </div>
+</form>
+{% endblock %}

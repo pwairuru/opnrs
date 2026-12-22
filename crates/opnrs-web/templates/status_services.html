@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Services{% endblock %}
+{% block content %}
+{% if errors.len() > 0 %}
+<div class="alert alert-warning" role="alert">Some status commands failed ({{ errors.len() }}).</div>
+{% endif %}
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">pf(4) Status</h2></div>
+  <div class="panel-body">
+    <dl class="kv">
+      <dt>Packet filter</dt><dd>{{ pf_status }}</dd>
+      <dt>Current state entries</dt><dd>{{ pf_entries }}</dd>
+    </dl>
+  </div>
+</div>
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Services</h2></div>
+  <div class="panel-body">
+    {% if services.len() == 0 %}
+    <div class="empty-state">No managed or enabled rc.d services reported.</div>
+    {% else %}
+    <div class="table-responsive">
+      <table class="table table-striped">
+        <thead>
+          <tr><th>Service</th><th>State</th><th>Enabled</th><th>Managed by</th><th>Flags</th><th>Actions</th></tr>
+        </thead>
+        <tbody>
+          {% for s in services %}
+          <tr>
+            <td><code>{{ s.name }}</code></td>
+            <td>
+              {% if let Some(r) = s.running %}
+                {% if r %}<span class="badge badge-success">running</span>{% else %}<span class="badge badge-warning">stopped</span>{% endif %}
+              {% else %}
+                <span class="badge badge-info">unknown</span>
+              {% endif %}
+            </td>
+            <td>{% if s.enabled %}<span class="badge badge-success">enabled</span>{% else %}<span class="badge badge-info">disabled</span>{% endif %}</td>
+            <td>{% if s.managed %}{{ s.plugins.join(", ") }}{% else %}<span class="text-muted">system</span>{% endif %}</td>
+            <td><code>{{ s.flags.join(" ") }}</code></td>
+            <td>
+              {% if can_write %}
+              <form method="post" action="/status/services/{{ s.name }}/start" class="inline-form">
+                <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+                <button type="submit" class="btn btn-xs btn-primary">Start</button>
+              </form>
+              <form method="post" action="/status/services/{{ s.name }}/stop" class="inline-form js-confirm" data-confirm="Stop service {{ s.name }}?">
+                <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+                <button type="submit" class="btn btn-xs btn-warning">Stop</button>
+              </form>
+              <form method="post" action="/status/services/{{ s.name }}/restart" class="inline-form js-confirm" data-confirm="Restart service {{ s.name }}?">
+                <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+                <button type="submit" class="btn btn-xs btn-default">Restart</button>
+              </form>
+              {% else %}
+              <span class="text-muted">read-only</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+  </div>
+</div>
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Enabled rc.d Services</h2></div>
+  <div class="panel-body">
+    <div class="pill-list">
+      {% for s in enabled_services %}<span class="badge badge-info">{{ s }}</span>{% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

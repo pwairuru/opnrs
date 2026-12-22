@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}FTP Server{% endblock %}
+{% block content %}
+<form method="post" action="/services/ftpd/settings" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">FTP Server Settings</h2></div>
+  <div class="panel-body">
+    <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enable OpenBSD ftpd(8) FTP server</span></label>
+    <label class="form-check"><input type="checkbox" name="confirm_anonymous" value="1"{% if confirm_anonymous %} checked{% endif %}><span>Confirm anonymous FTP access is intended</span></label>
+    <p class="form-help"><strong>Security warning:</strong> FTP is cleartext with no FTPS or TLS support, so credentials and transfers are visible on the network. The server is disabled by default, enabling anonymous logins requires this explicit confirmation (or disable anonymous logins with <span class="mono">no_anonymous</span>), and a passive port range also sets the <span class="mono">net.inet.tcp</span> sysctl port range and the <span class="mono">ftpd</span> PF anchor. Allowed networks control which clients receive PF rules for port 21 and the passive range.</p>
+    <div class="form-grid">
+      <div class="form-group form-group-full">
+        <label class="form-check"><input type="checkbox" name="standalone" value="1"{% if standalone %} checked{% endif %}><span>Run as standalone rc.d daemon (-D)</span></label>
+        <label class="form-check"><input type="checkbox" name="ipv4_only" value="1"{% if ipv4_only %} checked{% endif %}><span>Force IPv4 only (-4)</span></label>
+        <label class="form-check"><input type="checkbox" name="ipv6_only" value="1"{% if ipv6_only %} checked{% endif %}><span>Force IPv6 only (-6)</span></label>
+        <label class="form-check"><input type="checkbox" name="anonymous_only" value="1"{% if anonymous_only %} checked{% endif %}><span>Anonymous logins only (-A)</span></label>
+        <label class="form-check"><input type="checkbox" name="no_anonymous" value="1"{% if no_anonymous %} checked{% endif %}><span>Disable anonymous logins (-n)</span></label>
+        <label class="form-check"><input type="checkbox" name="debug" value="1"{% if debug %} checked{% endif %}><span>Log debugging information to syslog (-d)</span></label>
+        <label class="form-check"><input type="checkbox" name="multihomed" value="1"{% if multihomed %} checked{% endif %}><span>Use per-address directories for multihomed hosts (-M)</span></label>
+        <label class="form-check"><input type="checkbox" name="permit_port" value="1"{% if permit_port %} checked{% endif %}><span>Allow reserved ports and foreign addresses in PORT (-P)</span></label>
+        <label class="form-check"><input type="checkbox" name="log_anonymous_downloads" value="1"{% if log_anonymous_downloads %} checked{% endif %}><span>Log anonymous downloads to /var/log/ftpd (-S)</span></label>
+        <label class="form-check"><input type="checkbox" name="log_utmp" value="1"{% if log_utmp %} checked{% endif %}><span>Log session logins to utmp (-U)</span></label>
+        <label class="form-check"><input type="checkbox" name="no_wtmp" value="1"{% if no_wtmp %} checked{% endif %}><span>Do not write wtmp records (-W)</span></label>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ftpd-log-sessions">Session logging level (-l)</label>
+        <input class="form-control mono" type="number" id="ftpd-log-sessions" name="log_sessions" value="{{ log_sessions }}" min="0" max="2">
+        <div class="form-help">0, 1, or 2. Two logs file operations as well as sessions.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ftpd-min-uid">Minimum UID (-m)</label>
+        <input class="form-control mono" type="number" id="ftpd-min-uid" name="min_uid" value="{{ min_uid }}" min="0">
+        <div class="form-help">Reject accounts below this UID. Default 1000.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ftpd-max-timeout">Maximum timeout in seconds (-T)</label>
+        <input class="form-control mono" type="number" id="ftpd-max-timeout" name="max_timeout_secs" value="{{ max_timeout_secs }}" min="1">
+        <div class="form-help">Upper bound for client-requested timeouts. Default 7200.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ftpd-idle-timeout">Inactivity timeout in seconds (-t)</label>
+        <input class="form-control mono" type="number" id="ftpd-idle-timeout" name="idle_timeout_secs" value="{{ idle_timeout_secs }}" min="1">
+        <div class="form-help">Inactivity timeout. Default 900 and must not exceed the maximum timeout.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ftpd-umask">Forced umask (octal, optional)</label>
+        <input class="form-control mono" id="ftpd-umask" name="umask" value="{{ umask }}" placeholder="022">
+        <div class="form-help">Octal mask for -u, for example 022 or 0022. Leave blank to keep the system default.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ftpd-anonymous-root">Anonymous root directory</label>
+        <input class="form-control mono" id="ftpd-anonymous-root" name="anonymous_root" value="{{ anonymous_root }}" placeholder="/var/ftp">
+        <div class="form-help">Absolute path to the anonymous FTP root (~ftp home).</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ftpd-passive-first">Passive port range first (optional)</label>
+        <input class="form-control mono" type="number" id="ftpd-passive-first" name="passive_port_first" value="{{ passive_port_first }}" min="1024" max="65535">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ftpd-passive-last">Passive port range last (optional)</label>
+        <input class="form-control mono" type="number" id="ftpd-passive-last" name="passive_port_last" value="{{ passive_port_last }}" min="1024" max="65535">
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="ftpd-allowed-networks">Allowed client networks (one CIDR per line)</label>
+        <textarea class="form-control mono" id="ftpd-allowed-networks" name="allowed_networks" rows="3" placeholder="192.168.0.0/24">{{ allowed_networks }}</textarea>
+        <div class="form-help">Networks permitted to reach port 21 and the passive port range in the managed PF anchor.</div>
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="ftpd-description">Description</label>
+        <input class="form-control" type="text" id="ftpd-description" name="description" value="{{ description }}" maxlength="128">
+      </div>
+      <div class="form-group form-group-full">
+        <p class="form-help">Rendered flags preview: <span class="mono">ftpd {{ flags_preview }}</span></p>
+        {% if !standalone %}
+        <p class="form-help">inetd.conf entry preview: <span class="mono">{{ inetd_preview }}</span></p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save settings</button>
+  </div>
+</form>
+{% endblock %}

@@ -1,0 +1,16 @@
+[test_ipsec_ikev2_live] copying /run/media/wairuru/filos/projects/opnrs/scripts/lab/multi-vpn to /tmp/opnrs-multi-vpn.e0f67e560138c96d on gateway and peer
+[multi-vpn:gw] backup snapshot saved in /tmp/opnrs-multi-vpn-state/backup
+[multi-vpn:peer] backup snapshot saved in /tmp/opnrs-multi-vpn-peer-state/backup
+iked(ok)
+[multi-vpn:peer] started service iked with flags '-f /tmp/opnrs-multi-vpn-peer/iked.conf'
+PASS: test_ipsec_ikev2_live: peer service iked is running
+[multi-vpn:gw] opnrsd apply (ipsec_ikev2.toml) succeeded
+PASS: test_ipsec_ikev2_live: gateway service iked is running
+PASS: test_ipsec_ikev2_live: gateway ikectl show sa reports an established IKEv2 SA
+PASS: test_ipsec_ikev2_live: gateway kernel SAD has an ESP security association
+PASS: test_ipsec_ikev2_live: peer kernel SAD has an ESP security association
+PASS: test_ipsec_ikev2_live: gateway pings peer loopback 10.31.0.2 through IKEv2 tunnel
+PASS: test_ipsec_ikev2_live: peer pings gateway 10.30.0.1 from 10.31.0.2 through IKEv2 tunnel
+PASS: test_ipsec_ikev2_live: IKEv2 IPsec live SA and tunnel ping complete
+[multi-vpn:peer] original system state restored
+[multi-vpn:gw] original system state restored

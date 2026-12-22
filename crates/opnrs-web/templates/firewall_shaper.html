@@ -1,0 +1,440 @@
+{% extends "base.html" %}
+{% block title %}Traffic Shaping{% endblock %}
+{% block content %}
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Traffic Shaping Classes</h2></div>
+  <div class="panel-body flush">
+    {% if class_rows.len() == 0 %}
+    <div class="empty-state">No traffic shaping classes defined.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Name</th><th>Priority</th><th>Delay (ms)</th><th>Description</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for c in class_rows %}
+      <tr>
+        <td class="mono"><strong>{{ c.name }}</strong></td>
+        <td class="mono">{{ c.priority }}</td>
+        <td class="mono">{% if c.delay_ms.is_empty() %}<span class="muted">&mdash;</span>{% else %}{{ c.delay_ms }}{% endif %}</td>
+        <td>{{ c.description }}</td>
+        <td class="table-actions">
+          <form method="post" action="/firewall/shaper/classes/{{ c.name }}/delete" class="inline-form js-confirm" data-confirm="Delete traffic shaping class {{ c.name }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  <div class="panel-body">
+    <p class="form-help">Classes bundle a packet priority (0 lowest to 7 highest) and optional delay that firewall rules can reference. Bandwidth shaping uses native OpenBSD 8.0 pf <span class="mono">queue</span> definitions instead of ALTQ. Define queues and shaping policies below.</p>
+  </div>
+</div>
+
+<form method="post" action="/firewall/shaper/classes" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Add Traffic Shaping Class</h2></div>
+  <div class="panel-body">
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="class_name">Name</label>
+        <input class="form-control mono" type="text" id="class_name" name="name" required maxlength="31" pattern="[A-Za-z][A-Za-z0-9_-]{0,30}" placeholder="interactive">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="class_priority">Priority (0&ndash;7)</label>
+        <input class="form-control mono" type="number" id="class_priority" name="priority" min="0" max="7" value="4" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="class_delay">Delay in ms (optional)</label>
+        <input class="form-control mono" type="number" id="class_delay" name="delay_ms" min="0" max="65535">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="class_description">Description</label>
+        <input class="form-control" type="text" id="class_description" name="description" maxlength="128">
+      </div>
+    </div>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Add class</button>
+  </div>
+</form>
+<form method="post" action="/firewall/shaper/settings" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Traffic Shaping and Limiters</h2></div>
+  <div class="panel-body">
+    <label class="form-check"><input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}><span>Enable state and source limiter definitions</span></label>
+    <p class="form-help">State limiters cap the total number of states for pass rules that reference them. Source limiters cap states per source address. Deleting a limiter that is still referenced by a firewall rule is rejected.</p>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Save settings</button>
+  </div>
+</form>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">State Limiters</h2></div>
+  <div class="panel-body flush">
+    {% if state_rows.len() == 0 %}
+    <div class="empty-state">No state limiters defined.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Name</th><th>ID</th><th>State limit</th><th>Rate</th><th>Description</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for l in state_rows %}
+      <tr>
+        <td class="mono"><strong>{{ l.name }}</strong></td>
+        <td class="mono">{{ l.id }}</td>
+        <td class="mono">{{ l.limit }}</td>
+        <td class="mono">{{ l.rate }}</td>
+        <td>{{ l.description }}</td>
+        <td class="table-actions">
+          <form method="post" action="/firewall/shaper/state_limiters/{{ l.name }}/delete" class="inline-form js-confirm" data-confirm="Delete state limiter {{ l.name }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+</div>
+
+<form method="post" action="/firewall/shaper/state_limiters" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Add State Limiter</h2></div>
+  <div class="panel-body">
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="state_name">Name</label>
+        <input class="form-control mono" type="text" id="state_name" name="name" required maxlength="31" pattern="[A-Za-z][A-Za-z0-9_-]{0,30}" placeholder="web_limit">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="state_id">Limiter ID (1&ndash;255)</label>
+        <input class="form-control mono" type="number" id="state_id" name="id" min="1" max="255" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="state_limit">Maximum states</label>
+        <input class="form-control mono" type="number" id="state_limit" name="limit" min="1" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="state_description">Description</label>
+        <input class="form-control" type="text" id="state_description" name="description" maxlength="128">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="state_rate_count">Rate count (optional)</label>
+        <input class="form-control mono" type="number" id="state_rate_count" name="rate_count" min="1" placeholder="connections">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="state_rate_seconds">Rate seconds (optional)</label>
+        <input class="form-control mono" type="number" id="state_rate_seconds" name="rate_seconds" min="1" placeholder="seconds">
+        <div class="form-help">Set both rate fields to limit new state creations per interval.</div>
+      </div>
+    </div>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Add state limiter</button>
+  </div>
+</form>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Source Limiters</h2></div>
+  <div class="panel-body flush">
+    {% if source_rows.len() == 0 %}
+    <div class="empty-state">No source limiters defined.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Name</th><th>ID</th><th>Entries</th><th>States per entry</th><th>Rate</th><th>IPv4 mask</th><th>IPv6 mask</th><th>Description</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for l in source_rows %}
+      <tr>
+        <td class="mono"><strong>{{ l.name }}</strong></td>
+        <td class="mono">{{ l.id }}</td>
+        <td class="mono">{{ l.entries }}</td>
+        <td class="mono">{{ l.limit }}</td>
+        <td class="mono">{{ l.rate }}</td>
+        <td class="mono">{{ l.inet_mask }}</td>
+        <td class="mono">{{ l.inet6_mask }}</td>
+        <td>{{ l.description }}</td>
+        <td class="table-actions">
+          <form method="post" action="/firewall/shaper/source_limiters/{{ l.name }}/delete" class="inline-form js-confirm" data-confirm="Delete source limiter {{ l.name }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+</div>
+
+<form method="post" action="/firewall/shaper/source_limiters" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Add Source Limiter</h2></div>
+  <div class="panel-body">
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="source_name">Name</label>
+        <input class="form-control mono" type="text" id="source_name" name="name" required maxlength="31" pattern="[A-Za-z][A-Za-z0-9_-]{0,30}" placeholder="per_host">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="source_id">Limiter ID (1&ndash;255)</label>
+        <input class="form-control mono" type="number" id="source_id" name="id" min="1" max="255" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="source_entries">Maximum source entries</label>
+        <input class="form-control mono" type="number" id="source_entries" name="entries" min="1" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="source_limit">States per entry</label>
+        <input class="form-control mono" type="number" id="source_limit" name="limit" min="1" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="source_rate_count">Rate count (optional)</label>
+        <input class="form-control mono" type="number" id="source_rate_count" name="rate_count" min="1">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="source_rate_seconds">Rate seconds (optional)</label>
+        <input class="form-control mono" type="number" id="source_rate_seconds" name="rate_seconds" min="1">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="source_inet_mask">IPv4 source mask (optional)</label>
+        <input class="form-control mono" type="number" id="source_inet_mask" name="inet_mask" min="1" max="32" placeholder="24">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="source_inet6_mask">IPv6 source mask (optional)</label>
+        <input class="form-control mono" type="number" id="source_inet6_mask" name="inet6_mask" min="1" max="128" placeholder="64">
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="source_description">Description</label>
+        <input class="form-control" type="text" id="source_description" name="description" maxlength="128">
+      </div>
+    </div>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Add source limiter</button>
+  </div>
+</form>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Bandwidth Queues</h2></div>
+  <div class="panel-body">
+    <p class="form-help">Native OpenBSD pf <span class="mono">queue</span> definitions provide egress-only bandwidth shaping without ALTQ. A root queue needs an interface and no parent. A child queue needs a parent and no interface. Each interface with queues must have exactly one default leaf queue. Bandwidth values are in kbit/s. Enable traffic shaping above to render queue definitions and rule queue references.</p>
+  </div>
+  <div class="panel-body flush">
+    {% if queue_rows.len() == 0 %}
+    <div class="empty-state">No bandwidth queues defined.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Name</th><th>Interface / Parent</th><th>Bandwidth (kbit/s)</th><th>Min / Max (kbit/s)</th><th>Burst</th><th>Flows / Qlimit</th><th>Default</th><th>Description</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for q in queue_rows %}
+      <tr>
+        <td class="mono"><strong>{{ q.name }}</strong></td>
+        <td class="mono">{% if q.parent.is_empty() %}{{ q.interface }}{% else %}parent {{ q.parent }}{% endif %}</td>
+        <td class="mono">{{ q.bandwidth_kbit }}</td>
+        <td class="mono">{% if q.min_kbit.is_empty() && q.max_kbit.is_empty() %}<span class="muted">&mdash;</span>{% else %}{{ q.min_kbit }} / {{ q.max_kbit }}{% endif %}</td>
+        <td class="mono">{% if q.burst.is_empty() %}<span class="muted">&mdash;</span>{% else %}{{ q.burst }}{% endif %}</td>
+        <td class="mono">{% if q.flows.is_empty() && q.qlimit.is_empty() %}<span class="muted">&mdash;</span>{% else %}{{ q.flows }} / {{ q.qlimit }}{% endif %}</td>
+        <td>{% if q.default %}<span class="badge badge-success">default</span>{% else %}<span class="muted">&mdash;</span>{% endif %}</td>
+        <td>{{ q.description }}</td>
+        <td class="table-actions">
+          <form method="post" action="/firewall/shaper/queues/{{ q.name }}/delete" class="inline-form js-confirm" data-confirm="Delete bandwidth queue {{ q.name }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+</div>
+
+<form method="post" action="/firewall/shaper/queues" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Add Bandwidth Queue</h2></div>
+  <div class="panel-body">
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="queue_name">Name</label>
+        <input class="form-control mono" type="text" id="queue_name" name="name" required maxlength="31" pattern="[A-Za-z][A-Za-z0-9_-]{0,30}" placeholder="lan_down">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="queue_interface">Interface (root queues)</label>
+        <input class="form-control mono" type="text" id="queue_interface" name="interface" placeholder="em0">
+        <div class="form-help">Required for root queues. Leave empty for child queues.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="queue_parent">Parent queue (child queues, optional)</label>
+        <input class="form-control mono" type="text" id="queue_parent" name="parent" placeholder="lan_down">
+        <div class="form-help">Set for child queues; leave empty for root queues.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="queue_bandwidth">Bandwidth (kbit/s)</label>
+        <input class="form-control mono" type="number" id="queue_bandwidth" name="bandwidth_kbit" min="1" required placeholder="100000">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="queue_min">Minimum bandwidth (kbit/s, optional)</label>
+        <input class="form-control mono" type="number" id="queue_min" name="min_kbit" min="1">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="queue_max">Maximum bandwidth (kbit/s, optional)</label>
+        <input class="form-control mono" type="number" id="queue_max" name="max_kbit" min="1">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="queue_burst_kbit">Burst size (kbit/s, optional)</label>
+        <input class="form-control mono" type="number" id="queue_burst_kbit" name="burst_kbit" min="1">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="queue_burst_ms">Burst duration (ms, optional)</label>
+        <input class="form-control mono" type="number" id="queue_burst_ms" name="burst_ms" min="1" max="60000">
+        <div class="form-help">Burst size and burst duration must both be set.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="queue_flows">Flow limit (optional)</label>
+        <input class="form-control mono" type="number" id="queue_flows" name="flows" min="1" max="65535">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="queue_qlimit">Queue packet limit (optional)</label>
+        <input class="form-control mono" type="number" id="queue_qlimit" name="qlimit" min="1" max="1000000">
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-check"><input type="checkbox" name="default" value="1"><span>Default queue for this interface (must be a leaf queue)</span></label>
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="queue_description">Description</label>
+        <input class="form-control" type="text" id="queue_description" name="description" maxlength="128">
+      </div>
+    </div>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Add queue</button>
+  </div>
+</form>
+
+<div class="panel">
+  <div class="panel-heading"><h2 class="panel-title">Shaping Policies</h2></div>
+  <div class="panel-body">
+    <p class="form-help">A shaping policy generates a queue named <span class="mono">pol_&lt;name&gt;</span> and egress <span class="mono">match out ... set queue</span> rules from the selected sources. Non-Overall policies require at least one source address or CIDR. Priority and delay are metadata only. Sources are IPv4 or IPv6 addresses or CIDRs, one per line.</p>
+  </div>
+  <div class="panel-body flush">
+    {% if policy_rows.len() == 0 %}
+    <div class="empty-state">No shaping policies defined.</div>
+    {% else %}
+    <table class="table table-striped">
+      <thead><tr><th>Name</th><th>Queue</th><th>Scope</th><th>Target</th><th>Sources</th><th>Interface / Parent</th><th>Bandwidth (kbit/s)</th><th>Min / Max (kbit/s)</th><th>Burst</th><th>Priority / Delay</th><th>Status</th><th>Description</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      {% for p in policy_rows %}
+      <tr>
+        <td class="mono"><strong>{{ p.name }}</strong></td>
+        <td class="mono">{{ p.queue_name }}</td>
+        <td>{{ p.scope }}</td>
+        <td>{{ p.target }}</td>
+        <td class="mono">{% if p.sources.is_empty() %}<span class="muted">&mdash;</span>{% else %}{{ p.sources }}{% endif %}</td>
+        <td class="mono">{% if p.parent.is_empty() %}{{ p.interface }}{% else %}parent {{ p.parent }}{% endif %}</td>
+        <td class="mono">{{ p.bandwidth_kbit }}</td>
+        <td class="mono">{% if p.min_kbit.is_empty() && p.max_kbit.is_empty() %}<span class="muted">&mdash;</span>{% else %}{{ p.min_kbit }} / {{ p.max_kbit }}{% endif %}</td>
+        <td class="mono">{% if p.burst.is_empty() %}<span class="muted">&mdash;</span>{% else %}{{ p.burst }}{% endif %}</td>
+        <td class="mono">{% if p.priority.is_empty() && p.delay_ms.is_empty() %}<span class="muted">&mdash;</span>{% else %}{{ p.priority }} / {{ p.delay_ms }} ms{% endif %}</td>
+        <td>{% if p.enabled %}<span class="badge badge-success">enabled</span>{% else %}<span class="badge badge-muted">disabled</span>{% endif %}</td>
+        <td>{{ p.description }}</td>
+        <td class="table-actions">
+          <form method="post" action="/firewall/shaper/policies/{{ p.name }}/delete" class="inline-form js-confirm" data-confirm="Delete shaping policy {{ p.name }}?">
+            <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+</div>
+
+<form method="post" action="/firewall/shaper/policies" class="panel">
+  <input type="hidden" name="_csrf" value="{{ common.csrf_token }}">
+  <div class="panel-heading"><h2 class="panel-title">Add Shaping Policy</h2></div>
+  <div class="panel-body">
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="policy_name">Name</label>
+        <input class="form-control mono" type="text" id="policy_name" name="name" required maxlength="27" pattern="[A-Za-z][A-Za-z0-9_-]{0,26}" placeholder="guest_limit">
+        <div class="form-help">Generated queue is <span class="mono">pol_&lt;name&gt;</span>.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="policy_scope">Scope</label>
+        <select class="form-control" id="policy_scope" name="scope">
+          <option value="overall">Overall</option>
+          <option value="group">Group</option>
+          <option value="user">User</option>
+          <option value="device">Device</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="policy_target">Target (optional)</label>
+        <input class="form-control" type="text" id="policy_target" name="target" maxlength="128" placeholder="guest group or device label">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="policy_interface">Interface</label>
+        <input class="form-control mono" type="text" id="policy_interface" name="interface" required placeholder="em0">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="policy_parent">Parent queue (optional)</label>
+        <input class="form-control mono" type="text" id="policy_parent" name="parent" placeholder="lan_down">
+        <div class="form-help">Must match the parent queue interface.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="policy_bandwidth">Bandwidth (kbit/s)</label>
+        <input class="form-control mono" type="number" id="policy_bandwidth" name="bandwidth_kbit" min="1" required placeholder="20000">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="policy_min">Minimum bandwidth (kbit/s, optional)</label>
+        <input class="form-control mono" type="number" id="policy_min" name="min_kbit" min="1">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="policy_max">Maximum bandwidth (kbit/s, optional)</label>
+        <input class="form-control mono" type="number" id="policy_max" name="max_kbit" min="1">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="policy_burst_kbit">Burst size (kbit/s, optional)</label>
+        <input class="form-control mono" type="number" id="policy_burst_kbit" name="burst_kbit" min="1">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="policy_burst_ms">Burst duration (ms, optional)</label>
+        <input class="form-control mono" type="number" id="policy_burst_ms" name="burst_ms" min="1" max="60000">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="policy_priority">Priority (0&ndash;7, optional)</label>
+        <input class="form-control mono" type="number" id="policy_priority" name="priority" min="0" max="7">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="policy_delay">Delay in ms (optional)</label>
+        <input class="form-control mono" type="number" id="policy_delay" name="delay_ms" min="0" max="65535">
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="policy_sources">Sources (IPv4 or IPv6 addresses or CIDRs, one per line)</label>
+        <textarea class="form-control mono" id="policy_sources" name="sources" rows="2" placeholder="192.168.1.0/24"></textarea>
+        <div class="form-help">Required for Group, User and Device scopes. Leave empty for Overall to match any source.</div>
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label" for="policy_description">Description</label>
+        <input class="form-control" type="text" id="policy_description" name="description" maxlength="128">
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-check"><input type="checkbox" name="enabled" value="1" checked><span>Enabled</span></label>
+      </div>
+    </div>
+  </div>
+  <div class="panel-footer form-actions">
+    <button type="submit" class="btn btn-primary">Add policy</button>
+  </div>
+</form>
+
+{% endblock %}
