@@ -36,7 +36,7 @@ OpenBSD 8.0 VM:
 - `table <name> persist`
 - `block in quick ... from <table>`
 
-Important verified corrections and constraints:
+Verified corrections and constraints:
 
 - `set limit src-states N` is rejected by OpenBSD 8.0 pfctl ("unable to set
   limit src-states"). Remove `limit_src_states` from the model, renderer, UI
@@ -166,7 +166,7 @@ New Firewall page `/firewall/ddos` titled "DDoS Protection" (separate module
   /firewall/ddos/tables/{name}/flush`, CSRF, write role, audit
   `firewall.table.flush`) and per-entry delete button (`POST
   /firewall/ddos/tables/{name}/entries/delete`, CSRF, write role, audit
-  `firewall.table.delete`). Shows a helpful empty state when no rule uses
+  `firewall.table.delete`). Shows an empty-state message when no rule uses
   overload tables.
 - Protected/rate-limited rules table with limits summary and edit links.
 - Navigation entry "DDoS Protection" under Firewall in the firewall plugin

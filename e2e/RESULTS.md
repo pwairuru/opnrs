@@ -1,11 +1,11 @@
 # Playwright E2E results
 
-Mode: **headless** Chromium (`headless: true`), `workers: 1`, server `opnrsd serve --simulate --no-sandbox`
+Mode: headless Chromium (`headless: true`), `workers: 1`, server `opnrsd serve --simulate --no-sandbox`
 on `127.0.0.1:18080` with a fresh `/tmp/opnrs-e2e-root` per spec file
 (`webServer.reuseExistingServer: false`; Playwright starts and stops the server for each run).
 Run all specs with `./scripts/run-all.sh` so every spec file gets a fresh server and root.
 
-Latest recorded run (2026-12-17, `bash scripts/run-all.sh`): **60 passed, 0 failed** across 13 spec files.
+Latest recorded run (2026-12-17, `bash scripts/run-all.sh`): 60 passed, 0 failed across 13 spec files.
 Raw log: [`last-run.txt`](last-run.txt).
 
 | Spec | Tests | Result | Time |
@@ -27,28 +27,40 @@ Raw log: [`last-run.txt`](last-run.txt).
 
 ## Coverage summary
 
-- **Auth** (`01`): login/logout, invalid credentials, lockout UI, protected redirects, cookie flags, CSRF, password policy.
-- **Dashboard & visual** (`02`): widgets, SVG charts after sampler ticks, dark theme, mobile drawer, screenshots.
-- **System** (`03`): settings/theme, user CRUD + last-admin, API tokens, 39-plugin list with dependency validation, backup export/revisions/import/rollback, audit, password change.
-- **Network & firewall** (`04`): interfaces, VLANs, trunks, gateways, routes, aliases, schedules, rules CRUD/toggle/reorder, pf settings, NAT port-forward/outbound.
-- **Services/VPN/routing** (`05`): DHCP, Unbound DNS, RAD, NTP, WireGuard secret redaction, BGP/OSPF (with IPv4/IPv6 OSPF family support in UI).
-- **Ops & security** (`06`): diagnostics, status, apply artifacts, stored XSS/template escaping, CSRF, viewer RBAC, API smoke, unauthenticated rejections.
-- **New network daemons, secrets & plugin visibility** (`08`): all 8 new pages (`/services/{dhcpclient,dhcrelay,httpd,unwind,snmpd,lldpd,smtpd,proxies}`) with chrome/forms; DHCP client/relay, HTTP/unwind/lldpd, SNMPv3/OID/secret non-disclosure and redaction, SMTP/proxy forms with validation errors; disabling HTTP plugin hides sidebar/page/form/API (404) until re-enabled; disabling firewall after all dependent native plugins hides dashboard widget/action, menu section, UI and API routes; core status pages still work; re-enable restores everything. `acceptDialogs` helper made idempotent.
-- **Additional daemons & service control** (`07`): all new daemon pages (`/vpn/ipsec`, `/vpn/npppd`, `/services/{relayd,nsd,inetd,ifstated}`, `/routing/{rip,eigrp,ldp,dvmrp,mrouted}`) render with chrome/forms, OSPF IPv6 family selector, IPsec PSK and NPPPD password never rendered back in HTML, `/status/services` Start/Stop/Restart forms and `/api/v1/services/{name}/{action}` with CSRF.
-- **Firewall visibility** (`09`): `/firewall/log`, `/firewall/states`, `/firewall/tables`, `/firewall/neighbors`, activity API and packet capture validation (injection rejected), live simulated data and SVG charts.
-- **AAA, TOTP, encrypted backups and power actions** (`10`): TOTP enrollment and login through UI/API (password-only rejected once enabled), LDAP/RADIUS AAA settings with redacted secrets preserved across saves, encrypted backup export/decrypt-import and restore, power actions UI/API.
-- **Native network and firewall parity** (`11`): virtual IPs, PPPoE and GIF/GRE/VXLAN tunnels round trip; multi-WAN gateway groups with failover/weighted pools; HA CARP/pfsync settings; traffic shaping limiters/delay/priority; NAT settings (reflection, 1:1/NPTv6, outbound modes); firewall rule pflow/reply-to/gateway/delay/prio/limiter fields.
-- **Native services parity** (`12`): ACME authorities/domains/settings; DDNS services with secret redaction and settings; captive portal settings, vouchers, public `/portal` click-through session and admin kick; pflow; remote syslog; monitoring settings, JSONL sampler/Prometheus `/metrics`, webhooks and alert rules; DNS TLS/DNS64/DHCP-lease registration/blocklists and DNS security subscription form; DHCP advanced domain-search/next-server/boot-file/TFTP fields; IPsec certificate/mobile/EAP-RADIUS fields with secret redaction.
-- **Parity expansion** (`14`): Squid proxy settings, Suricata IDS/IPS settings, OpenVPN instance creation, GeoIP settings and country alias creation, wireless hostap AP with PSK redaction, traffic shaping classes, DNS security subscription add, package manager and firmware updater pages, and plugin toggle package install/remove through the UI.
+Auth (`01`) covers login/logout, invalid credentials, lockout UI, protected redirects, cookie flags, CSRF and password policy.
+
+Dashboard & visual (`02`) covers widgets, SVG charts after sampler ticks, dark theme, mobile drawer and screenshots.
+
+System (`03`) covers settings/theme, user CRUD + last-admin, API tokens, 39-plugin list with dependency validation, backup export/revisions/import/rollback, audit and password change.
+
+Network & firewall (`04`) covers interfaces, VLANs, trunks, gateways, routes, aliases, schedules, rules CRUD/toggle/reorder, pf settings and NAT port-forward/outbound.
+
+Services/VPN/routing (`05`) covers DHCP, Unbound DNS, RAD, NTP, WireGuard secret redaction and BGP/OSPF (with IPv4/IPv6 OSPF family support in UI).
+
+Ops & security (`06`) covers diagnostics, status, apply artifacts, stored XSS/template escaping, CSRF, viewer RBAC, API smoke and unauthenticated rejections.
+
+New network daemons, secrets & plugin visibility (`08`) covers all 8 new pages (`/services/{dhcpclient,dhcrelay,httpd,unwind,snmpd,lldpd,smtpd,proxies}`) with chrome/forms; DHCP client/relay, HTTP/unwind/lldpd, SNMPv3/OID/secret non-disclosure and redaction, SMTP/proxy forms with validation errors; disabling HTTP plugin hides sidebar/page/form/API (404) until re-enabled; disabling firewall after all dependent native plugins hides dashboard widget/action, menu section, UI and API routes; core status pages still work; re-enable restores everything. The `acceptDialogs` helper is idempotent.
+
+Additional daemons & service control (`07`) covers all new daemon pages (`/vpn/ipsec`, `/vpn/npppd`, `/services/{relayd,nsd,inetd,ifstated}`, `/routing/{rip,eigrp,ldp,dvmrp,mrouted}`) with chrome/forms, the OSPF IPv6 family selector, IPsec PSK and NPPPD password never rendered back in HTML, and `/status/services` Start/Stop/Restart forms and `/api/v1/services/{name}/{action}` with CSRF.
+
+Firewall visibility (`09`) covers `/firewall/log`, `/firewall/states`, `/firewall/tables`, `/firewall/neighbors`, activity API and packet capture validation (injection rejected), live simulated data and SVG charts.
+
+AAA, TOTP, encrypted backups and power actions (`10`) covers TOTP enrollment and login through UI/API (password-only rejected once enabled), LDAP/RADIUS AAA settings with redacted secrets preserved across saves, encrypted backup export/decrypt-import and restore, and power actions UI/API.
+
+Native network and firewall parity (`11`) covers virtual IPs, PPPoE and GIF/GRE/VXLAN tunnels round trip; multi-WAN gateway groups with failover/weighted pools; HA CARP/pfsync settings; traffic shaping limiters/delay/priority; NAT settings (reflection, 1:1/NPTv6, outbound modes); and firewall rule pflow/reply-to/gateway/delay/prio/limiter fields.
+
+Native services parity (`12`) covers ACME authorities/domains/settings; DDNS services with secret redaction and settings; captive portal settings, vouchers, public `/portal` click-through session and admin kick; pflow; remote syslog; monitoring settings, JSONL sampler/Prometheus `/metrics`, webhooks and alert rules; DNS TLS/DNS64/DHCP-lease registration/blocklists and DNS security subscription form; DHCP advanced domain-search/next-server/boot-file/TFTP fields; and IPsec certificate/mobile/EAP-RADIUS fields with secret redaction.
+
+Parity expansion (`14`) covers Squid proxy settings, Suricata IDS/IPS settings, OpenVPN instance creation, GeoIP settings and country alias creation, wireless hostap AP with PSK redaction, traffic shaping classes, DNS security subscription add, package manager and firmware updater pages, and plugin toggle package install/remove through the UI.
 
 ## Screenshots
 
-PNGs in `e2e/screenshots/` are produced by the suite (desktop, dark, mobile and major pages,
+The suite writes PNGs to `e2e/screenshots/` (desktop, dark, mobile and major pages,
 including `native-*.png` for the new native parity pages).
 
 ## Notes
 
-- UI/API/apply behavior is exercised against the `--simulate` executor; real OpenBSD daemon data-plane
-  behavior is covered by the live suite in `scripts/lab/live/` (see `docs/PHYSICAL_TESTS.md`).
-- Security checks are complemented by `crates/opnrs-web/tests/security_adversarial.rs` in
+- The suite exercises UI/API/apply behavior against the `--simulate` executor; the live suite in
+  `scripts/lab/live/` covers real OpenBSD daemon data-plane behavior (see `docs/PHYSICAL_TESTS.md`).
+- Security checks in `crates/opnrs-web/tests/security_adversarial.rs` run as part of
   `cargo test --workspace`.

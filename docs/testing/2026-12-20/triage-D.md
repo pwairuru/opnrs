@@ -248,7 +248,7 @@ The applied-only rule is documented at `crates/opnrs-web/src/state.rs:68-71` ("B
 
 The login succeeds because authentication reads the saved config. Accounting reads the applied config, which still has no RADIUS section, so it silently does nothing. The failure is deterministic, not a timing issue: waiting longer cannot produce a packet that was never sent. The test predates the applied-snapshot split (script dated 2026-12-17 14:25, `radius_acct.rs` dated 2026-12-18 14:47) and never applies the AAA change.
 
-There is a secondary product inconsistency: the same unapplied AAA edit affects admin authentication immediately but not accounting. That is worth aligning, but the immediate test failure is the missing apply.
+A related product inconsistency: the same unapplied AAA edit affects admin authentication immediately but not accounting. That is worth aligning, but the immediate test failure is the missing apply.
 
 ### Verdict
 

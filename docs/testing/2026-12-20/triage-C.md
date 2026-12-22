@@ -63,7 +63,7 @@ This path is covered by unit tests: `crates/opnrs-pf/tests/native_parity.rs:575-
 - The only runtime rewriter of the anchor is the schedule/multi-WAN runtime (`crates/opnrs-web/src/scheduler.rs:103-137`), which also renders through `render_filter_anchor_at_with_context` (`scheduler.rs:69,93`) and therefore also appends the line.
 - The live-allow rule was present, so the anchor was populated by this apply. That leaves stale/racing state outside the current source (e.g. an older running daemon rewriting the anchor, or a leftover anchor loaded by another process) rather than a reproducible code defect.
 
-I could not prove the exact mechanism from the log excerpt. If a rerun alone passes, it is a flake; if it reproduces, compare `cat /etc/opnrs/pf/opnrs-filter.anchor` with `pfctl -a opnrs-filter -sr`.
+The log excerpt does not show the exact mechanism. If a rerun alone passes, it is a flake; if it reproduces, compare `cat /etc/opnrs/pf/opnrs-filter.anchor` with `pfctl -a opnrs-filter -sr`.
 
 ### Minimal fix
 
@@ -184,6 +184,6 @@ Then guard the enable/disable block (`test_parity_packages.sh:136-178`) with `[ 
 
 ## Summary
 
-1. **`test_pf`**: no evidence of a current-source product bug or outdated assertion; the renderer and unit tests guarantee the line in the anchor file, and the same live test passed on 2026-12-17. Most likely stale/racing anchor state on the VM. Category (d), with (c) stale-daemon state as the likely contributor. Confidence Medium.
-2. **`test_parity_squid`**: outdated expectation. The product renders `http_port 127.0.0.1:18128`; the test greps for `http_port 18128`. Category (b). Confidence High.
-3. **`test_parity_packages`**: environment limitation. All three catalog packages are preinstalled, so the non-destructive lifecycle cannot run. Category (c). Confidence High.
+1. `test_pf`: no evidence of a current-source product bug or outdated assertion; the renderer and unit tests guarantee the line in the anchor file, and the same live test passed on 2026-12-17. Most likely stale/racing anchor state on the VM. Category (d), with (c) stale-daemon state as the likely contributor. Confidence Medium.
+2. `test_parity_squid`: outdated expectation. The product renders `http_port 127.0.0.1:18128`; the test greps for `http_port 18128`. Category (b). Confidence High.
+3. `test_parity_packages`: environment limitation. All three catalog packages are preinstalled, so the non-destructive lifecycle cannot run. Category (c). Confidence High.

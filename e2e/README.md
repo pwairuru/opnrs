@@ -1,8 +1,8 @@
 # End-to-end tests (Playwright)
 
-Headless Playwright suite covering the OPNrs web UI, REST API, apply workflow and browser-level
+This headless Playwright suite tests the OPNrs web UI, REST API, apply workflow and browser-level
 security controls. Tests run against `opnrsd serve --simulate` (simulated OpenBSD command executor)
-with a fresh config root per run; no real firewall/daemon is touched.
+with a fresh config root per run, so they do not touch a real firewall or daemon.
 
 ## Layout
 
@@ -28,7 +28,7 @@ e2e/
 ```
 
 `node_modules` is symlinked to the existing Playwright install at
-`/run/media/wairuru/filos/projects/fusionpbx/frontend/node_modules` so no extra download is needed.
+`/run/media/wairuru/filos/projects/fusionpbx/frontend/node_modules`, so the suite needs no extra download.
 
 ## Running
 
@@ -58,6 +58,7 @@ cd e2e && for f in tests/*.spec.ts; do ./node_modules/.bin/playwright test "$f" 
 - Tests within a run share one server and config root, so state accumulates across spec files.
   Run one spec file at a time, as above, for reliable results. The password test restores the
   admin password so later files can still log in, but other specs assume fresh configuration.
-- Stored XSS tests inject `<script>`, `<img onerror>`, `<svg onload>` and assert escaping/no script
-  execution; CSRF tests omit tokens and assert 403; viewer role tests assert admin pages are denied.
+- Stored XSS tests inject `<script>`, `<img onerror>`, `<svg onload>` and assert escaping with no
+  script execution; CSRF tests omit tokens and assert 403; viewer role tests assert the server
+  denies admin pages.
 - See [RESULTS.md](RESULTS.md) for the latest recorded run.

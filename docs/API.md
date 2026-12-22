@@ -2,25 +2,15 @@
 
 ## Conventions
 
-- **Base URL**: `http(s)://<host>:<port>/api/v1`
-- **Success envelope**: `200/201` with `{ "data": ... }` or `{ "data": ..., "meta": { ... } }`.
-- **Error envelope**: `{ "error": { "code": "...", "message": "...", "details": { ... } } }`.
-- **Authentication**:
-  - Session cookie from `POST /api/v1/auth/login` (or the HTML login form): `opnrs_session=...`
-    (HttpOnly, SameSite=Strict). Mutating requests (`POST/PUT/PATCH/DELETE`) must also send
-    `X-CSRF-Token: <csrf_token>` from login/`/auth/me`/the HTML meta tag.
-  - API token: `Authorization: Bearer opnrs_<id>_<secret>`. API tokens do **not** require CSRF and
-    cannot be combined with a session cookie on the same request. Create tokens via `/api/v1/tokens`
-    (admin) or the UI; the raw secret is shown once.
-- **Roles**: `admin` (all), `operator` (read + config writes + apply + diagnostics), `viewer`
-  (read-only). Admin-only: users, tokens, plugins toggle, audit, config export/import, revisions
-  detail/rollback, web settings.
-- **Status codes**: 200 OK, 201 Created, 303 See Other (UI forms), 400 invalid input, 401
-  unauthenticated, 403 forbidden/CSRF, 404 not found, 409 conflict/last admin, 413 payload too
-  large, 415 unsupported media type, 422 validation failed (with `details.issues`), 429 rate
-  limited (`Retry-After`), 502 apply/diagnostic command failure.
-- **Error codes** include: `unauthorized`, `forbidden`, `csrf_failed`, `not_found`, `conflict`,
-  `invalid_input`, `validation_failed`, `too_many_attempts`, `apply_failed`, `internal_error`.
+All endpoints are relative to `http(s)://<host>:<port>/api/v1`.
+
+Success responses use `200/201` with `{ "data": ... }` or `{ "data": ..., "meta": { ... } }`. Error responses use `{ "error": { "code": "...", "message": "...", "details": { ... } } }`.
+
+Authentication accepts either a session cookie or an API token. The session cookie comes from `POST /api/v1/auth/login` (or the HTML login form) as `opnrs_session=...` (HttpOnly, SameSite=Strict). Mutating requests (`POST/PUT/PATCH/DELETE`) must also send `X-CSRF-Token: <csrf_token>` from login/`/auth/me`/the HTML meta tag. API tokens use `Authorization: Bearer opnrs_<id>_<secret>`. They do not require CSRF and cannot be combined with a session cookie on the same request. Create tokens via `/api/v1/tokens` (admin) or the UI; the raw secret is shown once.
+
+Roles are `admin` (all), `operator` (read + config writes + apply + diagnostics) and `viewer` (read-only). Admin-only operations are users, tokens, plugins toggle, audit, config export/import, revisions detail/rollback and web settings.
+
+Status codes are 200 OK, 201 Created, 303 See Other (UI forms), 400 invalid input, 401 unauthenticated, 403 forbidden/CSRF, 404 not found, 409 conflict/last admin, 413 payload too large, 415 unsupported media type, 422 validation failed (with `details.issues`), 429 rate limited (`Retry-After`) and 502 apply/diagnostic command failure. Error codes include `unauthorized`, `forbidden`, `csrf_failed`, `not_found`, `conflict`, `invalid_input`, `validation_failed`, `too_many_attempts`, `apply_failed` and `internal_error`.
 
 ### Configuration JSON shapes
 
@@ -98,7 +88,7 @@ section. `PUT` replaces the whole section (fields omitted fall back to serde def
 
 ### Firewall DDoS settings and rule fields
 
-`GET` and `PUT` on `/firewall/settings` carry the new `PfSettings` fields. The old `limit_src_states` field was removed because OpenBSD 8.0 `pfctl` rejects `set limit src-states`; use the per-rule `max_src_states` option instead.
+`GET` and `PUT` on `/firewall/settings` carry the `PfSettings` fields listed below. The `limit_src_states` field was removed because OpenBSD 8.0 `pfctl` rejects `set limit src-states`; use the per-rule `max_src_states` option instead.
 
 | Field | Shape | Behavior |
 |---|---|---|
@@ -135,7 +125,7 @@ Example `PfSettings` body:
 }
 ```
 
-`GET`, `POST` and `PUT` on `/firewall/rules` carry the new `FilterRule` fields. All of them use serde defaults, so rule bodies that omit them remain valid and default to null, false or `none`.
+`GET`, `POST` and `PUT` on `/firewall/rules` carry the `FilterRule` fields listed below. All of them use serde defaults, so rule bodies that omit them remain valid and default to null, false or `none`.
 
 | Field | Shape | pf syntax |
 |---|---|---|
@@ -193,7 +183,7 @@ Invalid values return `422` with `error.details.issues`. Validation issue codes 
 | `overload_requires_limit` | `overload_table` is set without `max_src_conn` or `max_src_conn_rate`. |
 | `overload_flush_without_table` | `overload_flush` is not `none` without an `overload_table`. |
 
-Rendering also fails for an invalid overload table name or for a collision with an alias or extra table. Overload table state and block rule placement are described in [SECURITY.md](SECURITY.md#5-ddos-protections).
+Rendering also fails for an invalid overload table name or for a collision with an alias or extra table. [SECURITY.md](SECURITY.md#5-ddos-protection) describes overload table state and block rule placement.
 
 ## Collection CRUD
 
@@ -268,9 +258,9 @@ Example rule body:
 
 `GET /plugins` returns each plugin's `manpages` array. Each entry has `name`, `section` (0 for external links without a manual section), `source` (`"internal"` or `"external"`) and an optional `url` for external entries. Internal entries refer to OpenBSD base manuals rendered by the UI. External entries have no server-side fetch and link to their configured `https://` URL, or to the matching `https://man.openbsd.org/` page when an external entry with a section omits `url`.
 
-Internal manuals are served to authenticated UI users by the non-API endpoint `GET /help/man/{plugin}/{name}/{section}`, outside `/api/v1`. Its JSON response contains `label` (for example `trunk(4)`), `source`, `html` (rendered man page markup), `sections` (section names available for jump chips), `external_url` (the online reference link when available) and `simulated` (`true` when the generated sample is returned under `--simulate`). UI pages own a Docs drawer that calls this endpoint when the tab is selected. External tabs render a link card for the configured `https://` URL instead.
+The non-API endpoint `GET /help/man/{plugin}/{name}/{section}`, outside `/api/v1`, serves internal manuals to authenticated UI users. Its JSON response contains `label` (for example `trunk(4)`), `source`, `html` (rendered man page markup), `sections` (section names available for jump chips), `external_url` (the online reference link when available) and `simulated` (`true` when `--simulate` returns the generated sample). Each UI page has a Docs drawer that calls this endpoint when the user selects the tab. External tabs render a link card for the configured `https://` URL instead.
 
-## Package, firmware and new feature endpoints
+## Package, firmware and feature endpoints
 
 | Method | Path | Description |
 |---|---|---|
@@ -290,12 +280,12 @@ Internal manuals are served to authenticated UI users by the non-API endpoint `G
 
 | Method | Path | Body | Tool |
 |---|---|---|---|
-| POST | `/diagnostics/ping` | `{target, count?}` (count 1–10, default 4) | `ping -c N <target>` |
+| POST | `/diagnostics/ping` | `{target, count?}` (count 1-10, default 4) | `ping -c N <target>` |
 | POST | `/diagnostics/traceroute` | `{target}` | `traceroute -n -m 16 -w 2 <target>` |
 | POST | `/diagnostics/dns` | `{name, record_type?}` (A/AAAA/MX/TXT/NS/CNAME/SOA/PTR/SRV/CAA) | `dig +short +time=3 +tries=1 <name> <TYPE>` |
 
-Targets are validated (IP or DNS hostname; no leading `-`, no control/whitespace/shell chars).
-Returns `{command, status, stdout, stderr}` (non-zero tool exit is still 200 with the output).
+The API validates targets (IP or DNS hostname; no leading `-`, no control/whitespace/shell chars).
+It returns `{command, status, stdout, stderr}`; a non-zero tool exit is still 200 with the output.
 
 ## Status
 
@@ -337,7 +327,7 @@ Errors: validation failures return `422` with `error.details.issues` (array of
 ## Additional native daemon endpoints (phase 2)
 
 Singleton config sections support `GET` (any authenticated) and `PUT` (operator+, CSRF for
-session cookies), returning the updated section exactly like the original sections:
+session cookies), returning the updated section the same way as the sections above:
 
 | Path | Model | Notes |
 |---|---|---|
@@ -366,10 +356,10 @@ session cookies), returning the updated section exactly like the original sectio
 | `/api/v1/smtpd` | `SmtpdConfig` | `enabled`, `listen_address`, `listen_port`, `hostname?`, `local_delivery`, optional `relay{host, port, tls}`. No open relay rules are generated (relay matches local users only). |
 | `/api/v1/proxies` | `ProxiesConfig` | `enabled`, optional `ftp{interface, listen_address, listen_port, source_address?, ipv6, anonymous_only, max_sessions?, timeout?, tag?}`, optional `tftp{interface, listen_address, listen_port, ipv6, transwait, verbose}`. Renders `opnrs-plugin-proxies` pf anchor plus `ftpproxy`/`tftpproxy` rc.d services. |
 
-Existing OSPF `/api/v1/ospf` now includes an `OspfAddressFamily` (`inet`/`inet6`) per
+OSPF `/api/v1/ospf` includes an `OspfAddressFamily` (`inet`/`inet6`) per
 `OspfInterface`; a single config can render `ospfd.conf` (IPv4) and `ospf6d.conf` (IPv6)
-together. BGP `/api/v1/bgp` remains the single dual-stack `bgpd` config; passwords stay
-redacted/preserved as before.
+together. BGP `/api/v1/bgp` is the single dual-stack `bgpd` config; passwords stay
+redacted/preserved.
 
 ## Runtime service control
 
@@ -380,20 +370,21 @@ redacted/preserved as before.
 | POST | `/api/v1/services/{name}/stop` | operator+ | Runs `rcctl stop <name>`; audits `service.stop`. |
 | POST | `/api/v1/services/{name}/restart` | operator+ | Runs `rcctl restart <name>`; audits `service.restart`. |
 
-Service names are strictly validated (`^[a-z][a-z0-9_]{0,31}$`); action names are an allowlist
-(`start|stop|restart`, `check` is internal only). Non-zero `rcctl` exits return `502` with
-`error.code = "service_action_failed"` and stderr in the message. CSRF is enforced for session
-cookies (Bearer API tokens are exempt), and viewers get 403 before any command runs.
+The API validates service names strictly (`^[a-z][a-z0-9_]{0,31}$`) and accepts only the
+allowlisted action names (`start|stop|restart`, `check` is internal only). Non-zero `rcctl` exits
+return `502` with `error.code = "service_action_failed"` and stderr in the message. The server
+enforces CSRF for session cookies (Bearer API tokens are exempt), and viewers get 403 before any
+command runs.
 
 UI equivalents live on `/status/services`: the Services table shows running/enabled state,
 managing plugin(s), flags, and Start/Stop/Restart buttons (hidden for viewers; CSRF-protected
-POSTs to `/status/services/{name}/{action}`). New daemon pages: `/routing/{rip,eigrp,ldp,dvmrp,mrouted}`,
+POSTs to `/status/services/{name}/{action}`). Daemon pages are `/routing/{rip,eigrp,ldp,dvmrp,mrouted}`,
 `/routing/ospf` (dual-stack family selector), `/vpn/ipsec`, `/vpn/npppd`,
 `/services/{relayd,nsd,inetd,ifstated}`.
 
 ## Native parity endpoints
 
-All endpoints below use the same authentication, CSRF, RBAC, validation, revision and audit rules as the existing API. Secrets are returned as `[redacted]` (PPPoE auth keys use `<redacted>`) and preserved when sent back unchanged.
+All endpoints below use the same authentication, CSRF, RBAC, validation, revision and audit rules as the endpoints above. The API returns secrets as `[redacted]` (PPPoE auth keys use `<redacted>`) and preserves them when sent back unchanged.
 
 ### Firewall visibility
 
@@ -405,7 +396,7 @@ All endpoints below use the same authentication, CSRF, RBAC, validation, revisio
 | GET | `/firewall/tables` | any | PF table names (`pfctl -s Tables`) |
 | GET | `/firewall/tables/{name}` | any | Table entries (`pfctl -t name -T show`) |
 | POST | `/firewall/tables/{name}/add` / `delete` | operator+ | Body `{entry}`; IP, CIDR or MAC validated |
-| POST | `/firewall/tables/{name}/flush` | operator+ | Flush the table with `pfctl -t <name> -T flush`. The table name is validated (invalid names return 400), the action is audited as `firewall.table.flush`, and success returns `{table, flushed: true}` while command failure returns the apply error. CSRF is enforced for session cookies (Bearer API tokens are exempt) and viewers are rejected with 403 before the command runs. |
+| POST | `/firewall/tables/{name}/flush` | operator+ | Flush the table with `pfctl -t <name> -T flush`. The endpoint validates the table name (invalid names return 400), audits the action as `firewall.table.flush`, returns `{table, flushed: true}` on success, and returns the apply error on command failure. It enforces CSRF for session cookies (Bearer API tokens are exempt) and rejects viewers with 403 before the command runs. |
 | GET | `/firewall/neighbors` | any | Parsed `arp -an` and `ndp -an` rows |
 | GET | `/diagnostics/activity` | any | `uptime`, `vmstat`, `ps` and `df` output |
 | POST | `/diagnostics/capture` | operator+ | Body `{interface, count?, snaplen?, filter?}`; validated tcpdump capture, 20s timeout |

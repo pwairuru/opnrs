@@ -2,19 +2,19 @@
 
 The single lab VM (`firewall`, `192.168.100.140`) runs the 57-script live
 acceptance suite in `scripts/lab/live/`, covering renderers, validators,
-daemons, control sockets and single-host data paths. Features that need a real
-peer, client or second gateway are verified by two additional serial suites on
-a four-VM minimal lab:
+daemons, control sockets and single-host data paths. Two additional serial
+suites on a four-VM minimal lab cover features that need a real peer, client or
+second gateway:
 
-- `scripts/lab/multi/` — LAN/DMZ/WAN data plane, DHCP/DNS/relayd/RAD/SLAAC,
+- `scripts/lab/multi/`: LAN/DMZ/WAN data plane, DHCP/DNS/relayd/RAD/SLAAC,
   forwarding, HA/multi-WAN, captive portal and package-backed Squid/Suricata.
-- `scripts/lab/multi-vpn/` — routing protocol adjacencies and route exchange,
+- `scripts/lab/multi-vpn/`: routing protocol adjacencies and route exchange,
   IPsec IKEv2/IKEv1 SAs with tunnel ping, WireGuard handshake/ping, npppd L2TP
   control connection, OpenVPN tunnel/ping, CARP failover and sasyncd.
 
 All VMs are minimal OpenBSD 8.0 amd64 (`512 MB / 1 vCPU` for the gateway,
-`256 MB / 1 vCPU` for client and peer). The existing interactive `firewall` VM
-is left untouched by the multi-VM suites.
+`256 MB / 1 vCPU` for client and peer). The multi-VM suites leave the existing
+interactive `firewall` VM untouched.
 
 ## VM inventory and wiring
 
@@ -31,9 +31,9 @@ is left untouched by the multi-VM suites.
 | Network | Prefix | Gateway | Client | Peer |
 |---|---|---|---|---|
 | Management/WAN (`wlp0s20f3` bridge) | `192.168.100.0/24` | `.144` | `.141` | `.142` |
-| LAN (`opnrs-lan`) | `10.10.0.0/24` | `10.10.0.1` | DHCP `10.10.0.100+` (or static) | — |
-| DMZ (`opnrs-dmz`) | `10.20.0.0/24` | `10.20.0.1` | `10.20.0.10` | — |
-| Transit (`opnrs-transit`) | `10.30.0.0/24` | `10.30.0.1` | — | `10.30.0.2` |
+| LAN (`opnrs-lan`) | `10.10.0.0/24` | `10.10.0.1` | DHCP `10.10.0.100+` (or static) | - |
+| DMZ (`opnrs-dmz`) | `10.20.0.0/24` | `10.20.0.1` | `10.20.0.10` | - |
+| Transit (`opnrs-transit`) | `10.30.0.0/24` | `10.30.0.1` | - | `10.30.0.2` |
 
 Transient test interfaces (`vether0`, `wg0`/`wg1`, `carp0`, `tun3`) and IPv6
 addresses (`fd10:30::/64` on transit, advertised `fd10:31::/64`/`fd10:32::/64`)
@@ -44,10 +44,10 @@ client and peer.
 
 ## Reproducing the lab
 
-`opnrs-base` was installed unattended from OpenBSD 8.0 `amd64` `bsd.rd` with a
-local autoinstall HTTP server, then configured with the lab SSH key, `doas`,
-`curl`, `python3` and `perl`. The three test VMs were cloned from it while it
-was powered off:
+The lab setup installed `opnrs-base` unattended from OpenBSD 8.0 `amd64`
+`bsd.rd` with a local autoinstall HTTP server, then configured it with the lab
+SSH key, `doas`, `curl`, `python3` and `perl`. It cloned the three test VMs
+from `opnrs-base` while the base VM was powered off:
 
 ```sh
 VBoxManage clonevm opnrs-base --name opnrs-gw --mode machine --register \
@@ -139,8 +139,8 @@ active on `opnrs-gw`. Every fixture includes an explicit SSH pass rule for
 
 ### VirtualBox link aggregation raw matrix
 
-`scripts/lab/multi/lag_raw_check.sh` is run from the workstation (uses
-`VBoxManage` for `nicpromisc2/3` on em1/em2 only) and tests two real links
+Run `scripts/lab/multi/lag_raw_check.sh` from the workstation. It uses
+`VBoxManage` for `nicpromisc2/3` on em1/em2 only and tests two real links
 between `opnrs-gw` and `opnrs-client` without touching em0 or default routes.
 It exercises every `trunk(4)` protocol (`failover`, `loadbalance`,
 `roundrobin`, `broadcast`, `none`), `aggr(4)` LACP (`active/active` slow and
@@ -208,18 +208,21 @@ sasyncd-controlled IKEv2 with peer SAD synchronization.
 
 ## Known base-system limitations observed
 
-- **EIGRP adjacency**: OpenBSD 8.0 `eigrpd` writes the EIGRP header checksum
-  byte-swapped (captured hello field `e6f4`, computed `f4e6`), so both base
-  daemons log `eigrp_hdr_sanity_check: invalid checksum` and drop received
-  Hellos despite packets crossing the transit link. The test verifies the full
-  dual-stack control plane (daemon, `eigrpctl` interfaces, rendered and
-  advertised `vether0` config) and logs the base-daemon adjacency limitation.
-- **L2TP/PPTP session**: OpenBSD base has no PPP L2TP/PPTP client (`pppd`
-  handles PPPoE/serial), so full PPP session establishment is not available
-  without a package; `test_npppd_l2tp_live.sh` verifies the real L2TPv2 control
-  connection with `l2tp_probe.pl`.
-- **sasyncd SA sync**: on-wire SA synchronization to the backup node is checked
-  best effort; CARP transitions, sasyncd control configuration, passive `iked`
-  behavior and the master IKEv2 SA/tunnel are asserted.
-- **DHCPv6 server**, **wireless WPA3/802.1X** and **FRR-class routing policy**
-  remain out of scope as documented in `docs/PARITY.md`.
+OpenBSD 8.0 `eigrpd` writes the EIGRP header checksum byte-swapped (captured
+hello field `e6f4`, computed `f4e6`), so both base daemons log
+`eigrp_hdr_sanity_check: invalid checksum` and drop received Hellos despite
+packets crossing the transit link. The test verifies the full dual-stack
+control plane (daemon, `eigrpctl` interfaces, rendered and advertised `vether0`
+config) and logs the base-daemon adjacency limitation.
+
+OpenBSD base has no PPP L2TP/PPTP client (`pppd` handles PPPoE/serial), so full
+PPP session establishment is not available without a package.
+`test_npppd_l2tp_live.sh` verifies the real L2TPv2 control connection with
+`l2tp_probe.pl`.
+
+The suite checks on-wire SA synchronization to the backup node best effort. It
+asserts CARP transitions, sasyncd control configuration, passive `iked`
+behavior and the master IKEv2 SA/tunnel.
+
+DHCPv6 server, wireless WPA3/802.1X and FRR-class routing policy remain out of
+scope as documented in `docs/PARITY.md`.

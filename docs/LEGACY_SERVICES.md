@@ -24,9 +24,9 @@ documents that decision in `docs/superpowers/plans/2026-12-15-openbsd-daemon-cov
 Adding a second router advertisement daemon would create conflicting RA sources.
 
 `ftpd` and `rarpd` are managed services with typed models, validation,
-configuration rendering, PF anchors, API and UI. Both are disabled by default and
-both plugins are enabled in the default plugin list so their pages and API are
-available without enabling a package.
+configuration rendering, PF anchors, API and UI. Both are disabled by default, and
+both plugins appear in the default plugin list so their pages and API are available
+without enabling a package.
 
 ## ftpd
 
@@ -70,10 +70,10 @@ The options that matter for a firewall UI:
 | `-u mask` | Force the umask and disable chmod. |
 
 Authentication goes through `login.conf(5)` with the `ftp` service. Anonymous
-access chroots into the home directory of the `ftp` user, which must be built
-carefully: root-owned `~ftp`, `~ftp/etc` with `pwd.db` and `group`, and a
-write-protected `~ftp/pub`. Real users can be chrooted through `/etc/ftpchroot`
-or the `ftp-chroot` login class variable.
+access chroots to the home directory of the `ftp` user, which needs this layout:
+root-owned `~ftp`, `~ftp/etc` with `pwd.db` and `group`, and a write-protected
+`~ftp/pub`. Real users can be chrooted through `/etc/ftpchroot` or the `ftp-chroot`
+login class variable.
 
 Relevant files:
 
@@ -85,9 +85,10 @@ Relevant files:
 - `/var/log/ftpd`: anonymous download log.
 - `/var/log/wtmp`, `/var/run/utmp`: session records.
 
-Passive mode data connections use a random high port. The range is controlled by
-`net.inet.ip.porthifirst` and `net.inet.ip.porthilast`, which a firewall UI should
-expose or at least document, because PF rules must allow the same range.
+Passive mode data connections use a random high port. The sysctls
+`net.inet.ip.porthifirst` and `net.inet.ip.porthilast` control the range; a
+firewall UI should expose or at least document them because PF rules must allow
+the same range.
 
 ### OPNrs implementation
 
@@ -110,7 +111,7 @@ security warning and `min_uid` below 1000 warns.
 ftpd ...` without `-D`. In standalone mode the plugin provides the `ftpd` rc.d
 service and its flags; in inetd mode it renders `/etc/inetd.conf` when the inetd
 plugin is inactive, or appends the ftpd line to `etc/opnrs/inetd.conf` when the
-inetd plugin is active. Configured passive ports are applied with
+inetd plugin is active. The plugin sets configured passive ports with
 `sysctl net.inet.ip.porthifirst` and `net.inet.ip.porthilast` before the service
 reload. Allowed client networks render a PF anchor `opnrs-plugin-ftpd` with
 control port 21 and passive data range pass rules. The `ftpd` plugin has the
@@ -132,13 +133,13 @@ for clients behind the firewall, not a server.
 
 OPNsense and pfSense do not ship an FTP server. OPNsense offers `os-ftp-proxy`
 for clients behind the firewall, and its TFTP plugin for the server side. pfSense
-offers a TFTP server package and community guidance for FTP is to install a
-server in a separate VM and port forward to it. The common firewall pattern is to
-keep the general purpose file server off the firewall, expose only the proxy or
-the TFTP service, and use HTTP or SCP for configuration distribution.
+offers a TFTP server package, and its community guidance recommends installing an
+FTP server in a separate VM and port forwarding to it. The common firewall pattern
+is to keep the general purpose file server off the firewall, expose only the proxy
+or the TFTP service, and use HTTP or SCP for configuration distribution.
 
-These notes therefore recommend a small, conservative ftpd plugin rather than an
-anonymous public FTP server.
+These notes recommend a small, conservative ftpd plugin, not an anonymous public
+FTP server.
 
 ### Proposed configuration model
 
@@ -243,12 +244,12 @@ including amd64 and i386, use DHCP and BOOTP instead, where `dhcpd.conf` supplie
 ### OPNrs implementation
 
 `RarpdConfig` and `RarpEntry` in `crates/opnrs-services/src/rarpd.rs` model
-interface selection, flags and entries. The friendly layout is used: each entry
+interface selection, flags and entries. OPNrs uses a friendly layout: each entry
 holds a MAC, hostname, IPv4 address and optional description. Applying the
 plugin writes `/etc/ethers` with the normalized MAC to hostname mapping and
 merges a marked `# BEGIN OPNRS RARPD` / `# END OPNRS RARPD` block into
-`/etc/hosts` while preserving all unrelated lines. The managed-block merge is
-implemented by `Artifact::managed_block` in `opnrs-core` and the apply engine.
+`/etc/hosts` while preserving all unrelated lines. `Artifact::managed_block` in
+`opnrs-core` and the apply engine implement the managed-block merge.
 
 Validation rejects duplicate MAC, hostname or IPv4 addresses, multicast or
 broadcast MACs, invalid interface names, explicit interfaces combined with
@@ -268,11 +269,11 @@ diskless path was already covered for clients that speak DHCP.
 ### How other firewalls handle it
 
 OPNsense and pfSense do not expose `rarpd` in their interfaces. Diskless and
-PXE boot service on those platforms is done through their DHCP server, with
-`next-server` and boot filename options, plus a TFTP server package. The OpenBSD
-`diskless(8)` manual still documents `rarpd` because it must support legacy
-PROMs, not because RARP is a good modern design. The honest framing is that this
-is a compatibility feature for old hardware, not a general service.
+PXE boot on those platforms uses the DHCP server, with `next-server` and boot
+filename options, plus a TFTP server package. The OpenBSD `diskless(8)` manual
+still documents `rarpd` because it must support legacy PROMs, not because RARP
+is a good modern design. It is a compatibility feature for old hardware, not a
+general service.
 
 ### Proposed configuration model
 
@@ -294,7 +295,7 @@ pub struct RarpEntry {
 }
 ```
 
-`rarpd` reads `/etc/hosts` to resolve a requested address to a hostname. The implementation chose the friendly option: an entry carries MAC, hostname and IPv4 address, the plugin renders `/etc/ethers`, and the apply engine merges a marked `# BEGIN OPNRS RARPD` block into `/etc/hosts` while preserving unrelated lines. The earlier faithful option would have rendered only `/etc/ethers` and required hostnames to resolve already; it avoids owning a shared system file but asks the operator to edit `/etc/hosts` separately.
+`rarpd` reads `/etc/hosts` to resolve a requested address to a hostname. The implementation chose the friendly option: an entry carries MAC, hostname and IPv4 address, the plugin renders `/etc/ethers`, and the apply engine merges a marked `# BEGIN OPNRS RARPD` block into `/etc/hosts` while preserving unrelated lines. A literal implementation would render only `/etc/ethers` and require hostnames to resolve already. That avoids owning a shared system file but asks the operator to edit `/etc/hosts` separately.
 
 Validation rules:
 
@@ -309,8 +310,8 @@ Validation rules:
 ### Rendering and apply
 
 Render `/etc/ethers`, set `rarpd_flags` in `rc.conf.local`, and restart `rarpd`
-through `rcctl`. There is no config test flag. Validation is static, and a failed
-start must be reported from `rcctl`. Unveil `/etc/ethers`, `/etc/hosts` (already
+through `rcctl`. There is no config test flag. Validation is static, so a failed
+start must be reported by `rcctl`. Unveil `/etc/ethers`, `/etc/hosts` (already
 present), `/dev/bpf*` and `/tftpboot` when `-t` is used. The daemon needs root.
 
 ### Security notes
@@ -339,7 +340,7 @@ process state, and idempotent re-apply. Both appear in the live matrix and
 
 ## Implementation checklist for later
 
-The checklist below was completed by this implementation:
+This implementation completed the checklist:
 
 - [x] Add `crates/opnrs-services/src/ftpd.rs` and `rarpd.rs` with models, defaults, validation and renderers.
 - [x] Add `Config` fields, default plugin list entries and cross-validation (`check_tftp` requires `tftpd`).

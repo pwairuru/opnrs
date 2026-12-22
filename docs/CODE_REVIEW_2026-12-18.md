@@ -1,17 +1,17 @@
 # OPNrs full code review, 2026-12-18
 
-Read-only review of the OPNrs workspace at `/run/media/wairuru/filos/projects/opnrs`. No application code was changed. The only file added is this report.
+This is a read-only review of the OPNrs workspace at `/run/media/wairuru/filos/projects/opnrs`. The review changed no application code and added only this report.
 
 ## Verification performed
 
 - `CARGO_BUILD_JOBS=4 cargo test --workspace`: 1,643 tests passed, 0 failed.
 - `CARGO_BUILD_JOBS=4 cargo clippy --workspace --all-targets -- -D warnings`: clean.
 - `cargo fmt --all -- --check`: fails, with 1,654 formatting hunks across 124 files.
-- Scope covered all production Rust crates (`opnrs-core`, `opnrs-pf`, `opnrs-net`, `opnrs-services`, `opnrs-auth`, `opnrs-config`, `opnrs-plugins`, `opnrs-apply`, `opnrs-runtime`, `opnrs-logging`, `opnrs-web`, `opnrsd`), UI templates and static assets, plus packaging and lab scripts.
+- The review covered all production Rust crates (`opnrs-core`, `opnrs-pf`, `opnrs-net`, `opnrs-services`, `opnrs-auth`, `opnrs-config`, `opnrs-plugins`, `opnrs-apply`, `opnrs-runtime`, `opnrs-logging`, `opnrs-web`, `opnrsd`), UI templates and static assets, plus packaging and lab scripts.
 
 ## Summary
 
-The architecture is generally sound: shell-free `CommandSpec` execution, Argon2id hashing, hashed sessions and tokens, CSRF checks, atomic artifact writes, plugin validation, and broad test coverage are present. However, the review found four critical issues that allow write-role users or attackers to escape the intended privilege boundary, multiple high-severity authentication, secret exposure, and firewall activation bugs, and significant dead and duplicated code. Formatting is not currently clean.
+The architecture is largely sound. It uses shell-free `CommandSpec` execution, Argon2id hashing, hashed sessions and tokens, CSRF checks, atomic artifact writes, plugin validation, and broad test coverage. The review still found four critical issues that let write-role users or attackers escape the intended privilege boundary. It also found multiple high-severity bugs in authentication, secret exposure, and firewall activation, plus significant dead and duplicated code. Formatting is not clean.
 
 Recommended fix order:
 

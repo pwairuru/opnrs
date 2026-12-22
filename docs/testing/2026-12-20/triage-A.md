@@ -8,7 +8,7 @@ Sources used:
 - Prior triage notes: `docs/TEST_REPORT_2026-12-20.md` section 4.
 - Security review that motivated the current URL hardening: `docs/CODE_REVIEW_2026-12-18.md`.
 
-Cross-cutting observation: these are not random failures. All three passed on the Dec 17 build and fail after the URL/HTTP hardening and message changes that followed the Dec 18 review. The tests still encode the older behavior.
+Cross-cutting observation: all three tests passed on the Dec 17 build and fail after the URL/HTTP hardening and message changes that followed the Dec 18 review. The tests still encode the older behavior.
 
 ## 1. test_ddns
 
@@ -85,7 +85,7 @@ Secondary inconsistency (not the primary failure): `crates/opnrs-services/src/dd
 
 ### Classification
 
-(b) outdated test expectation. (c) explains why the test uses a private URL (the lab has no public DDNS endpoint), but the product behavior is deliberate and unit-tested, so this is not (a) and not (d).
+Category (b), outdated test expectation. Category (c) explains why the test uses a private URL (the lab has no public DDNS endpoint), but the product behavior is deliberate and unit-tested, so this is not (a) and not (d).
 
 ### Minimal fix
 
@@ -148,7 +148,7 @@ if let Ok(v4) = host.parse::<Ipv4Addr>() {
 
 ### Classification
 
-(b) outdated test expectation, again with (c) as the reason the test uses loopback. Not (a): rejection is the documented, unit-tested behavior. Not (d).
+Category (b), outdated test expectation, again with (c) as the reason the test uses loopback. It is not (a), because rejection is the documented, unit-tested behavior, and not (d).
 
 ### Minimal fix
 
@@ -204,7 +204,7 @@ So a missing CSV produces `cannot open GeoIP blocks ...: No such file or directo
 
 ### Classification
 
-(b) outdated test expectation. The product behavior (clean render failure, no artifacts) is correct, and there is no product bug here.
+Category (b), outdated test expectation. The product behavior is correct (clean render failure, no artifacts), and there is no product bug here.
 
 ### Minimal fix
 

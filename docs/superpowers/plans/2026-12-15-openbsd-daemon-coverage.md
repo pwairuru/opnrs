@@ -1,4 +1,4 @@
-# OpenBSD Daemon Coverage Implementation Plan
+# OpenBSD daemon coverage implementation plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -16,11 +16,11 @@ scripts, Playwright headless E2E.
 
 **Spec:** `docs/superpowers/specs/2026-12-15-openbsd-daemon-coverage-design.md`
 
-**Execution mode:** Subagent-driven swarm (user explicitly requested many subagents). Build commands
+**Execution mode:** Subagent-driven swarm (the user asked for many subagents). Build commands
 MUST use `CARGO_BUILD_JOBS=2`; `.cargo/config.toml` jobs = 2; never `cargo clean`; do not run
 concurrent heavy builds.
 
-## Global Constraints
+## Global constraints
 
 - OpenBSD 8.0 base daemons only; shell-free `CommandSpec` execution; strict validation and
   redaction of secrets; files 0600 for secrets.
@@ -33,7 +33,7 @@ concurrent heavy builds.
   running until final restart if requested.
 - No new third-party dependencies unless already in workspace lockfile.
 
-## Review Focus
+## Review focus
 
 - Daemon configtest flags differ (`-n -f` vs `-n -c` vs `nsd-checkconf`/`nsd-checkzone`,
   `isakmpd` legacy); verify each against the VM before finalizing validators.

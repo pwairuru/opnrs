@@ -26,7 +26,7 @@ make install runs as root and uses the normal OpenBSD ports workflow. The
 first build compiles all crates listed in crates.inc from the distfiles in
 /usr/ports/distfiles; make fetch downloads any missing crates from crates.io.
 If Cargo.lock changes, run update-port.sh and then make makesum (or make clean
-&& make) in the port directory so new crates are fetched and checksummed.
+&& make) in the port directory so the port fetches and checksums new crates.
 
 After installation, create the configuration and start the service:
 

@@ -23,7 +23,7 @@ Management `em0` is the SSH path into each VM. Gateway fixtures omit `em0` from
 `network.interfaces` except in the HA fixtures, where `em0` is listed with `enabled = false` so
 gateway validation can resolve the name without applying any `ifconfig` command to it. Validation
 may print `unknown_interface` warnings for firewall or NAT rules that reference `em0`; those
-warnings do not fail apply and are intentional because reconfiguring management `em0` is avoided.
+warnings do not fail apply and are intentional because tests avoid reconfiguring management `em0`.
 The live guard rules `multi-ssh` and `multi-out` in every fixture keep SSH reachable and allow
 gateway outbound management traffic.
 
@@ -42,9 +42,9 @@ OpenBSD 8.0 base tools (`pfctl`, `dhcpd`, `dhcpleased`, `dhcp6leased`, `slaacd`,
 authorized for `wairuru`. The gateway has `/usr/local/sbin/opnrsd` and the offline package bundle
 at `/usr/local/share/opnrs/packages` containing Squid, Suricata, OpenVPN and dependencies.
 
-If `/home/wairuru/opnrs/target/debug/opnrsd` exists it is used by default; otherwise the runner
-uses `/usr/local/sbin/opnrsd`. Override with `OPNRSD=/path/to/opnrsd` when testing a different
-build.
+The runner uses `/home/wairuru/opnrs/target/debug/opnrsd` by default when it exists;
+otherwise it uses `/usr/local/sbin/opnrsd`. Override with `OPNRSD=/path/to/opnrsd` when
+testing a different build.
 
 ### Creating VMs from scratch
 
@@ -93,13 +93,13 @@ printf 'inet 10.30.0.2 255.255.255.0\nup\n' > /etc/hostname.em1
 
 On the gateway install `opnrsd` and the offline package bundle as described in
 `docs/OPERATIONS.md` and `packaging/iso/`, and keep the single-VM live scripts in
-`/home/wairuru/opnrs/scripts/lab/live`. The multi-VM directory is copied to
+`/home/wairuru/opnrs/scripts/lab/live`. Copy the multi-VM directory to
 `/home/wairuru/opnrs/scripts/lab/multi`.
 
 ## SSH assumptions and access setup
 
-The workstation key `~/.ssh/id_rsa` is authorized for `wairuru` on all three VMs. Tests are
-written to run as root on the gateway. Gateway-side scripts drive the client and peer over SSH as
+The workstation key `~/.ssh/id_rsa` is authorized for `wairuru` on all three VMs. Tests run as
+root on the gateway. Gateway-side scripts drive the client and peer over SSH as
 `wairuru` with `doas`, using the gateway root key `/root/.ssh/id_rsa`. On a fresh lab, copy the
 workstation lab key to the gateway root account once from the workstation:
 
@@ -132,7 +132,7 @@ doas sh scripts/lab/multi/run-multi.sh
 doas sh scripts/lab/multi/run-multi.sh test_dhcrelay_live.sh
 ```
 
-Results are written to `scripts/lab/multi/results/latest.txt` (override with `RESULTS_FILE`).
+The runner writes results to `scripts/lab/multi/results/latest.txt` (override with `RESULTS_FILE`).
 Each test prints `PASS:` or `FAIL:` lines and exits non-zero on failure. The runner records the
 same summary format as `run-live.sh`. Tests share the gateway, client and peer VMs and internal
 intnets, so run them serially. Do not run the single-VM live suite or another OPNrs apply/serve
@@ -157,8 +157,8 @@ probes and test services listed in `CLEANUP_SERVICES`, destroys test interfaces 
 reloads the original `/etc/pf.conf`, restores runtime forwarding sysctls and restarts services
 that were running before the test. HA tests additionally restore the runtime
 `net.inet.carp.preempt` and `net.inet.carp.log` values. The RAD test removes the fixture-added
-IPv6 address from gateway `em1` with `ifconfig em1 -inet6` after applying restore. `opnrsd serve`
-test processes are killed before restore.
+IPv6 address from gateway `em1` with `ifconfig em1 -inet6` after applying restore. Tests kill
+their `opnrsd serve` processes before restore.
 
 Client and peer safety uses `remote.sh`, pushed to `/tmp/opnrs-multi-remote.sh` on the remote VM.
 Before changing a client or peer, a test calls `remote_backup`, which snapshots
@@ -180,15 +180,15 @@ installed packages left in the offline dependency closure during cleanup. It als
 removes the temporary Suricata rule file, `/var/db/suricata` and `/var/log/opnrs/suricata` if
 they did not exist before the test.
 
-Logs are written under `/tmp/opnrs-multi/logs/` on the gateway, with apply JSON and stderr files
-per test. Remote background logs are under `/tmp/opnrs-multi-remote/logs/` on the client or peer.
+Tests write logs under `/tmp/opnrs-multi/logs/` on the gateway, with apply JSON and stderr files
+per test. Remote background logs go under `/tmp/opnrs-multi-remote/logs/` on the client or peer.
 
 ## Fixtures and tests
 
-All fixtures live in `scripts/lab/multi/configs/`. They use the real OPNrs TOML schema and were
-validated locally with `opnrsd validate` and `opnrsd render`. The full suite was run sequentially
-on the minimal four-VM lab; results are saved in `results/latest.txt` (10 passed, 0 failed).
-Fixtures with `em0` omitted from `network.interfaces` produce expected `unknown_interface`
+All fixtures live in `scripts/lab/multi/configs/`. They use the real OPNrs TOML schema;
+`opnrsd validate` and `opnrsd render` checked them locally. The full suite ran
+sequentially on the minimal four-VM lab; results are saved in `results/latest.txt` (10 passed,
+0 failed). Fixtures with `em0` omitted from `network.interfaces` produce expected `unknown_interface`
 warnings in validation. The HA fixtures include `em0` with `enabled = false` only so gateway
 entries resolve without runtime commands.
 

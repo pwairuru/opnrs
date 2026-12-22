@@ -30,8 +30,8 @@ Measured from the official OpenBSD 8.0 `base80.tgz` on the lab VM:
 The current pruned `base80.tgz` is 64,427,503 bytes and the current ISO is
 98,086,912 bytes. Removing the measured Perl subset should lower the base set
 by roughly 14 to 15 MB compressed, with a similar drop in ISO size before
-accounting for the Rust replacement binaries added to `site80.tgz`. The final
-saving must be measured again after those binaries are added.
+accounting for the Rust replacement binaries added to `site80.tgz`. Measure the
+final saving again after those binaries are added.
 
 Removing Perl also removes a large amount of rarely used code from the
 installed system. That includes network-facing modules, archive parsers,
@@ -120,9 +120,9 @@ binary that keeps the same path and behavior expected by `/etc/rc`.
 
 `adduser` and `rmuser` can use the existing C `useradd`, `usermod`, `userdel`
 and `pwd_mkdb` commands through `opnrs-core::exec`, or write the account files
-directly. The first option keeps OpenBSD account database rules in one place;
-the Rust programs remain responsible for prompts, defaults, validation and
-error messages. The C tools stay in base because they do not use Perl.
+directly. The first option keeps OpenBSD account database rules in one place,
+and the Rust programs handle prompts, defaults, validation and error messages.
+The C tools stay in base because they do not use Perl.
 
 ## Integration with the ISO build
 
@@ -135,9 +135,9 @@ the replacement applets at the paths called by the base scripts:
 the site set after the base set, so these files can replace the pruned originals
 without editing `/etc/daily` or `/etc/rc`.
 
-After the replacements are installed and tested, extend
-`packaging/iso/base-prune.exclude` with these paths. The exact list can be
-generated from the base archive, but the expected groups are:
+After installing and testing the replacements, extend
+`packaging/iso/base-prune.exclude` with these paths. Generate the exact list from
+the base archive; the expected groups are:
 
 ```text
 usr/bin/perl

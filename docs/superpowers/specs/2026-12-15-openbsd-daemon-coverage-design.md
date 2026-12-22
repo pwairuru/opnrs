@@ -1,10 +1,10 @@
-# OpenBSD Daemon Coverage, Live Acceptance Tests & Service Control — Design
+# OpenBSD daemon coverage, live acceptance tests and service control: Design
 
 Date: 2026-12-15
 Status: Approved in conversation ("Yes. Do that.") with added requirements for multi-VM lab docs,
 repeatable documented tests and service start/stop controls.
 
-## Intent & why
+## Intent and why
 
 OPNrs aims to be a complete OpenBSD-native firewall/router control plane. The first delivery
 covered 9 plugins and validated rendered configs against OpenBSD 8.0 tools plus a small pf data-plane
@@ -117,17 +117,19 @@ Paired daemons share one typed config section, one API resource and one UI page:
 
 ## Approaches considered
 
-1. **One umbrella routing plugin + focused new plugins, shared config/API/UI patterns** (chosen):
-   keep existing `routing` plugin id and expand it to all routing daemons; add plugins `ipsec`,
+1. One umbrella routing plugin plus focused new plugins, with shared config/API/UI patterns (chosen).
+   Keep the existing `routing` plugin id and expand it to all routing daemons; add plugins `ipsec`,
    `relayd`, `npppd`, `nsd`, `inetd`, `ifstated`. Typed models in `opnrs-services`, sections in
    `Config`, renderers/validators/reloads/services in plugins, new API/UI modules merged into
-   existing routers. Preserves backward compatibility and lets IPv4/IPv6 paired daemons share
+   existing routers. This preserves backward compatibility and lets IPv4/IPv6 paired daemons share
    config naturally.
-2. **One plugin per daemon** (rejected for now): more plugin enable/disable wiring and old configs
-   would need enabling every new plugin before use; more UI/plugin duplication; can be split later
-   without changing service models because plugin boundaries are independent.
-3. **Minimal generic raw-config templates** (rejected): violates typed validation/security goals,
-   hard to make seamless UI, weak against injection; OPNsense-like structured forms are required.
+2. One plugin per daemon (rejected for now). This needs more plugin enable/disable wiring, and old
+   configs would need every new plugin enabled before use. It also adds UI/plugin duplication. The
+   design can be split later without changing service models because plugin boundaries are
+   independent.
+3. Minimal generic raw-config templates (rejected). This violates typed validation/security goals,
+   is hard to turn into a consistent UI and is weak against injection; OPNsense-like structured forms
+   are required.
 
 ## Key design decisions
 

@@ -1,7 +1,7 @@
 # OpenBSD lab VM
 
-This page describes the lab VM used for live OpenBSD tests. Test-fixture passwords and addresses under
-`scripts/lab/` are for isolated lab networks only. Do not reuse them anywhere else.
+The lab VM runs the live OpenBSD tests. Test-fixture passwords and addresses under
+`scripts/lab/` apply only to isolated lab networks. Do not reuse them anywhere else.
 
 | Field | Value |
 |---|---|
@@ -36,12 +36,12 @@ Notes:
 - OpenBSD 8.0 uses `dhcpleased(8)` (`inet autoconf` in `hostname.if`, with `dhcp` accepted as
   shorthand) and `slaacd(8)`. There is no `authd` binary in the OpenBSD 8.0 base system; system
   authentication is BSD Authentication (`login`/`sshd`/`authpf`/`smtpd`/`radiusd`/`ldapd`/`ypldap`).
-- Rust 1.98.1 is installed on the VM (`doas pkg_add -I rust`) and `/home/wairuru/opnrs` has a
-  native debug build; build with `CARGO_BUILD_JOBS=2` (the repo `.cargo/config.toml` caps jobs at 2).
+- The VM has Rust 1.98.1 (`doas pkg_add -I rust`) and a native debug build in
+  `/home/wairuru/opnrs`. Build with `CARGO_BUILD_JOBS=2`; the repo `.cargo/config.toml` caps jobs at 2.
 - The interactive lab copy runs the real `SystemExecutor` on `http://192.168.100.140:8080`
   (`/usr/local/sbin/opnrsd serve --root / --no-sandbox --listen 0.0.0.0:8080`), no simulation.
   Logs are under `/var/log/opnrs/` and configuration is `/etc/opnrs/config.toml`; use the lab-only admin password created with `opnrsd init` (see the current lab handoff notes).
-- Build threads are limited to 2 (`CARGO_BUILD_JOBS=2`, `.cargo/config.toml` sets `jobs = 2`).
+- Build threads stay at 2 (`CARGO_BUILD_JOBS=2`; `.cargo/config.toml` sets `jobs = 2`).
 
 ## Build/run on the VM
 

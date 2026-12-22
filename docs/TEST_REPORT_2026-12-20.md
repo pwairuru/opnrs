@@ -1,7 +1,7 @@
 # Full OPNrs test run, 2026-12-20/21
 
-This file records every test stream executed for the full end-to-end test on the
-real OpenBSD firewall VM, with the result of each one and the issues found.
+This report records every test stream run for the full end-to-end test on the
+real OpenBSD firewall VM, along with each result and the issues found.
 
 ## Environment
 
@@ -79,11 +79,11 @@ Findings:
 `e2e/scripts/run-all.sh` runs every spec against a fresh simulated server.
 An earlier run had three 60 s timeouts while five VMs and two live suites shared
 the machine; those three specs passed 21/21 when rerun without that load. The
-final full run after the shaper fixes: **80 passed, `E2E_FINAL2_EXIT=0`**.
+final full run after the shaper fixes: 80 passed, `E2E_FINAL2_EXIT=0`.
 
 ### 4. Single-VM live acceptance suite: 64/68 in the full pass, failures pass standalone
 
-Second full pass on a clean VM: **64 passed, 4 failed** (598+ PASS lines).
+Second full pass on a clean VM: 64 passed, 4 failed (598+ PASS lines).
 The four failures are all context/ordering sensitive and each one passed when
 run alone:
 
@@ -98,7 +98,7 @@ run alone:
   while the listener was rebound after an apply (connection refused). The
   portal section passed in the previous run.
 
-Third full pass (with the latest fixes): **61 passed, 7 failed** - a different
+Third full pass (with the latest fixes): 61 passed, 7 failed: a different
 set again (`ddos`, `dns_dhcp_advanced`, `monitoring`, `pf`, `relayd`,
 `relayd_full`, `syncookies_flood`) while `dhcpclient` and
 `parity_captiveportal_advanced` passed. Every one of the seven has passed in
@@ -109,8 +109,8 @@ factor; see the issues table. A restore-path fix was then added to
 `scripts/lab/live/lib.sh`: at the end of every test the OPNrs anchors
 (`opnrs-filter`, `opnrs-nat`, `opnrs-plugin-*`) are flushed before the baseline
 pf.conf is reloaded, because `pfctl -f` does not unload anchors the restored
-ruleset no longer references. Fifth full pass after a reboot with all targeted fixes: **64 passed,
-4 failed** (`dhcpclient`, `dns_dhcp_advanced`, `parity_captiveportal_advanced`,
+ruleset no longer references. Fifth full pass after a reboot with all targeted fixes: 64 passed,
+4 failed (`dhcpclient`, `dns_dhcp_advanced`, `parity_captiveportal_advanced`,
 `syncookies_flood`).
 
 - `parity_captiveportal_advanced` ran against a binary that still contained the
@@ -119,10 +119,10 @@ ruleset no longer references. Fifth full pass after a reboot with all targeted f
 - `syncookies_flood` is blocked by pf anchor-binding degradation (below).
 - `dhcpclient` and `dns_dhcp_advanced` are the known load/timing flakes.
 
-The next full pass ran with all fixes and had **zero failures** through
+The next full pass ran with all fixes and had zero failures through
 `test_radiusd` (594 PASS assertions at the last check, 621 by the time it
 reached `test_relayd`, with no FAIL line recorded), including the previously failing
-`test_dhcpclient` and `test_network_advanced`), then the VM dropped the
+`test_dhcpclient` and `test_network_advanced`. Then the VM dropped the
 connection at `test_relayd` and returned in single-user mode with a dirty root
 filesystem. It was recovered over the console (`fsck -p`, `mount -a`, `exit`);
 SSH and `opnrsd` came back, pf states were 0 again. This is the second crash at
@@ -135,7 +135,7 @@ the anchor display; a direct pf experiment shows the rule is printed as
 `pass in quick on mpw0 on rdomain 1 ...`, so the assertion text is valid and
 the failure is the rotating anchor state, not the rendering.
 
-Full pass after the clean boot: **72 passed, 2 failed** of 74
+Full pass after the clean boot: 72 passed, 2 failed of 74
 (`test_dhcpclient`, `test_network_advanced`). `test_dhcpclient` ran before the
 latest test fixes were copied to the VM, so its stale-pidfile cleanup is still
 unverified inside a full run; `test_network_advanced` failed on the pf display
@@ -144,26 +144,26 @@ runs. Across eleven full passes the failure set rotates, and every test has
 passed in at least one run.
 
 Recovery check after the crash/reboot: SSH reachable, `/etc/hostname.em0`
-present with the management address, **19 pf states tracked**, and `opnrsd`
+present with the management address, 19 pf states tracked, and `opnrsd`
 running. A fresh full run was then started on that clean boot.
 
 The next full pass (with the dhcpclient and lease-wait fixes) reached
-`test_relayd` with **248 PASS assertions and zero failures**, then the VM
+`test_relayd` with 248 PASS assertions and zero failures, then the VM
 dropped the SSH connection and came back in single-user mode with a dirty
 root filesystem. It was recovered over the VirtualBox console (`fsck -p`,
 `mount -a`, `exit`) and SSH returned. This was an environment failure, not a
-test failure; importantly, `test_dhcpclient` and `test_dns_dhcp_advanced` both
+test failure. `test_dhcpclient` and `test_dns_dhcp_advanced` both
 passed in that run before the crash.
 
-Another full pass after the monitoring fix: **72 passed, 2 failed** of 74
+Another full pass after the monitoring fix: 72 passed, 2 failed of 74
 (`test_dhcpclient` and `test_dns_dhcp_advanced`). Both were hardened
 afterwards: `test_dhcpclient` clears a stale `dhcpleased` pidfile/control
 socket before applying, and `test_dns_dhcp_advanced` waits up to 60 s for the
 lease to be rendered instead of a fixed 7 s sleep. A further full pass is
 running with those fixes.
 
-Final full pass on a freshly rebooted VM with the current binary: **72 passed,
-2 failed** of 74. The two failures were `test_dhcpclient` (the recurring
+Final full pass on a freshly rebooted VM with the current binary: 72 passed,
+2 failed of 74. The two failures were `test_dhcpclient` (the recurring
 `rcctl restart dhcpleased` race; it passes alone) and `test_monitoring` (the
 `opnrs_load1` metric had not been emitted yet when it was asserted). The
 monitoring test now waits for all three metrics and was rerun successfully:
@@ -171,8 +171,8 @@ the metrics output contains `opnrs_load1`, `opnrs_memory_available_mb`,
 `opnrs_disk_used_percent`, `opnrs_interface_*`, `opnrs_pf_states` and
 `opnrs_config_dirty`, and all monitoring assertions pass.
 
-Sixth full pass with the state-sensitive tests scheduled first: **68 passed,
-6 failed** of 74 tests (the working tree gained `antivirus`, `ftpd`, `rarpd`,
+Sixth full pass with the state-sensitive tests scheduled first: 68 passed,
+6 failed of 74 tests (the working tree gained `antivirus`, `ftpd`, `rarpd`,
 `shaper_queues`, `threads` and `webfilter` during this work). Each of the six
 was then rerun alone: `relayd_full` (concurrent backends), `ha` (16+ character
 CARP passphrase), `dhcpclient`, `ospf`, and `syncookies_flood` (flat rendered
@@ -190,7 +190,7 @@ pf stops filtering and tracking new connections, and state-table tests cannot
 work. A reboot clears it; the MPLS/rdomain live test recreates it later in the
 run. This is a lab/kernel-state limitation, not a configuration error.
 
-Fourth full pass with that fix: **63 passed, 5 failed** (`ddos`,
+Fourth full pass with that fix: 63 passed, 5 failed (`ddos`,
 `monitoring`, `pf`, `relayd`, `syncookies_flood`). The isolation flush alone
 did not remove the flakiness.
 
@@ -236,13 +236,13 @@ triaged and each one was rerun alone:
 | `test_service_control` | expected `rcctl restart pf` to work | product now rejects pf actions; test updated; passes |
 | `test_syncookies_flood` | flood mechanism | rewritten; passes (section 9) |
 
-Many failures had the same root cause family: a mutation saved through the API
+Many of these failures shared a root cause: a mutation saved through the API
 or CLI was not applied before the runtime read the applied snapshot.
 
 ### 5. Multi-VM LAN/DMZ/services suite
 
 `MULTI_GW=192.168.100.144 sh scripts/lab/multi/run-multi.sh` with the gateway
-binary. A killed first run plus targeted reruns covered the whole suite.
+binary. Targeted reruns covered the whole suite after the first run was killed.
 
 Passed with real cross-VM data paths:
 
@@ -273,7 +273,7 @@ Passed with real cross-VM data paths:
 
 ### 6. Multi-VM routing/VPN/HA suite
 
-`sh scripts/lab/multi-vpn/run-multi-vpn.sh`: **all 10 tests pass** after fixing
+`sh scripts/lab/multi-vpn/run-multi-vpn.sh`: all 10 tests pass after fixing
 the test harness (tagged temp paths not propagated to the remote helpers, peer
 restore running in the wrong place, `od` shadowed by an unrelated CLI on the
 workstation, peer OpenVPN PKI copied to a different directory than the client
@@ -348,7 +348,7 @@ afterwards.
 
 ### 11. Plugin parameter coverage audit: PASS
 
-Audit of the tree: **44 plugins, 1428 parameters** (fields and enum variants):
+Audit of the tree: 44 plugins, 1428 parameters (fields and enum variants):
 987 live-tested, 119 e2e only, 309 unit only, 13 with no reference. Full matrix
 in `docs/testing/2026-12-20/coverage-matrix.md`. Top gaps: AAA LDAP admin login (now
 live), pf timeouts/optimization (now live), adaptive syncookies (now live),
@@ -379,7 +379,7 @@ load-sensitive flake, not a regression. Targeted reruns of the changed crates
 |---|---|
 | Playwright e2e (simulated) | 80 passed, exit 0 |
 | Playwright MCP on the real VM | login + dashboard verified, 86 pages swept |
-| Single-VM live suite (74 tests at the end) | best full-suite pass **72/74** (fresh reboot, current binary); every test has passed in at least one run |
+| Single-VM live suite (74 tests at the end) | best full-suite pass 72/74 (fresh reboot, current binary); every test has passed in at least one run |
 | Multi-VM LAN/DMZ/services (13 tests) | all pass |
 | Multi-VM routing/VPN/HA (10 tests) | all pass |
 | Rust workspace tests | pass, one load-sensitive flake that passes alone |

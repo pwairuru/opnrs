@@ -1,19 +1,20 @@
 # Architecture
 
-## 1. Goals & principles
+## 1. Goals and principles
 
-1. **OpenBSD native**: drive `pf`, `ifconfig`, `route`, `sysctl`, `dhcpd`, `unbound`, `rad`, `ntpd`,
-   `bgpd`, `ospfd` and rc.d — no ports required for core firewall/router features.
-2. **Pure Rust**, memory-safe, small dependency surface, stripped release binary (~9 MB on Linux).
-3. **Shell-free**: all commands are validated `CommandSpec { program, args, sensitive, allow_failure }`
-   executed via `CommandExecutor`; no string interpolation into a shell.
-4. **Declarative & transactional**: subsystems *render* artifacts + validator commands + reload
-   commands; the apply engine snapshots, writes atomically, validates with native daemons, reloads,
-   and rolls back files on any failure.
-5. **Everything is an API**: UI forms and REST handlers call the same config mutation / validation /
-   apply code; plugin registry drives both.
-6. **Test-driven, defense in depth**: every model/validator/renderer has tests; adversarial HTTP,
-   injection, redaction, CSRF and RBAC tests run in CI.
+1. OpenBSD native: OPNrs drives `pf`, `ifconfig`, `route`, `sysctl`, `dhcpd`, `unbound`, `rad`,
+   `ntpd`, `bgpd`, `ospfd` and rc.d. Core firewall and router features need no ports.
+2. Pure Rust: memory-safe with a small dependency surface and a stripped release binary (about 9 MB
+   on Linux).
+3. Shell-free: every command is a validated `CommandSpec { program, args, sensitive, allow_failure }`
+   executed through a `CommandExecutor`, with no string interpolation into a shell.
+4. Declarative and transactional: subsystems render artifacts, validator commands and reload
+   commands. The apply engine snapshots files, writes them atomically, validates them with native
+   daemons, reloads services and rolls back files on any failure.
+5. Everything is an API: UI forms and REST handlers call the same config mutation, validation and
+   apply code, and the plugin registry drives both.
+6. Tests and defense in depth: every model, validator and renderer has tests, and CI runs
+   adversarial HTTP, injection, redaction, CSRF and RBAC tests.
 
 ## 2. Crate dependency graph
 
@@ -104,32 +105,31 @@ classDiagram
   PluginRegistry o-- Plugin
 ```
 
-Built-in plugins (registered in `opnrs-plugins/src/builtin.rs`, `src/extra.rs`,
+Built-in plugins are registered in `opnrs-plugins/src/builtin.rs`, `src/extra.rs`,
 `src/net_extra.rs`, `src/native.rs`, `src/parity.rs`, `src/gateway_extra.rs`, `src/legacy.rs` and
-`src/webfilter.rs`; 48 total). The table below
-lists the original 23 core/daemon plugins; the native parity set adds HA, multi-WAN,
-shaper, ACME, DDNS, captive portal, pflow, syslog, monitoring, AAA, backup, Squid,
-Suricata, OpenVPN, GeoIP and wireless access point plugins. The web filtering and legacy stage
-adds `ftpd`, `rarpd`, `webfilter` and `antivirus`. `PluginInfo::requires_package`
-declares optional packages installed or removed automatically when a package-backed plugin
-is enabled or disabled:
+`src/webfilter.rs`. There are 48 in total. The table below lists the original 23 core and daemon
+plugins. The native parity set adds HA, multi-WAN, shaper, ACME, DDNS, captive portal, pflow,
+syslog, monitoring, AAA, backup, Squid, Suricata, OpenVPN, GeoIP and wireless access point
+plugins. The web filtering and legacy stage adds `ftpd`, `rarpd`, `webfilter` and `antivirus`.
+`PluginInfo::requires_package` declares optional packages that OPNrs installs or removes when a
+package-backed plugin is enabled or disabled:
 
 | id | deps | renders / validates | rc.d services (`rc.conf.local` flags) |
 |---|---|---|---|
-| `network` | — | `NetworkConfig::render()`: `etc/hostname.*`, runtime `ifconfig`/`route` commands | — |
+| `network` | none | `NetworkConfig::render()`: `etc/hostname.*`, runtime `ifconfig`/`route` commands | none |
 | `firewall` | `network` | controls pf stack in registry (`etc/pf.conf`, filter anchor, validators/reloads) | `pf=YES` (via `is_active`) |
-| `nat` | `firewall` | controls NAT anchor inclusion | — |
+| `nat` | `firewall` | controls NAT anchor inclusion | none |
 | `dhcp` | `network` | `etc/opnrs/dhcpd.conf`, `dhcpd -n -c`, `rcctl restart dhcpd` | `dhcpd_flags="-c /etc/opnrs/dhcpd.conf"` |
-| `dns` | — | `etc/opnrs/unbound.conf`, `unbound-anchor -a` (when DNSSEC), `unbound-checkconf`, `rcctl restart unbound` | `unbound_flags="-c /etc/opnrs/unbound.conf"` |
+| `dns` | none | `etc/opnrs/unbound.conf`, `unbound-anchor -a` (when DNSSEC), `unbound-checkconf`, `rcctl restart unbound` | `unbound_flags="-c /etc/opnrs/unbound.conf"` |
 | `rad` | `network` | `etc/opnrs/rad.conf`, `rad -n -f`, `rcctl restart rad` | `rad_flags="-f /etc/opnrs/rad.conf"` |
-| `ntp` | — | `etc/opnrs/ntpd.conf`, `ntpd -n -f`, `rcctl restart ntpd` | `ntpd_flags="-f /etc/opnrs/ntpd.conf"` |
-| `wireguard` | `network` | sensitive `ifconfig wg*` commands (keys never written to artifacts) | — |
+| `ntp` | none | `etc/opnrs/ntpd.conf`, `ntpd -n -f`, `rcctl restart ntpd` | `ntpd_flags="-f /etc/opnrs/ntpd.conf"` |
+| `wireguard` | `network` | sensitive `ifconfig wg*` commands (keys never written to artifacts) | none |
 | `routing` | `network` | `bgpd`, `ospfd` + `ospf6d` (one dual-stack OSPF config), `ripd` + `route6d` (one dual-stack RIP config), `dvmrpd`, `ldpd` (dual-stack), `mrouted`, `eigrpd` (dual-stack); rendered configs, native validators and `rcctl restart` reloads | `bgpd_flags`, `ospfd_flags`, `ospf6d_flags`, `ripd_flags`, `route6d_flags`, `dvmrpd_flags`, `ldpd_flags`, `mrouted_flags`, `eigrpd_flags` |
 | `ipsec` | `network` | private 0600 `etc/opnrs/iked.conf`, `etc/isakmpd/isakmpd.conf` (plus empty `isakmpd.policy` under isakmpd's unveil root), `etc/opnrs/sasyncd.conf`; `iked -n`, `sasyncd -n -c` validators; IKEv1 renders an explicit PRE_SHARED Phase 1 transform; reloads; secrets redacted in API/UI | `iked_flags`, `isakmpd_flags`, `sasyncd_flags` |
 | `relayd` | `network` | `etc/opnrs/relayd.conf`, `relayd -n -f` validator, reload | `relayd_flags` |
 | `npppd` | `network` | private 0600 `etc/npppd/opnrs.conf` + `opnrs-users`, `npppd -n -f`, pipex sysctl reload, reload | `npppd_flags` |
-| `nsd` | — | `etc/opnrs/nsd.conf` + `etc/opnrs/nsd/zones/<zone>.zone`, `nsd-checkconf` and `nsd-checkzone` validators, reload | `nsd_flags` |
-| `inetd` | — | `etc/opnrs/inetd.conf`, no configtest, reload | positional config path in `inetd_flags` |
+| `nsd` | none | `etc/opnrs/nsd.conf` + `etc/opnrs/nsd/zones/<zone>.zone`, `nsd-checkconf` and `nsd-checkzone` validators, reload | `nsd_flags` |
+| `inetd` | none | `etc/opnrs/inetd.conf`, no configtest, reload | positional config path in `inetd_flags` |
 | `ifstated` | `network` | `etc/opnrs/ifstated.conf`, `ifstated -n -f` validator, reload | `ifstated_flags` |
 | `dhcpclient` | `network` | `etc/opnrs/dhcpleased.conf`, `etc/opnrs/dhcp6leased.conf`, `dhcpleased -n -f` and `dhcp6leased -n -f` validators, reloads | `dhcpleased_flags`, `dhcp6leased_flags`, optional `slaacd_flags`/`resolvd_flags` |
 | `dhcrelay` | `network` | no config file; validated flags for `dhcrelay(8)`/`dhcrelay6(8)`, reloads | `dhcrelay_flags`, `dhcrelay6_flags` |
@@ -141,8 +141,8 @@ is enabled or disabled:
 | `proxies` | `network`, `firewall` | pf anchor `opnrs-plugin-proxies` with ftp/tftp divert rules + proxy dynamic anchors; reloads | `ftpproxy_flags`, `tftpproxy_flags` |
 | `ftpd` | `network` | standalone rc.d flags or inetd entry, passive port sysctls, `etc/opnrs/ftpd` anchor for allowed networks; reloads `sysctl`/`rcctl` | `ftpd_flags` (standalone) |
 | `rarpd` | `network` | `etc/ethers`, managed `/etc/hosts` block (`ManagedBlock` merge), service flags; reload `rcctl restart rarpd` | `rarpd_flags` |
-| `webfilter` | `squid` | `etc/opnrs/webfilter/categories/*.txt`, `etc/opnrs/webfilter/block_pages/ERR_OPNRS_*.html`; consumed by Squid config | — |
-| `antivirus` | `squid` (packages `clamav`, `c-icap`) | `etc/opnrs/antivirus/{clamd,c-icap,squidclamav}.conf`; Squid ICAP lines; capability status endpoint | — |
+| `webfilter` | `squid` | `etc/opnrs/webfilter/categories/*.txt`, `etc/opnrs/webfilter/block_pages/ERR_OPNRS_*.html`; consumed by Squid config | none |
+| `antivirus` | `squid` (packages `clamav`, `c-icap`) | `etc/opnrs/antivirus/{clamd,c-icap,squidclamav}.conf`; Squid ICAP lines; capability status endpoint | none |
 
 Dependencies must be explicitly enabled; cycles, unknown plugins, disabled dependencies and
 duplicate/invalid ids are errors. Rendering order is deterministic topological order.
@@ -158,23 +158,23 @@ duplicate/invalid ids are errors. Rendering order is deterministic topological o
 /etc/opnrs/pf/opnrs-plugin-<id>.anchor   # optional plugin pf_anchor bodies
 ```
 
-- **Main `/etc/pf.conf`**: header, `set ...` options (skip interfaces, block-policy, state-policy,
+- Main `/etc/pf.conf`: the header, `set ...` options (skip interfaces, block-policy, state-policy,
   optimization, syncookies, state-defaults, reassemble, limits in the order states, src-nodes,
   frags, tables, table-entries, anchors, pktdelay-pkts, timeouts, loginterface), alias tables
-  (`table <NAME> persist { ... }`; URL aliases empty), persistent overload tables
+  (`table <NAME> persist { ... }`; URL aliases are empty), persistent overload tables
   (`table <name> persist` once per overload table referenced by an enabled rule, in first-use order,
-  after aliases and extra tables and before traffic shaping and anchors), then anchor directives in
-  evaluation order: **NAT anchor → plugin anchors → filter anchor**. Anchor load paths are absolute
+  after aliases and extra tables and before traffic shaping and anchors), and anchor directives in
+  evaluation order: NAT anchor → plugin anchors → filter anchor. Anchor load paths are absolute
   `/etc/opnrs/pf/<name>.anchor`.
-- **NAT anchor** (OpenBSD 7.x/8.x rule options):
+- NAT anchor (OpenBSD 7.x/8.x rule options):
   - port forwards: `pass in quick on <if> <af> proto <p> from <src> to <dst> port <dport> rdr-to <ip> port <rport>`
   - outbound NAT: `match out on <if> <af> [proto <p>] from <src> to <dst> nat-to (<if>|<ip>|<ALIAS>) [static-port]`
   Because outbound uses `match` (not `pass`), firewall filtering still decides pass/block in the
   filter anchor. Port forwards are `pass in quick` and must precede the filter anchor's default deny.
-- **Filter anchor**: enabled rules in order (`pass|block|block return|match`, direction, optional
+- Filter anchor: enabled rules in order (`pass|block|block return|match`, direction, optional
   `log`, optional `quick`, `on <if>`, `inet|inet6`, `proto`, `from ... to ...`, `icmp-type`,
   `flags`, state, `label`, schedule comment), then the firewall plugin appends
-  `block drop log quick all label "opnrs-default-deny"` — default-deny by construction.
+  `block drop log quick all label "opnrs-default-deny"`, which makes default-deny explicit.
 
   For pass rules with state tracking, state options render in one parenthesized list after the
   state clause in the order `max-src-states`, `max-src-nodes`, `max-src-conn`,
@@ -203,11 +203,11 @@ duplicate/invalid ids are errors. Rendering order is deterministic topological o
 | `etc/sysctl.conf` | `opnrs-apply::system` | 0644 |
 | `etc/rc.conf.local` | `opnrs-apply::system` | 0644 |
 
-`etc/rc.conf.local` contains `opnrsd_flags=""`, `pkg_scripts="opnrsd ..."` (including package-backed services such as Squid, Suricata and generated OpenVPN instances), and `pf=YES`
-(when firewall active) and `<service>_flags="..."` for each active service.
-OpenBSD `/etc/rc` starts package daemons listed in `pkg_scripts`, so opnrsd
-starts on boot. `etc/sysctl.conf` sets IPv4/IPv6 forwarding=1, redirects=0,
-source-route=0 and is applied immediately via a `sysctl` reload command.
+`etc/rc.conf.local` contains `opnrsd_flags=""`, `pkg_scripts="opnrsd ..."` (including
+package-backed services such as Squid, Suricata and generated OpenVPN instances), `pf=YES` when the
+firewall is active, and `<service>_flags="..."` for each active service. OpenBSD `/etc/rc` starts
+package daemons listed in `pkg_scripts`, so opnrsd starts on boot. `etc/sysctl.conf` sets IPv4/IPv6
+forwarding=1, redirects=0 and source-route=0, and a `sysctl` reload command applies it immediately.
 
 ## 7. Apply transaction
 
@@ -305,21 +305,21 @@ The diagnostic log at `<root>/var/log/opnrs/opnrsd.log` is separate from the aud
 
 ## 12. Real OpenBSD compatibility notes (verified on OpenBSD 8.0)
 
-The following were caught by validating rendered configurations with real OpenBSD 8.0 tools on the
-lab VM and fixed:
+Validating rendered configurations with real OpenBSD 8.0 tools on the lab VM caught the following
+problems, all of which are fixed:
 
-1. **pf NAT syntax**: OpenBSD 8.0 removed classic `rdr ... ->` / `nat on ... ->`; OPNrs now emits
-   `pass in quick ... rdr-to ...` and `match out ... nat-to ...` and orders the NAT anchor before
+1. pf NAT syntax: OpenBSD 8.0 removed classic `rdr ... ->` / `nat on ... ->`. OPNrs now emits
+   `pass in quick ... rdr-to ...` and `match out ... nat-to ...`, and orders the NAT anchor before
    the filter anchor.
-2. **Unbound DNSSEC**: OpenBSD's unbound build rejects `dnssec-validation`; OPNrs relies on the
-   default validator module + `auto-trust-anchor-file: "/var/unbound/db/root.key"` (bootstrapped
-   with `unbound-anchor` before `unbound-checkconf`) and uses `module-config: "iterator"` when
-   DNSSEC is disabled.
-3. **RAD options**: rad.conf requires `autonomous address-configuration yes|no`,
-   `managed address configuration yes|no`, `other configuration yes|no`.
-4. **hostname.if**: options are ordered topology → description → MTU → addressing → `up`;
-   OpenBSD base has no DHCPv6 address client, so `Ipv6Mode::Dhcp6` is rejected by validation and
-   removed from the UI (SLAAC/autoconf, static IPv6 and `dhcp6leased` PD are the supported paths).
+2. Unbound DNSSEC: OpenBSD's unbound build rejects `dnssec-validation`. OPNrs relies on the
+   default validator module and `auto-trust-anchor-file: "/var/unbound/db/root.key"`
+   (bootstrapped with `unbound-anchor` before `unbound-checkconf`), and uses
+   `module-config: "iterator"` when DNSSEC is disabled.
+3. RAD options: rad.conf requires `autonomous address-configuration yes|no`,
+   `managed address configuration yes|no` and `other configuration yes|no`.
+4. `hostname.if`: options are ordered topology → description → MTU → addressing → `up`. OpenBSD
+   base has no DHCPv6 address client, so `Ipv6Mode::Dhcp6` is rejected by validation and removed
+   from the UI. SLAAC/autoconf, static IPv6 and `dhcp6leased` PD are the supported paths.
 5. `dhcpd -n -c`, `ntpd -n -f`, `bgpd -n -f`, `ospfd -n -f`, `rad -n -f`, `unbound-checkconf` and
    `pfctl -nf` all return success for the full-feature rendered configuration.
 
@@ -327,9 +327,17 @@ See [PHYSICAL_TESTS.md](PHYSICAL_TESTS.md) for the validation evidence and lab p
 
 ## 13. Native parity extensions
 
-The native parity stage adds typed modules and plugins without importing third-party daemons:
+The native parity extensions add typed modules and plugins without importing third-party daemons:
 
-- `opnrs-pf`: `TrafficShapingConfig` models OpenBSD 8.0 native bandwidth `queue` trees (`TrafficQueue`: root/child, bandwidth/min/max/burst/flows/qlimit/default) and `ShapingPolicy` entries that generate `pol_<name>` queues plus `match out ... set queue` rules; filter rules can set `queue`. State/source limiters, rule `set delay`/`set prio`, NAT `OutboundNatMode`, `OneToOneNat` (`binat-to`), `Nptv6Rule`, port-forward `nat_reflection`, rule `gateway`/`reply_to`, `pflow`, and `render_filter_anchor_at_with_context` for scheduled/failover anchor reloads remain. Because OpenBSD 8.0 `pfctl` resolves limiter names while loading anchors but rejects queue declarations inside anchors, the filter anchor repeats limiter definitions and policy match rules while queue declarations live in the main `pf.conf`.
+- `opnrs-pf`: `TrafficShapingConfig` models OpenBSD 8.0 native bandwidth `queue` trees
+  (`TrafficQueue`: root/child, bandwidth/min/max/burst/flows/qlimit/default) and `ShapingPolicy`
+  entries that generate `pol_<name>` queues plus `match out ... set queue` rules. Filter rules can
+  set `queue`. The module also keeps state/source limiters, rule `set delay`/`set prio`, NAT
+  `OutboundNatMode`, `OneToOneNat` (`binat-to`), `Nptv6Rule`, port-forward `nat_reflection`, rule
+  `gateway`/`reply_to`, `pflow`, and `render_filter_anchor_at_with_context` for scheduled and
+  failover anchor reloads. OpenBSD 8.0 `pfctl` resolves limiter names while loading anchors but
+  rejects queue declarations inside anchors, so the filter anchor repeats limiter definitions and
+  policy match rules while queue declarations live in the main `pf.conf`.
 - `opnrs-net`: `IpAlias`, `PppoeInterface` (PPPoE hostname/runtime commands, secret redaction), `TunnelInterface` (GIF/GRE/VXLAN), and `GatewayGroup` (failover/load-balance route targets with weights).
 - `opnrs-services`: `ha` (CARP, pfsync, config sync, sysctl entries), `acme` (acme-client.conf), `ddns` (DynDNS2/HTTP/RFC 2136), `captiveportal` (pf anchor + tables `opnrs_cp_authed` and `opnrs_cp_bypass`, bypass entries), `pflow` (flow export commands), `syslog` (OpenBSD 8.0 syslog.conf grammar), `monitor` (metrics/alerts/webhooks/SMTP model), `ftpd`, `rarpd`, `webfilter` (policy evaluation, category parsing, block pages, Squid rule rendering), `squid` (proxy users, SSL bump, delay pools, ICAP), `antivirus` (ClamAV/c-icap configs), plus Unbound TLS/DNS64/blocklist/lease records, dhcpd advanced options/lease parser and IPsec certificate/mobile/EAP-RADIUS/radius config.
 - `opnrs-auth`: LDAPv3 BER client (bind/search/user-bind, TLS), native RADIUS PAP client (MD5 request/response authenticators, retries, Class mapping), RFC 6238 TOTP and external sessions.

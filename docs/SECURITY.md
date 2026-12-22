@@ -1,33 +1,35 @@
 # Security model
 
-OPNrs is a security device: the admin plane must stay locked down while the data plane (pf, NAT,
-routing, VPN) does its job. This document describes the threat model, implemented controls and
-known limitations, mapped to code and tests.
+OPNrs is a security device, so the admin plane has to stay locked down while the data plane
+handles pf, NAT, routing and VPN traffic. This document describes the threat model, implemented
+controls and known limitations, with references to the code and tests.
 
-## 1. Threat model & trust boundaries
+## 1. Threat model and trust boundaries
 
-- **Untrusted network clients**: can reach only configured data-plane services and any exposed
-  web listener. They must never reach admin UI/API without credentials; pf default-deny protects
+- Untrusted network clients can reach only configured data-plane services and any exposed web
+  listener. They must never reach the admin UI or API without credentials; pf default-deny protects
   forwarded traffic.
-- **Untrusted authenticated lower-privilege users**: a `viewer` must not mutate config or manage
-  users/tokens/plugins; an `operator` must not manage users, tokens, plugins, backup export/import
-  or web listener settings. Enforced by `Role` capability checks in every handler and tested.
-- **Hostile input to the web layer**: request bodies, forms, cookies, headers, JSON, query
-  parameters, imported configuration. Controls: strict validation, output escaping, CSP,
-  body-size limit, no shell.
-- **Compromised admin browser**: mitigated with HttpOnly/SameSite=Strict host-only cookies, CSRF
-  tokens bound to sessions, CSP without inline script/style, no CORS, no open redirects.
-- **Insider/local log readers**: secrets never appear in config reads, API responses, HTML, audit
-  log, plan output, logs or error messages; config/audit/revision/backup files are 0600/0700.
+- Untrusted authenticated lower-privilege users face two limits. A `viewer` must not mutate
+  config or manage users, tokens or plugins. An `operator` must not manage users, tokens, plugins,
+  backup export/import or web listener settings. `Role` capability checks enforce both limits in
+  every handler, and the tests cover them.
+- Hostile input to the web layer can arrive in request bodies, forms, cookies, headers, JSON,
+  query parameters or imported configuration. The controls are strict validation, output escaping,
+  CSP, a body-size limit and no shell.
+- A compromised admin browser is mitigated with HttpOnly/SameSite=Strict host-only cookies, CSRF
+  tokens bound to sessions, a CSP without inline script or style, no CORS and no open redirects.
+- Insider or local log readers must never find secrets in config reads, API responses, HTML, the
+  audit log, plan output, logs or error messages. Config, audit, revision and backup files are
+  0600/0700.
 
-## 2. Authentication & authorization
+## 2. Authentication and authorization
 
 ### Passwords (`opnrs-auth`)
 - Argon2id v19 PHC hashes via the `argon2` crate. Production parameters m=19456 KiB, t=2, p=1;
   `PasswordHasher::testing()` uses m=4096, t=1, p=1 for fast tests (still standard PHC format).
 - Passwords > 1024 bytes are rejected on hash and verification never panics.
-- `PasswordPolicy::default`: min 12 chars, max 128, rejects passwords containing the username
-  (case-insensitive); stricter classes available via `strict()`.
+- `PasswordPolicy::default` requires 12 to 128 characters and rejects passwords that contain the
+  username (case-insensitive). `strict()` enables stricter classes.
 - Timing: unknown usernames still run an Argon2 verification against a dummy hash
   (`attempt_login`), returning the same generic error.
 
@@ -39,16 +41,16 @@ known limitations, mapped to code and tests.
 | Run diagnostics | yes | yes | no |
 | Manage users / tokens / plugins / backups / import/export / web settings | yes | no | no |
 
-- Last active administrator protection: cannot disable, demote or delete the last enabled admin
-  via API or UI (409 Conflict). Imported configs with no active admin are rejected.
-- Disabling/deleting a user or changing their password revokes all sessions; role changes update
-  live sessions (`set_role_for_user`), and every request re-checks the user record (disabled or
-  missing users are rejected and their session revoked).
+- Last active administrator protection prevents disabling, demoting or deleting the last enabled
+  admin through the API or UI (409 Conflict). Imported configs with no active admin are rejected.
+- Disabling or deleting a user, or changing that user's password, revokes all sessions. Role
+  changes update live sessions (`set_role_for_user`), and every request re-checks the user record:
+  disabled or missing users are rejected and their session is revoked.
 
-### Sessions, cookies, CSRF
-- Login creates a 256-bit random URL-safe token (`random_token(32)`) + 192-bit CSRF token.
+### Sessions, cookies and CSRF
+- Login creates a 256-bit random URL-safe token (`random_token(32)`) and a 192-bit CSRF token.
   Only SHA-256(token) is stored (`SessionStore`).
-- Idle timeout (default 1800 s) and absolute timeout (default 43200 s) enforced on each request.
+- Each request enforces the idle timeout (default 1800 s) and absolute timeout (default 43200 s).
 - Cookie `opnrs_session`: `Path=/; HttpOnly; SameSite=Strict; Max-Age=<absolute>`, host-only (no
   `Domain`); `Secure` when TLS is configured or `web.secure_cookies=true`; HSTS with TLS.
 - API session writes require `X-CSRF-Token` matching the session CSRF (constant-time compare);
@@ -57,17 +59,18 @@ known limitations, mapped to code and tests.
   CSRF; the cookie is cleared after successful login.
 - Bearer API tokens are exempt from CSRF by design (no ambient browser credentials); using a
   Bearer header suppresses cookie fallback, so an invalid token cannot silently use a session.
-- Logout revokes the session server-side and clears the cookie; password change revokes all
-  sessions of that user.
-- Login throttling (`LoginLimiter`, default 5 failures / 300 s window → 900 s lockout) returns 429
-  with `Retry-After` and logs a `Denied` audit event; successful login resets the counter.
+- Logout revokes the session on the server and clears the cookie. A password change revokes all
+  sessions for that user.
+- Login throttling (`LoginLimiter`, default 5 failures in a 300 s window, then a 900 s lockout)
+  returns 429 with `Retry-After` and logs a `Denied` audit event. A successful login resets the
+  counter.
 
 ### API tokens
-- Format `opnrs_<id>_<43 base64url chars>`; only SHA-256 of the full token is stored. Raw secret is
-  returned once at creation and never again. Expiry and disabled flags enforced; names validated
-  and unique; comparisons constant-time.
+- Tokens use the format `opnrs_<id>_<43 base64url chars>`. Only SHA-256 of the full token is
+  stored. The raw secret is returned once at creation and never again. Expired or disabled tokens
+  are rejected. Names must be valid and unique, and token comparisons use constant time.
 
-## 3. Secret handling & redaction
+## 3. Secret handling and redaction
 
 - Secrets in config: user `password_hash` (and `totp_secret`), API `token_hash`, WireGuard
   `private_key` / `preshared_key`, BGP neighbor `password`, IPsec tunnel `psk`, sasyncd
@@ -77,8 +80,8 @@ known limitations, mapped to code and tests.
   they can run external `exec`/module programs and divert SMTP; `spamd.key` and `radiusd.conf`
   are private 0600 artifacts. GET responses and HTML pages redact all of these values and PUT
   preserves stored secrets when `[redacted]` is returned.
-- `GET /api/v1/config`, config export UI? (export is full backup, admin-only, audited), user/token
-  list endpoints and all HTML pages never expose secrets:
+- `GET /api/v1/config`, user and token list endpoints, and all HTML pages never expose secrets.
+  The config export is the full backup and requires an administrator; it is audited.
   - `GET /api/v1/wireguard` and BGP return `[redacted]` placeholders; `PUT` accepts `[redacted]`
     and preserves the stored secret by matching id/address.
   - Users/tokens views omit hashes entirely.
@@ -110,20 +113,22 @@ known limitations, mapped to code and tests.
     messages and logs omit URLs, query strings and response bodies.
   - `rarpd` renders `/etc/ethers` and a marked managed block in `/etc/hosts`; the apply engine's
     managed-block merge preserves unrelated host lines and validates markers.
-- File permissions: config 0600, revision files 0600, audit log 0600, backup snapshots 0700 dirs /
-  0600 files, private dirs 0700. Config file itself contains password hashes, private keys and
-  token hashes and is created 0600.
-- Audit events contain actor/action/target/outcome (never credentials, keys or raw tokens). Tests
-  scan the raw audit file after token creation, user creation, WireGuard config and apply.
+- File permissions are 0600 for the config, revision files and audit log, 0700 for backup
+  snapshot directories and private directories, and 0600 for backup snapshot files. The config file
+  contains password hashes, private keys and token hashes, and OPNrs creates it with mode 0600.
+- Audit events record actor, action, target and outcome, never credentials, keys or raw tokens.
+  Tests scan the raw audit file after token creation, user creation, WireGuard config and apply.
 
 ## 4. Injection defenses
 
-### Command / option injection
-- No shell anywhere; `SystemExecutor` calls `Command::new(program).args(...).env_clear()` with fixed
-  PATH; program names and args are validated (no whitespace/control/NUL, safe charset).
-- Diagnostics (`ping`, `traceroute`, `dig`) accept only validated targets: control characters
-  rejected, trimmed, IP or strict DNS hostname, leading `-` forbidden (blocks option injection),
-  max length 253; ping count 1..=10; DNS record type whitelist; commands built as fixed args.
+### Command and option injection
+- OPNrs never uses a shell. `SystemExecutor` calls `Command::new(program).args(...).env_clear()`
+  with a fixed PATH. Program names and arguments are validated to reject whitespace, control
+  characters and NUL, and to allow only a safe character set.
+- Diagnostics (`ping`, `traceroute`, `dig`) accept only validated targets. OPNrs trims the input
+  and rejects control characters, leading `-` (which blocks option injection) and targets longer
+  than 253 characters. The target must be an IP address or strict DNS hostname. Ping count is
+  1..=10, DNS record types come from a whitelist, and commands use fixed arguments.
 - `@ROOT@` placeholder resolution only replaces a leading `@ROOT@` / `@ROOT@/` argument.
 
 ### Configuration injection
@@ -136,10 +141,11 @@ known limitations, mapped to code and tests.
   - unbound: hostnames/domains validated, local-data values parsed, quoted strings escaped.
   - rad/bgpd/ospfd/ntpd/rc.conf.local/sysctl: strict field validators; plugin service names and
     flags validated before writing `rc.conf.local`; timeout keys whitelisted.
-- Tests submit newline/quote/`pass in all`/`}` payloads through API and UI and assert 4xx + no
-  config change (`configuration_injection_payloads_are_rejected`, `dhcp_and_service_...`).
+- Tests submit newline, quote, `pass in all` and `}` payloads through the API and UI. They assert
+  a 4xx response and no config change (`configuration_injection_payloads_are_rejected`,
+  `dhcp_and_service_...`).
 
-### Template injection & XSS
+### Template injection and XSS
 - Askama compile-time templates auto-escape all `{{ }}` output; no `|safe` is used for user data.
 - Flash messages are user-controlled query strings capped at 400 chars, HTML-escaped, and rendered
   literally (template syntax like `{{7*7}}` is not evaluated).
@@ -149,7 +155,7 @@ known limitations, mapped to code and tests.
 - CSP on every response: `default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; font-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`.
   No inline `<script>` or `style=` attributes in templates; JS/CSS are static same-origin assets.
 
-### Path traversal / open redirect / header injection
+### Path traversal, open redirect and header injection
 - Artifact paths validated: relative, components restricted, no `..`, `.`, empty, backslash or NUL;
   duplicate artifact paths rejected. Revisions ids restricted to `[A-Za-z0-9_-]{1,64}`; traversal
   attempts in `/api/v1/revisions/...` and UI rollback return 400/404.
@@ -165,7 +171,7 @@ known limitations, mapped to code and tests.
 - User-controlled values never become header values except cookies generated server-side; token
   names/usernames restrictions prevent header/log injection.
 
-## 5. DDoS protections
+## 5. DDoS protection
 
 OPNrs exposes native pf(4) DDoS controls that OpenBSD 8.0 accepts in `pfctl -nf`. FreeBSD and OPNsense-only options are not exposed or emitted.
 
@@ -213,7 +219,7 @@ Overload entries are added by pf and persist in the kernel table until they are 
 
 OpenBSD 8.0 pf has no `set limit src-states`, `adaptive.start`, `adaptive.end`, `max states` or `max-pkt-rate` directives. Those FreeBSD and OPNsense options are not exposed in the model, UI or renderer.
 
-## 6. Transport & HTTP hardening
+## 6. Transport and HTTP hardening
 
 - Default bind is `127.0.0.1:8080`; binding a non-loopback address without TLS produces a config
   validation warning. TLS via rustls (ring provider), PEM cert/key, ALPN http/1.1.
@@ -227,27 +233,27 @@ OpenBSD 8.0 pf has no `set limit src-states`, `adaptive.start`, `adaptive.end`, 
 - Unauthenticated UI requests redirect to `/login?next=...` (local path only); API returns 401
   JSON with `WWW-Authenticate: Bearer`. Unknown API endpoints return JSON 404.
 
-## 7. Transactional apply & rollback
+## 7. Transactional apply and rollback
 
-- Configuration is only activated by `apply`: files are backed up first (0700/0600 snapshot),
-  written atomically with exact modes, validated by native tools, then reload commands run.
-- Any validator or reload failure restores every touched file (new files removed, old content and
-  mode restored) and best-effort replays reloads after a reload failure; the error states
-  "configuration rolled back". The web dirty flag stays set until a successful apply.
-- This prevents partial/broken pf or daemon configs from persisting.
+- Only `apply` activates configuration. It backs up files first (0700/0600 snapshot), writes them
+  atomically with exact modes, validates them with native tools, and then runs reload commands.
+- If a validator or reload fails, OPNrs restores every touched file (new files removed, old
+  content and mode restored) and makes a best-effort replay of reloads after a reload failure. The
+  error says "configuration rolled back". The web dirty flag stays set until a successful apply.
+- This keeps partial or broken pf and daemon configurations from persisting.
 
 ### Service runtime controls
 
-- `/api/v1/services/{name}/start|stop|restart` and the Status -> Services buttons validate the
-  service name (`^[a-z][a-z0-9_]{0,31}$`) and action allowlist, run shell-free
-  `rcctl <action> <name>`, require operator+ (`AuthActor::require_write`), enforce CSRF for
-  session cookies, audit every attempt (`service.<action>` success/failure), and return 502 on
-  non-zero rcctl exits. Viewers receive 403 before any command executes. UI forms require CSRF and
-  hide buttons for read-only users.
+- The `/api/v1/services/{name}/start|stop|restart` endpoints and Status -> Services buttons
+  validate the service name (`^[a-z][a-z0-9_]{0,31}$`) and action allowlist, run a shell-free
+  `rcctl <action> <name>`, require operator or admin (`AuthActor::require_write`), enforce CSRF
+  for session cookies, audit every attempt (`service.<action>` success or failure), and return 502
+  when `rcctl` exits non-zero. Viewers receive 403 before any command executes. UI forms require
+  CSRF and hide buttons from read-only users.
 
-## 8. OpenBSD sandbox (`unveil` + `pledge`)
+## 8. OpenBSD sandbox (`unveil` and `pledge`)
 
-- On OpenBSD, `opnrsd serve` applies `sandbox::spec(&paths)` after startup:
+- During startup on OpenBSD, `opnrsd serve` applies `sandbox::spec(&paths)`:
   - unveils managed roots where files are written (`/etc`, `/etc/opnrs`, root-relative
     `/var/db/opnrs`, `/var/log/opnrs`, `/var/unbound`, `/var/nsd`, `/var/run` `rwc`, plus custom
     `--root` `rwc`), `/tmp` `rwc`, `/dev/pf` `rw` (pfctl), and read-only/exec paths
@@ -260,21 +266,22 @@ OpenBSD 8.0 pf has no `set limit src-states`, `adaptive.start`, `adaptive.end`, 
   - package management from the UI needs root-relative `/usr/local` `rwcx` (offline bundle reads,
     `pkg_add`/`pkg_delete` file installation and package daemon execution) and `/var` `rwc` for the
     package database and package-created runtime trees (`/var/squid`, `/var/suricata`, logs).
-    Revealing `/usr/local` and `/var` is the minimum needed for seamless package install and remove
-    while `unveil`/`pledge` is active; packages without those writes still work inside the sandbox.
+    The sandbox exposes `/usr/local` and `/var` because package installation and removal need
+    them while `unveil`/`pledge` is active. Packages that do not need those writes still work
+    inside the sandbox.
   - `unveil(2)` returns `ENOENT` for non-existent paths on OpenBSD 8.0, so `existing_unveil()`
     skips optional paths that are absent at startup (e.g. `/etc/opnrs/pf` on a fresh install);
     their parent directories are already unveiled, so created files remain reachable.
-  - promises: `stdio rpath wpath cpath fattr flock unix inet dns proc exec id unveil`.
-- `--no-sandbox` exists for debugging only; non-OpenBSD platforms make sandboxing a no-op.
-- Note: the sandbox spec is intentionally broad enough for exec'ing native daemon tools; review
-  and tighten if your deployment does not need diagnostics/exec from the web user.
+  - The pledge promises are `stdio rpath wpath cpath fattr flock unix inet dns proc exec id unveil`.
+- `--no-sandbox` exists for debugging only. Non-OpenBSD platforms treat sandboxing as a no-op.
+- The sandbox specification is broad enough to execute native daemon tools. Review and tighten it
+  if your deployment does not need diagnostics or execution from the web user.
 
-## 9. Logging & audit
+## 9. Logging and audit
 
-- Audit sink is JSON-lines at `/var/log/opnrs/audit.jsonl` mode 0600. Events: login
-  success/failure/denied, logout, password change, user/token/plugin/config/service CRUD, apply,
-  diagnostics, export/import/rollback. Sensitive values are never included.
+- The audit sink is JSON Lines at `/var/log/opnrs/audit.jsonl` with mode 0600. Events cover login
+  success, failure and denial, logout, password change, user/token/plugin/config/service CRUD,
+  apply, diagnostics, export/import/rollback. Sensitive values are never included.
 - Application logs (`tracing`) use redacted command strings. Runtime worker/blocking thread
   pool limits can be lowered for resource-constrained hosts; see `docs/OPERATIONS.md`.
 - Antivirus scanning is optional and off by default because ClamAV/c-icap need substantial RAM
@@ -284,7 +291,7 @@ OpenBSD 8.0 pf has no `set limit src-states`, `adaptive.start`, `adaptive.end`, 
 - In-memory sessions and limiter reset on daemon restart (sessions are logged out; limiter state
   clears). Audit, revisions, backups and config persist.
 
-## 10. Known limitations / hardening checklist
+## 10. Known limitations and hardening checklist
 
 - TOTP MFA is available for local users. WebAuthn, external IdP/OIDC and HSM integration are not implemented; local admin auth uses Argon2id users.
 - Sessions/limiter are in-memory (single-node daemon); API tokens persist hashed in config.
@@ -303,12 +310,13 @@ OpenBSD 8.0 pf has no `set limit src-states`, `adaptive.start`, `adaptive.end`, 
 
 ## 11. Security test suites
 
-- `crates/opnrs-web/tests/security_adversarial.rs` — path/header auth bypasses, CSRF binding across
-  sessions, token forgery/swap, open redirects, privilege escalation, mass assignment, config
-  injection payloads, oversized/deep inputs, audit secret scan, XSS/template injection, traversal,
-  cookie flags/parsing, diagnostics option injection, error leakage, method restrictions.
-- `api_auth.rs`, `api_users_tokens_plugins.rs`, `api_resources.rs`, `api_ops.rs` — authn/z, RBAC,
-  redaction, last-admin, revocation, CSRF, rate limiting, validation, apply/rollback.
-- `opnrs-auth/tests/*` — Argon2id, policy, sessions/timeouts/eviction, token expiry, limiter.
-- `e2e/tests/06-ops-security.spec.ts` (+ `01-auth.spec.ts`) — browser-level XSS/CSRF/headers/viewer
-  restrictions/redaction checks.
+- `crates/opnrs-web/tests/security_adversarial.rs`: path and header auth bypasses, CSRF binding
+  across sessions, token forgery and swap, open redirects, privilege escalation, mass assignment,
+  config injection payloads, oversized and deep inputs, audit secret scan, XSS/template injection,
+  traversal, cookie flags and parsing, diagnostics option injection, error leakage and method
+  restrictions.
+- `api_auth.rs`, `api_users_tokens_plugins.rs`, `api_resources.rs`, `api_ops.rs`: authn/z, RBAC,
+  redaction, last-admin protection, revocation, CSRF, rate limiting, validation and apply/rollback.
+- `opnrs-auth/tests/*`: Argon2id, policy, sessions, timeouts, eviction, token expiry and limiter.
+- `e2e/tests/06-ops-security.spec.ts` and `01-auth.spec.ts`: browser checks for XSS, CSRF, headers,
+  viewer restrictions and redaction.

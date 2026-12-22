@@ -1,16 +1,16 @@
-# Remaining E2E Coverage Plan (Post-Initial Full Run)
+# Remaining E2E coverage plan (post-initial full run)
 
 > **For agentic workers:** Use this document as the persistent handoff/checklist for the next sessions. Work tasks in order, keep results in `scripts/lab/*/results/`, and do not overwrite existing passing evidence unless re-running the affected suite with the final binary.
 
-**Goal:** Replace the remaining mock/config-only coverage with real protocol/data-plane tests where feasible on the minimal OpenBSD lab, correct status documentation, and leave only genuinely external/hardware-dependent items marked as needing user testing.
+**Goal:** Replace the remaining mock/config-only coverage with real protocol and data-plane tests where feasible on the minimal OpenBSD lab. Correct the status documentation and leave only genuinely external or hardware-dependent items marked as needing user testing.
 
 **Architecture:** Reuse the existing four OpenBSD 8.0 VMs (`opnrs-gw` 192.168.100.144, `opnrs-client` .141, `opnrs-peer` .142, powered-off `opnrs-base`; `firewall` .140 untouched). Prefer adding tests under `scripts/lab/live/`, `scripts/lab/multi/`, and `scripts/lab/multi-vpn/` with snapshot/restore, plus a dedicated Samba AD fixture script on one VM if provisioning proves viable.
 
 **Tech Stack:** OpenBSD 8.0 base daemons (`ldapd`, `pf`, `relayd`, `nsd`, `dhcrelay*`, `smtpd`, `lldpd`, `ifstated`, `nsh`-free tools), Rust `opnrsd`, POSIX sh test harness, VirtualBox 7.2.6, base `ldapd` with TLS/LDAPS, OpenBSD 8.0 Samba package (`samba-4.25.0v0`), offline package bundle `/usr/local/share/opnrs/packages`.
 
-**Spec:** This document supersedes the earlier over-broad "every feature live-tested" claim. The user explicitly asked to compact context, preserve the gap list here, and continue with real protocol tests, including a real Samba AD attempt.
+**Spec:** This document supersedes the earlier over-broad "every feature live-tested" claim. The user asked to keep context compact, preserve the gap list here, and continue with real protocol tests, including a real Samba AD attempt.
 
-## Global Constraints
+## Global constraints
 
 - Do not commit git changes; working tree is intentionally dirty.
 - ISO/image rebuild is deferred until the user asks.
@@ -22,7 +22,7 @@
 - Test final release binary sha256 `436f150ee848ea8e06e4976accbe81f7e9db4598ed294e62e453b5a71f59d099`; the same binary is on gateway and interactive firewall.
 - Write tests as reproducible `scripts/lab/...` scripts with saved logs; update `docs/PARITY.md` per method/feature rather than per broad row.
 
-## Current Verified State (2026-12-17)
+## Current verified state (2026-12-17)
 
 | Area | Result | Evidence |
 |---|---|---|
@@ -40,50 +40,50 @@ Existing test harness facts:
 - Peer and client have 256 MB RAM, 4 GiB virtual disk with ~681 MB free `/`, ~461 MB free `/usr`, ~334 MB free `/home`; `wd0d` is `/usr`.
 - Host has ~5.2 GiB available RAM and ~100 GB free disk; VirtualBox VMs live under `/run/media/wairuru/filos/vms/`.
 
-## Overclaimed / Missing Coverage to Close
+## Overclaimed or missing coverage to close
 
 ### A. Authentication (highest priority)
 
-- [ ] **Captive portal LDAP over real LDAP/LDAPS**: configure a real server (base `ldapd` + OpenSSL TLS/LDAPS, seeded with `openldap-client` from the offline bundle, or Samba AD if provisioned), configure portal `ldap`, test valid login, wrong password, missing user, server down/unavailable, local fallback, table entry/rule flush/kick.
-- [ ] **Captive portal Active Directory over real LDAPS**: test the exact `active_directory` code path (`ldaps://`, `sAMAccountName`, `memberOf`, bind DN, TLS CA path/verify). Prefer real Samba AD DC on one OpenBSD lab VM.
-- [ ] **Admin AAA LDAP/LDAPS**: real login, wrong password, group-to-role mapping, default external role, server-unavailable/local fallback, redaction.
-- [ ] **Admin AAA Active Directory-style**: same flow using Samba AD DC/LDAPS attributes; document distinction between Samba AD-compatible and Microsoft AD.
-- [ ] **Real LDAP TLS negative cases**: untrusted cert rejected, wrong CA path, `verify_tls=false` warning behavior, LDAPS hostname/port validation.
+- [ ] Captive portal LDAP over real LDAP/LDAPS. Configure a real server (base `ldapd` + OpenSSL TLS/LDAPS, seeded with `openldap-client` from the offline bundle, or Samba AD if provisioned), configure portal `ldap`, test valid login, wrong password, missing user, server down/unavailable, local fallback, table entry/rule flush/kick.
+- [ ] Captive portal Active Directory over real LDAPS. Test the exact `active_directory` code path (`ldaps://`, `sAMAccountName`, `memberOf`, bind DN, TLS CA path/verify). Prefer a real Samba AD DC on one OpenBSD lab VM.
+- [ ] Admin AAA LDAP/LDAPS. Test real login, wrong password, group-to-role mapping, default external role, server-unavailable/local fallback, redaction.
+- [ ] Admin AAA Active Directory-style. Run the same flow using Samba AD DC/LDAPS attributes; document the distinction between Samba AD-compatible and Microsoft AD.
+- [ ] Real LDAP TLS negative cases. Untrusted cert rejected, wrong CA path, `verify_tls=false` warning behavior, LDAPS hostname/port validation.
 
 ### B. Observable daemon/data-path tests (currently config/startup only)
 
-- [ ] **pflow/IPFIX**: run a UDP flow collector, generate matching traffic through a pf rule with `pflow`, parse IPFIX v10 export and assert record/source/destination/port/interface content.
-- [ ] **Remote syslog**: run a UDP receiver (local mock or peer), generate a syslog event, assert remote receipt/filtering and restore `syslogd`.
-- [ ] **ifstated**: config with state/action commands, trigger a controlled interface/link transition (e.g. `vether` up/down in a safe isolated test), assert action/state transition and restore.
-- [ ] **lldpd**: run LLDP on gateway and peer across `opnrs-transit` (or an isolated intnet), verify neighbor appears via `lldp`/LLDP frames; restore/stop services.
-- [ ] **smtpd**: real SMTP session (EHLO/MAIL/RCPT/DATA or `smtpctl`/local delivery/relay to mock SMTP sink), not only banner.
-- [ ] **FTP/TFTP proxies**: actual transfer through `ftp-proxy`/`tftp-proxy` anchors (TFTP base server/mock; FTP test server or minimal protocol responder), verify payload and PF state.
-- [ ] **DDNS**: DynDNS2 URL mock test, HTTP provider auth/error cases, and RFC2136 + TSIG against a local test responder/real dynamic DNS server if available.
-- [ ] **DNS resolver/security**: recursive forwarding and DNSSEC validation behavior (not only local override/blocklist), with deterministic local upstream/test zones.
-- [ ] **Monitoring/alerts**: webhook/SMTP alert firing/resolution and duration hysteresis against local receivers (not only metrics JSONL/Prometheus output).
+- [ ] pflow/IPFIX. Run a UDP flow collector, generate matching traffic through a pf rule with `pflow`, parse IPFIX v10 export and assert record/source/destination/port/interface content.
+- [ ] Remote syslog. Run a UDP receiver (local mock or peer), generate a syslog event, assert remote receipt/filtering and restore `syslogd`.
+- [ ] ifstated. Write a config with state/action commands, trigger a controlled interface/link transition (e.g. `vether` up/down in a safe isolated test), assert action/state transition and restore.
+- [ ] lldpd. Run LLDP on gateway and peer across `opnrs-transit` (or an isolated intnet), verify the neighbor appears via `lldp`/LLDP frames; restore/stop services.
+- [ ] smtpd. Run a real SMTP session (EHLO/MAIL/RCPT/DATA or `smtpctl`/local delivery/relay to mock SMTP sink), not only the banner.
+- [ ] FTP/TFTP proxies. Run an actual transfer through `ftp-proxy`/`tftp-proxy` anchors (TFTP base server/mock; FTP test server or minimal protocol responder), verify payload and PF state.
+- [ ] DDNS. Test the DynDNS2 URL mock, HTTP provider auth/error cases, and RFC2136 + TSIG against a local test responder/real dynamic DNS server if available.
+- [ ] DNS resolver/security. Test recursive forwarding and DNSSEC validation behavior (not only local override/blocklist), with deterministic local upstream/test zones.
+- [ ] Monitoring/alerts. Test webhook/SMTP alert firing/resolution and duration hysteresis against local receivers (not only metrics JSONL/Prometheus output).
 
 ### C. Network/data-plane gaps
 
-- [ ] **VLAN / bridge / trunk**: live interface creation and traffic crossing VLAN and bridge; trunk via extra intnet NICs or document why hardware/driver topology prevents real LACP on vether.
-- [ ] **Multi-WAN real traffic**: use peer/second gateway as a second upstream; verify health probe failure causes actual route/failover shift and weighted/round-robin traffic distribution, not just PF rule text.
-- [ ] **Traffic shaping measurable effect**: generate traffic across `set delay`/limiter rules and measure RTT/throughput/state counts, not just rule/limiter load.
-- [ ] **NAT reflection, 1:1 NAT, NPTv6**: send traffic through each translation path; verify translated addresses/counters and return path. Port-forward/outbound SNAT are already live.
-- [ ] **DHCPv6 relay / prefix delegation**: local minimal DHCPv6 test server/exchange on an isolated intnet; verify `dhcrelay6` forwarding and `dhcp6leased` lease/PD behavior (or document if no viable test server).
-- [ ] **Local PPPoE client**: if a lab access concentrator can be built (e.g. base `npppd`/PPPoE-capable peer or user-mode responder), verify session + traffic; otherwise document external-ISP requirement.
-- [ ] **Wireless**: control-plane/render/API only; no virtual hostap radio exists. Mark explicitly as hardware-only; do not claim live AP association.
-- [ ] **Firmware/package online fallback**: dry-run and offline bundle already tested; online package repository fallback and actual `fw_update -a` need a disposable VM/net mirror or remain external/manual.
+- [ ] VLAN / bridge / trunk. Create live interfaces and pass traffic across the VLAN and bridge; test trunk via extra intnet NICs or document why hardware/driver topology prevents real LACP on vether.
+- [ ] Multi-WAN real traffic. Use the peer/second gateway as a second upstream; verify health probe failure causes an actual route/failover shift and weighted/round-robin traffic distribution, not just PF rule text.
+- [ ] Traffic shaping measurable effect. Generate traffic across `set delay`/limiter rules and measure RTT/throughput/state counts, not just rule/limiter load.
+- [ ] NAT reflection, 1:1 NAT, NPTv6. Send traffic through each translation path; verify translated addresses/counters and the return path. Port-forward/outbound SNAT are already live.
+- [ ] DHCPv6 relay / prefix delegation. Run a local minimal DHCPv6 test server/exchange on an isolated intnet; verify `dhcrelay6` forwarding and `dhcp6leased` lease/PD behavior (or document if no viable test server).
+- [ ] Local PPPoE client. If a lab access concentrator can be built (e.g. base `npppd`/PPPoE-capable peer or user-mode responder), verify the session and traffic; otherwise document the external-ISP requirement.
+- [ ] Wireless. Control-plane/render/API only; no virtual hostap radio exists. Mark it explicitly as hardware-only; do not claim live AP association.
+- [ ] Firmware/package online fallback. Dry-run and offline bundle are already tested; online package repository fallback and actual `fw_update -a` need a disposable VM/net mirror or remain external/manual.
 
 ### D. Explicitly external/user-owned or already documented blockers
 
-- [ ] True **Microsoft Active Directory** domain behavior (Samba AD DC can validate the LDAP/LDAPS/AD-attribute code path, but is not Microsoft AD itself).
-- [ ] Physical **Wi-Fi radio/hostap client association** (hardware absent).
-- [ ] Public **ACME issuance** (needs public domain + reachability; config validator only).
-- [ ] Real external **DDNS provider** credentials/network.
-- [ ] Real **firmware update** (safe dry-run only unless disposable VM + mirror).
+- [ ] True Microsoft Active Directory domain behavior (Samba AD DC can validate the LDAP/LDAPS/AD-attribute code path, but is not Microsoft AD itself).
+- [ ] Physical Wi-Fi radio/hostap client association (hardware absent).
+- [ ] Public ACME issuance (needs public domain + reachability; config validator only).
+- [ ] Real external DDNS provider credentials/network.
+- [ ] Real firmware update (safe dry-run only unless disposable VM + mirror).
 - [ ] Existing blockers: EIGRP adjacency base checksum bug (dual-stack control plane verified), full PPP L2TP/PPTP session (no base client; L2TPv2 control connection verified), real carrier PPPoE behavior.
 - [ ] `docs/PARITY.md` status corrections: split rows by method/evidence; never label a whole row `Native (live)` when only subset methods have live tests.
 
-## Samba AD Feasibility (Investigated 2026-12-17)
+## Samba AD feasibility (investigated 2026-12-17)
 
 Checked OpenBSD 8.0 package repository (`https://cdn.openbsd.org/pub/OpenBSD/8.0/packages/amd64/`) and the OpenBSD port:
 
@@ -92,22 +92,23 @@ Checked OpenBSD 8.0 package repository (`https://cdn.openbsd.org/pub/OpenBSD/8.0
 - Package includes `bin/samba-tool`, `sbin/smbd`, `sbin/nmbd`, `sbin/winbindd`, Python provisioning modules (`samba/provision`, `samba/netcmd/domain/provision.py`), `ldbsearch`, `testparm`, KDC-related Python modules and `smb.conf(5)`.
 - Dependencies from `+CONTENTS`: `python-3.14.7p0`, `py3-dnspython`, `openldap-client`, `gnutls`, `libarchive`, `libiconv`, `jansson`, `libinotify`, `libtalloc`/`py3-talloc`, `tdb`/`py3-tdb`, `popt`, `avahi-libs`, `cups-libs`, `openpam`.
 
-**Actual attempt on `opnrs-peer` (then rolled back):**
+An actual attempt on `opnrs-peer` was then rolled back:
+
 - Increased peer RAM to 1536 MB and VDI to 12 GiB, created partition `f`, mounted it at `/usr/local` (7.7G free), installed the complete 36-package Samba closure from the OpenBSD 8.0 repository, and verified `python3.14`, `smbd`, `winbindd`, `testparm`, `samba-tool` installed.
-- **Blocker confirmed:** `/usr/local/share/doc/pkg-readmes/samba` says:
+- `/usr/local/share/doc/pkg-readmes/samba` states the blocker:
   > "Support for AD DC mode is explicitely disabled in this port. The AD DC code is broken at runtime on several archs, and would need xattrs/ACLs support to be truely usable."
 - OpenBSD ports `net/samba/Makefile` (`CONFIGURE_ARGS`) uses `--without-ad-dc`, `--without-acl-support`, `--without-ldb-lmdb`; package has no `/usr/local/sbin/samba`, `/usr/local/sbin/kdc`, or `/usr/local/libexec/samba/samba` AD DC daemon. `samba-tool` fails at startup (`ModuleNotFoundError: cryptography`) because the packaged AD-tool dependency set is incomplete for a DC.
 - `opnrs-peer` was restored to the clean `baseline-pre-samba` VirtualBox snapshot; package list is back to the original 7 packages, `/usr/local` is not on a separate mount, and RAM is back to 256 MB. Host package cache is `/tmp/samba-pkgs` (for evidence only; not on VM).
-- **Conclusion:** A real Samba AD DC is **not viable on OpenBSD 8.0** without porting/enabling AD DC + ACL/xattr support, which the OpenBSD port explicitly documents as broken. Do not spend more time on package-level Samba AD DC on OpenBSD.
+- Conclusion: a real Samba AD DC is not viable on OpenBSD 8.0 without porting/enabling AD DC + ACL/xattr support, which the OpenBSD port explicitly documents as broken. Do not spend more time on package-level Samba AD DC on OpenBSD.
 
 ### Fallback AD/LDAP testing plan
 
-- [ ] **Real LDAP/LDAPS via OpenBSD base `ldapd`:** base `/usr/sbin/ldapd` supports `tls`/`ldaps` in `ldapd.conf(5)`. Configure LDAPS with an OpenSSL-generated CA/server cert, seed entries using `openldap-client` tools from the offline bundle, and test captive portal LDAP + admin AAA LDAP end-to-end (valid, wrong password, missing user, server down, local fallback, kick/table, role mapping).
-- [ ] **AD-style LDAPS path:** configure base `ldapd` (or a local LDAP test server) with schema/attributes `sAMAccountName` and `memberOf` to exercise the `active_directory` code path (`ldaps://`, bind DN, user filter, group attribute, CA validation). Document that this validates protocol/code path but is not Microsoft AD.
+- [ ] Real LDAP/LDAPS via OpenBSD base `ldapd`. Base `/usr/sbin/ldapd` supports `tls`/`ldaps` in `ldapd.conf(5)`. Configure LDAPS with an OpenSSL-generated CA/server cert, seed entries using `openldap-client` tools from the offline bundle, and test captive portal LDAP + admin AAA LDAP end-to-end (valid, wrong password, missing user, server down, local fallback, kick/table, role mapping).
+- [ ] AD-style LDAPS path. Configure base `ldapd` (or a local LDAP test server) with schema/attributes `sAMAccountName` and `memberOf` to exercise the `active_directory` code path (`ldaps://`, bind DN, user filter, group attribute, CA validation). Document that this validates protocol/code path but is not Microsoft AD.
 - [ ] If true Microsoft AD/Samba AD behavior is required later, it needs a non-OpenBSD AD DC (e.g., a Linux/Samba AD VM or user-provided AD domain controller); this requires an extra/non-OpenBSD VM or user infrastructure, outside the current four-OpenBSD-VM constraint.
 - [ ] Consider preserving/renaming the clean VirtualBox snapshot `baseline-pre-samba` or deleting it once no rollback is needed; peer is currently at baseline state.
 
-## Suggested Execution Order
+## Suggested execution order
 
 1. Correct `docs/PARITY.md` status granularity and add this plan link.
 2. Build/provision real LDAP/LDAPS and Samba AD DC test infrastructure; add portal LDAP/AD and admin AAA LDAP/AD live tests.
@@ -116,7 +117,7 @@ Checked OpenBSD 8.0 package repository (`https://cdn.openbsd.org/pub/OpenBSD/8.0
 5. Re-run all Rust/clippy/Playwright/live/multi suites with final binary; save results; update `docs/PARITY.md`, `docs/PHYSICAL_TESTS.md`, `docs/MULTI_VM_LAB.md`, READMEs.
 6. Leave external/hardware items explicitly marked `Requires user/external` with exact reason and repro prerequisites.
 
-## Review Focus
+## Review focus
 
 - LDAP/AD tests must distinguish real server behavior from mock TCP BER tests; never report mock coverage as live directory coverage.
 - Test cleanup must restore `ldapd`/Samba services, `/etc/resolv.conf`, `/etc/hosts`, `/etc/ssl`/CA copies, portal config, and any VM RAM/disk changes; never leave AD packages/services on the gateway interfering with package lifecycle tests.

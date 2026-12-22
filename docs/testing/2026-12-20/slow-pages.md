@@ -46,8 +46,8 @@ crates/opnrs-services/src/packages.rs:25-49). Each command goes through
 and waits (crates/opnrs-core/src/exec.rs:285-380). The calls run strictly
 sequentially because of the `for` loop with `.await` inside.
 
-No interface loop, no network access by OPNrs itself. The manifest read is one
-small local file.
+There is no interface loop and OPNrs makes no network access itself. The
+manifest read is one small local file.
 
 ### Cost estimate
 

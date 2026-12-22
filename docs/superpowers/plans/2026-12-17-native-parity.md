@@ -1,6 +1,6 @@
-# Native OpenBSD Feature Parity Plan
+# Native OpenBSD feature parity plan
 
-Goal: close every OPNsense/pfSense gap that OpenBSD base tools/daemons (or daemon-free code) can cover, with enable/disable, consistent UI/API/apply/logging style, comprehensive Rust and Playwright tests, live OpenBSD acceptance tests and a leaner kernel/ISO. Packages (Squid/FRR/Suricata/etc.) remain deferred.
+Goal: close every OPNsense/pfSense gap that OpenBSD base tools and daemons (or daemon-free code) can cover. The work includes enable/disable, consistent UI/API/apply/logging style, Rust and Playwright test coverage, live OpenBSD acceptance tests and a leaner kernel/ISO. Packages (Squid/FRR/Suricata/etc.) remain deferred.
 
 ## Feature tracks
 - PF core: NAT modes, 1:1/NPTv6, reflection, capture/state/pflow rule options, priorities/delay/state+source limiters (OpenBSD 8.0 replaced ALTQ), schedule anchor helper.

@@ -17,7 +17,7 @@ its `/home` has only 92 MB free)".
 | 4 | `rules[2].interface` rejects empty interface on an rdomain rule | Stale gateway binary (old validator checked interface unconditionally) | High (~0.95) |
 | 5 | API session missing `"voucher_present":true` | Stale gateway binary (field added after the Dec 18 review) | High (~0.9) |
 
-None of the five looks like an out-of-date test expectation: in each case the
+None of the five is an out-of-date test expectation. In each case the
 current repo source produces exactly what the current test asserts, except
 failure 3, where the current source can fail through directory permissions.
 

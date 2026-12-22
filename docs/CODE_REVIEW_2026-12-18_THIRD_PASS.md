@@ -1,8 +1,8 @@
 # OPNrs third-pass code review, 2026-12-18
 
-Source-level review of the current working tree at `/run/media/wairuru/filos/projects/opnrs`. No files were changed during the review. The working tree already contains uncommitted pre-existing and prior-review changes; preserve them.
+This source-level review covers the current working tree at `/run/media/wairuru/filos/projects/opnrs`. The review changed no files. The working tree already contains uncommitted changes from earlier work and prior reviews; preserve them.
 
-Line numbers refer to the tree at review time. Use function and symbol names as the stable reference when implementing. The previous baseline was 1,728 passing tests across 97 test binaries plus 5 doc tests, with clean clippy and formatting; this pass did not rerun the suite.
+Line numbers refer to the code at review time. Use function and symbol names as the stable reference when implementing. The previous baseline had 1,728 passing tests across 97 test binaries plus 5 doc tests, with clean clippy and formatting; this pass did not rerun the suite.
 
 ## Priority table
 

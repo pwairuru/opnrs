@@ -250,25 +250,24 @@ with passive `iked`, waits for the
 gateway IKEv2 SA, waits for peer kernel ESP entries as a best-effort sync
 observation, and repeats the CARP down/up transition. If the peer does not
 show a synced ESP SA in the wait window, the test logs a clear `NOTE` and
-continues because the CARP, sasyncd daemon, rendered configuration and master
-IKEv2 SA are verified, while on-wire SA synchronization remains a follow-up
-observation.
+continues because the test still asserts CARP, the sasyncd daemon, the rendered
+configuration and the gateway master IKEv2 SA, while on-wire SA synchronization
+remains a follow-up observation.
 
 ## Control and verification notes
 
-Control state is verified with native OpenBSD tools: `bgpctl`, `ospfctl`,
+The tests verify control state with native OpenBSD tools: `bgpctl`, `ospfctl`,
 `ospf6ctl`, `ripctl`, `eigrpctl`, `ldpctl`, `dvmrpctl`, `ikectl`,
 `ipsecctl`, `npppctl`, `rcctl`, `ifconfig`, `netstat`, `route`, `pfctl`,
-`sysctl` and `ps`. Control sockets are exercised through those tools; the
-tests do not assert a specific socket filename because OpenBSD uses
-`sock.0` variants for some routing daemons.
+`sysctl` and `ps`. The tests exercise control sockets through those tools; they
+do not assert a specific socket filename because OpenBSD uses `sock.0` variants
+for some routing daemons.
 
 Peer phase scripts install private configurations with `install -m 600` where
 the daemon requires it (`iked`, `isakmpd`, `sasyncd`). Daemon configs that
 need an existing interface are validated after creating the transient
-`vether0` / IPv6 addresses in the real test. All gateway fixtures pass local
-`opnrsd validate` and `opnrsd render` on the workstation before being committed
-to this directory.
+`vether0` / IPv6 addresses in the real test. All gateway fixtures pass local `opnrsd validate` and `opnrsd render` on the
+workstation before commit.
 
 ## Notes and known limitations
 
@@ -301,9 +300,9 @@ current plugin and is not tested live.
 
 sasyncd IPsec SA synchronization on the wire is checked best effort after the
 gateway SA appears. If the peer does not show a synced ESP entry within the
-wait window, the test logs a note while CARP transitions, sasyncd services,
-control configuration and the gateway master SA are asserted. In the latest
-full run the peer backup SAD also contained the synchronized ESP SA.
+wait window, the test logs a note but still asserts CARP transitions, sasyncd
+services, control configuration and the gateway master SA. In the latest full
+run the peer backup SAD also contained the synchronized ESP SA.
 
 IKEv1 (`isakmpd`) artifacts live under `/etc/isakmpd/` because OpenBSD unveils
 only `/etc/isakmpd/` for the daemon; `-c` pointing at `/etc/opnrs/` is silently

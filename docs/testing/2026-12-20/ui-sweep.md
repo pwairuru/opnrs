@@ -14,9 +14,9 @@
 3. `/system/packages`: intermittent timeout. The navigation exceeded the 60 s tool timeout on 3 attempts; on a later attempt it loaded (`Packages | OPNrs`, h1 "Packages", 970 chars of main content). Load time is roughly 60-90 s on this VM.
 4. `/status/services`: loads but slower than the 60 s tool timeout. After the navigation timed out, the page finished loading about 25 s later (`Services | OPNrs`, h1 "Services", 1134 chars of main content).
 
-Benign console warning (dashboard, first load): `The Cross-Origin-Opener-Policy header has been ignored, because the URL's origin was untrustworthy...` This is expected when the UI is served over plain HTTP without TLS; it matches the existing configuration warning about non-loopback HTTP. Not an app defect.
+Benign console warning (dashboard, first load): `The Cross-Origin-Opener-Policy header has been ignored, because the URL's origin was untrustworthy...` This is expected when the UI is served over plain HTTP without TLS; it matches the existing configuration warning about non-loopback HTTP and is not an app defect.
 
-No 500s, no rendered template errors, no missing tables/forms, and no other console errors were observed.
+The sweep found no 500s, rendered template errors, missing tables/forms or other console errors.
 
 ## Page table
 

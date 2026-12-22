@@ -66,10 +66,10 @@ succeeded; on validation failure the response is the error envelope from
 `crates/opnrs-web/src/error.rs:72-80` (`422 validation_failed` with `details.issues`), which
 contains no `"enabled":true`.
 
-This is not accidental. `crates/opnrs-web/tests/native_api.rs:113-131` asserts that a PUT with
+The rejection is deliberate: `crates/opnrs-web/tests/native_api.rs:113-131` asserts that a PUT with
 `peer_url = "http://127.0.0.1:1/"` is rejected with `UNPROCESSABLE_ENTITY`.
 
-There is a second test-design problem behind the first: even if the PUT succeeded, the test
+A second test-design problem sits behind the first: even if the PUT succeeded, the test
 immediately calls `/api/v1/ha/sync-now` at lines 45-48 and expects `"ok":true`. `PUT /api/v1/ha`
 only saves (`mutate_config`), and `push_config_to_peer` reads `state.applied_config()`
 (`crates/opnrs-web/src/ha_runtime.rs:24-32`), so the saved settings would not be used. The
@@ -141,9 +141,9 @@ The documented contract agrees: `docs/API.md:374` says the endpoint runs `rcctl 
 So the restart request returns `403 forbidden` with an error body, and neither
 `"service":"pflogd"` nor `"action":"restart"` is present.
 
-Secondary inconsistency worth noting: `crates/opnrs-web/templates/status_services.html:41-54`
+Another inconsistency: `crates/opnrs-web/templates/status_services.html:41-54`
 renders Start/Stop/Restart buttons for every row, including `managed:false` system services,
-which the API will reject. That is a UI defect, but it is not needed to explain this failure.
+which the API will reject. That is a UI defect, though it does not explain this failure.
 
 ### Verdict
 
@@ -231,7 +231,7 @@ loaded from it omits it too. The daemon tick
 (`crates/opnrs-web/src/scheduler.rs:191-207`, spawned at `crates/opnrsd/src/main.rs:1177-1191`)
 then keeps the time-filtered anchor in sync.
 
-This behavior is intentional and was a review fix, not a regression.
+The behavior is intentional: it was a review fix, not a regression.
 `docs/CODE_REVIEW_2026-12-18.md:110` described the old behavior as a bug: "After apply,
 inactive scheduled pass rules are active for up to 30 seconds, or indefinitely under CLI
 apply or if the scheduler task is not running." Line 116 prescribes: "Render the initial

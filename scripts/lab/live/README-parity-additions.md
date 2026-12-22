@@ -3,9 +3,8 @@
 These scripts extend the single-host OpenBSD live suite with coverage for the
 parity features that previously had Rust, Playwright or mock-executor tests
 only. Each script sources `lib.sh`, calls `backup_system`, restores state from an
-`EXIT` trap and prints `PASS:` or `FAIL:` lines for the runner. The existing
-`test_*.sh` scripts, `lib.sh`, `run-live.sh` and `gen_fixtures.py` were not
-modified.
+`EXIT` trap and prints `PASS:` or `FAIL:` lines for the runner. This directory leaves the existing
+`test_*.sh` scripts, `lib.sh`, `run-live.sh` and `gen_fixtures.py` unchanged.
 
 ## Fixture generator
 
@@ -59,8 +58,8 @@ catalog binary locations `/usr/local/sbin/squid`, `/usr/local/bin/suricata` and
 `/usr/local/sbin/openvpn` and temporarily allow daemon traversal of
 `/etc/opnrs` with mode 711 while keeping `config.toml` at mode 600; the
 web-filter live test does the same via `apply_fixture ... 711` so Squid's
-`_squid` helper, category ACLs and block pages are readable. The directory is
-restored by `backup_system` cleanup.
+`_squid` helper, category ACLs and block pages are readable. `backup_system`
+cleanup restores the directory.
 
 The scripts use distinct loopback ports from the existing live tests and fail
 with a clear message if a required port, package bundle entry or local tool is

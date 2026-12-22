@@ -1,63 +1,72 @@
 # Web UI
 
-The UI is server-rendered with **Axum 0.8 + Askama 0.12** templates and served at `/` with a
-matching JSON API under `/api/v1`. It intentionally mirrors OPNsense's layout and interaction model
-while keeping zero inline scripts/styles (strict CSP).
+The UI uses server-rendered Axum 0.8 and Askama 0.12 templates at `/` with a matching JSON API under
+`/api/v1`. It follows OPNsense's layout and interaction model and keeps zero inline scripts or
+styles (strict CSP).
 
-## Layout & visual language
+## Layout and visual language
 
-Reference: OPNsense 24.x default light theme (`crates/opnrs-web/static/app.css`, 2,500+ lines).
+The reference is the OPNsense 24.x default light theme (`crates/opnrs-web/static/app.css`, 2,500+
+lines).
 
-- **Top navbar** (`.page-head nav.navbar`): white, ~55 px fixed height, subtle shadow. Left:
-  brand logo (`/static/logo.svg`, orange `#C03E14` mark) + wordmark. Right: menu search box
-  (`#menu-search`) and the account button (`#account-toggle`) showing `username@hostname.domain`
-  and the role badge. The button opens the account and appearance popover (`#account-menu`) with
-  Theme, Primary colour, Interface size and Logout. On narrow screens the username hides and the
-  role badge remains visible.
-- **Sidebar** (`aside.page-side#navigation`, 230 px fixed, white, right border): collapsible menu
-  groups per section (Lobby, System, Interfaces, Firewall, Services, VPN, Routing, Status,
-  Diagnostics) with inline SVG icons, chevrons and active item highlight. Collapses into an
-  off-canvas drawer under 960 px (hamburger `#nav-toggle`, body class `nav-open`).
-- **Content**: `#F7F7F7` background, page header strip (`#FBFBFB`) with breadcrumb
-  (`section / page`) + large `h1` + action slot, panels (white cards, `#E5E5E5` border), striped
-  tables, forms (`.form-grid` 1–3 columns), buttons (primary `#C03E14`), badges, alerts, empty
-  states, footer with version.
-- **Theme**: `html[data-theme="opnsense"|"opnsense-dark"]` via CSS custom properties (101 tokens).
-  The account popover offers Light, Dark and System options. System follows the browser
-  `prefers-color-scheme` setting and updates live when the operating system changes. The preference
-  is stored in browser `localStorage` under `opnrs.theme` as `opnsense`, `opnsense-dark` or
-  `system`; `html[data-theme-preference]` records the selected preference while `data-theme`
-  holds the resolved light or dark theme. `/static/theme.js` applies the stored value before first
-  paint; `web.theme` supplies the server default for new browsers and pages.
-- **Primary colour**: the account popover offers six presets (OPNrs Orange, Ocean Blue, Forest,
-  Indigo, Plum and Slate), a native custom colour picker and Reset. The choice is stored in
-  `localStorage` under `opnrs.accent`. `/static/theme.js` derives hover, active, link, focus, soft
-  background, role badge, selection, table hover, apply accent and login glow tokens for the
-  resolved light or dark theme, and chooses readable button text. The default orange leaves the
-  stylesheet tokens untouched. The logo and favicon remain the fixed brand mark.
-- **Interface size**: the account popover has a Compact switch stored in `localStorage` under
-  `opnrs.density` and reflected as `html[data-density="standard"|"compact"]`. Compact reduces the
-  base font to 13px, shrinks buttons, inputs, table cells, panels, sidebar and navbar spacing, and
-  keeps touch targets at least 36px on phones and coarse pointers.
-- **Icons**: inline SVG sprite in `base.html` (`#icon-laptop`, `server`, `network`, `shield`,
-  `services`, `tag`, `clock`, `globe`, `radio`, `lock`, `route`, `settings`, `sun`, `moon`,
-  `activity`, `tool`, `search`, `arrow-left/right`).
-- **Responsive**: grids collapse; tables scroll horizontally; mobile drawer + backdrop.
+The top navbar (`.page-head nav.navbar`) is white, about 55 px tall, with a subtle shadow. On the
+left are the brand logo (`/static/logo.svg`, orange `#C03E14` mark) and wordmark. On the right are
+the menu search box (`#menu-search`) and the account button (`#account-toggle`), which shows
+`username@hostname.domain` and the role badge. The button opens the account and appearance popover
+(`#account-menu`) with Theme, Primary colour, Interface size and Logout. On narrow screens the
+username hides and the role badge stays visible.
+
+The sidebar (`aside.page-side#navigation`) is fixed, 230 px wide, white, with a right border. It
+has collapsible menu groups for each section (Lobby, System, Interfaces, Firewall, Services, VPN,
+Routing, Status, Diagnostics) with inline SVG icons, chevrons and an active item highlight. Under
+960 px it collapses into an off-canvas drawer (hamburger `#nav-toggle`, body class `nav-open`).
+
+The content area uses a `#F7F7F7` background and a page header strip (`#FBFBFB`) with a breadcrumb
+(`section / page`), a large `h1` and an action slot. It also has panels (white cards with `#E5E5E5`
+border), striped tables, forms (`.form-grid` with 1 to 3 columns), buttons (primary `#C03E14`),
+badges, alerts, empty states and a footer with the version.
+
+Themes use `html[data-theme="opnsense"|"opnsense-dark"]` with CSS custom properties (101 tokens).
+The account popover offers Light, Dark and System options. System follows the browser
+`prefers-color-scheme` setting and updates live when the operating system changes. The preference
+is stored in browser `localStorage` under `opnrs.theme` as `opnsense`, `opnsense-dark` or `system`.
+The `html[data-theme-preference]` attribute records the selected preference, while `data-theme`
+holds the resolved light or dark theme. `/static/theme.js` applies the stored value before first
+paint, and `web.theme` supplies the server default for new browsers and pages.
+
+The account popover offers six primary colour presets (OPNrs Orange, Ocean Blue, Forest, Indigo,
+Plum and Slate), a native custom colour picker and Reset. The choice is stored in `localStorage`
+under `opnrs.accent`. `/static/theme.js` derives hover, active, link, focus, soft background, role
+badge, selection, table hover, apply accent and login glow tokens for the resolved light or dark
+theme, and chooses readable button text. The default orange leaves the stylesheet tokens untouched.
+The logo and favicon remain the fixed brand mark.
+
+The account popover has a Compact switch for interface size, stored in `localStorage` under
+`opnrs.density` and reflected as `html[data-density="standard"|"compact"]`. Compact reduces the
+base font to 13px, shrinks buttons, inputs, table cells, panels, sidebar and navbar spacing, and
+keeps touch targets at least 36px on phones and coarse pointers.
+
+Icons come from an inline SVG sprite in `base.html`: `#icon-laptop`, `server`, `network`, `shield`,
+`services`, `tag`, `clock`, `globe`, `radio`, `lock`, `route`, `settings`, `sun`, `moon`,
+`activity`, `tool`, `search` and `arrow-left/right`.
+
+For responsive layout, grids collapse, tables scroll horizontally, and mobile gets a drawer and
+backdrop.
 
 ## Templates (`crates/opnrs-web/templates/`)
 
-- `base.html` — icon sprite, navbar, sidebar, page header, apply banner, flash/error alerts,
+- `base.html`: icon sprite, navbar, sidebar, page header, apply banner, flash/error alerts,
   `{% block content %}`, footer, toast container, `<meta name="csrf-token">`.
-- `login.html` — branded centered login card (logo, title, subtitle, error alert, CSRF hidden
+- `login.html`: branded centered login card (logo, title, subtitle, error alert, CSRF hidden
   input, `next` hidden field, footer version/host).
-- `error.html` — branded error page (`Error <status>`, message, validation issue list, back link).
-- `partials/ip_fields.html`, `partials/ip_fields_default.html` — IPv4/IPv6/MTU form fields
-  (mode none/dhcp/static, address, prefix bits, MTU; IPv6 none/autoconf/static — no DHCPv6 option,
+- `error.html`: branded error page (`Error <status>`, message, validation issue list, back link).
+- `partials/ip_fields.html`, `partials/ip_fields_default.html`: IPv4/IPv6/MTU form fields
+  (mode none/dhcp/static, address, prefix bits, MTU; IPv6 none/autoconf/static: no DHCPv6 option,
   unsupported by OpenBSD base).
-- `partials/endpoint_src.html`, `partials/endpoint_dst.html` — source/destination endpoint fields
+- `partials/endpoint_src.html`, `partials/endpoint_dst.html`: source/destination endpoint fields
   (negate, address type any/host/network/alias/interface + value, port type any/port/range/alias +
   value).
-- `dashboard.html` — charts grid + 5 widgets (system info, firewall/pf, interfaces table, services
+- `dashboard.html`: charts grid + 5 widgets (system info, firewall/pf, interfaces table, services
   badges, routing table) + configuration notes.
 - `system_general.html`, `system_users.html`, `system_user_edit.html`, `system_tokens.html`,
   `system_plugins.html`, `system_backup.html`, `system_audit.html`, `system_password.html`.
@@ -90,8 +99,8 @@ on redirects.
 
 | Path | Handler (Rust) | Menu label | Notes |
 |---|---|---|---|
-| `/login`, POST `/login` | `ui/mod.rs` | — | Login form, rate-limited, CSRF double submit, safe `next`. |
-| POST `/logout`, `/apply` | `ui/mod.rs` | — | Logout; apply (operator+). |
+| `/login`, POST `/login` | `ui/mod.rs` | - | Login form, rate-limited, CSRF double submit, safe `next`. |
+| POST `/logout`, `/apply` | `ui/mod.rs` | - | Logout; apply (operator+). |
 | `/` | `ui/dashboard.rs` | Lobby ▸ Dashboard | Widgets + SVG charts. |
 | `/system/general` | `ui/system.rs` | General Settings | Hostname/domain/TZ/DNS/TLS. |
 | `/system/users[/{id}/edit]` | `ui/system.rs` | Users | Create/edit/role/disable/password/delete (admin). |
@@ -166,7 +175,7 @@ egress-only and requires one default leaf queue per interface. The firewall rule
 
 ### Firewall settings
 
-The `/firewall/settings` form adds a syncookies select (`never`, `adaptive` or `always`; default `adaptive`), state-defaults checkboxes for `pflow` and `no-sync`, and a reassemble select with default, yes, no, yes with `no-df` and no with `no-df` choices. It adds limit inputs for states, src-nodes, frags, tables, table-entries, anchors and pktdelay-pkts. The old `limit_src_states` input is removed because OpenBSD 8.0 `pfctl` rejects `set limit src-states`; per-rule `max-src-states` is the supported option.
+The `/firewall/settings` form adds a syncookies select (`never`, `adaptive` or `always`; default `adaptive`), state-defaults checkboxes for `pflow` and `no-sync`, and a reassemble select with default, yes, no, yes with `no-df` and no with `no-df` choices. It has limit inputs for states, src-nodes, frags, tables, table-entries, anchors and pktdelay-pkts. The form does not offer a `limit_src_states` input because OpenBSD 8.0 `pfctl` rejects `set limit src-states`; per-rule `max-src-states` is the supported option.
 
 ### Rule editor
 
@@ -185,7 +194,7 @@ The new and edit rule forms (`/firewall/rules/new`, `/firewall/rules/{id}/edit`)
 
 Form posts that omit the new fields remain valid and default to empty or false.
 
-### DDoS Protection page
+### DDoS protection page
 
 The Firewall menu includes a "DDoS Protection" entry for `/firewall/ddos`. The entry and page are gated by the firewall plugin, so disabling the plugin removes the menu entry and returns the plugin-disabled 404. The page shows:
 
@@ -245,10 +254,10 @@ resets, axis ticks, plot bounds, bars, cached status serving and the live charts
 ## Forms, CSRF, flash and error UX
 
 - Every state-changing form includes `<input type="hidden" name="_csrf" value="{{ common.csrf_token }}">`.
-  Handlers call `verify_form(&actor, &form)` (constant-time compare). Missing/wrong token → 403
-  branded error page.
-- Successful mutations redirect (303) to the page with `?flash=<message>&kind=success`; errors
-  from validation/invalid input are rendered as branded HTML error pages (400/403/404/409/422)
+  Handlers call `verify_form(&actor, &form)` (constant-time compare). A missing or wrong token
+  returns a 403 branded error page.
+- Successful mutations redirect (303) to the page with `?flash=<message>&kind=success`. The
+  handlers render validation and invalid-input errors as branded HTML error pages (400/403/404/409/422)
   listing validation issues (`path: message`).
 - Deletes/rollbacks/imports use `js-confirm` `data-confirm` attributes handled by delegated
   listeners in `app.js` (no inline `onclick`).
@@ -291,7 +300,7 @@ Guardrail tests in `crates/opnrs-web/tests/ui_interface_controls.rs` scan the te
 - Served from embedded `include_str!` with explicit `Content-Type` and
   `Cache-Control: public, max-age=0, must-revalidate`.
 
-## Accessibility & security in UI
+## Accessibility and security in UI
 
 - Semantic landmarks (`header`, `aside`, `nav`, `main`, `footer`), labels on all inputs, ARIA
   labels on icon buttons, visible focus styles.
@@ -303,7 +312,7 @@ Guardrail tests in `crates/opnrs-web/tests/ui_interface_controls.rs` scan the te
 
 ## Screenshots
 
-Generated by the Playwright suite in `e2e/screenshots/`: `login.png`, `dashboard.png`,
+The Playwright suite generates these in `e2e/screenshots/`: `login.png`, `dashboard.png`,
 `dashboard-charts.png`, `dashboard-dark.png`, `dashboard-mobile.png`,
 `dashboard-mobile-sidebar.png`, `theme-toggle-light.png`, `theme-toggle-dark.png`,
 `account-menu-open.png`, `account-menu-compact.png`, `account-menu-mobile.png`, `login-mobile.png`, `system-*.png`, `interfaces.png`,

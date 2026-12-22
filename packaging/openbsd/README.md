@@ -1,6 +1,6 @@
 # OpenBSD installation
 
-OPNrs is a lean, Rust-based firewall/router/gateway control plane for OpenBSD that
+OPNrs is a Rust-based firewall/router/gateway control plane for OpenBSD that
 drives the native base-system daemons (`pf`, `ifconfig`, `route`, `dhcpd`,
 `unbound`, `rad`, `ntpd`, `bgpd`, `ospfd`).
 
@@ -58,7 +58,7 @@ doas rcctl start opnrsd
 `--no-sandbox` only for debugging. Browser login is at the configured listener
 (default `127.0.0.1:8080` until changed; set TLS before exposing a LAN address).
 
-The rc.d service does not refuse to start when `/etc/opnrs/config.toml` is missing
+The rc.d script still starts when `/etc/opnrs/config.toml` is missing
 or corrupt. `opnrsd serve` restores `config.toml.last-good` or the newest valid
 revision automatically. If no recovery source exists, it bootstraps a fresh
 configuration and writes generated administrator credentials to

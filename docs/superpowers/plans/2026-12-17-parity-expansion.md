@@ -18,7 +18,7 @@ Steps:
 4. Add plugins: squid, suricata, openvpn, wireless, geoip with package metadata
    and package-aware enable/disable helpers.
 5. Add package manager and firmware updater service/UI/API, package metadata in
-   plugin descriptors, and seamless plugin enable/disable package install/remove.
+   plugin descriptors, and package install/remove when a plugin is enabled or disabled.
 6. Add UI pages and API routes for all features, portal auth methods and
    templates, DNS feed sync runtime, GeoIP rendering, firmware/package actions.
 7. Add Rust unit/integration tests and Playwright coverage; update existing

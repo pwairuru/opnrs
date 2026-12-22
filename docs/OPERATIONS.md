@@ -79,19 +79,19 @@ error. See [LOGGING.md](LOGGING.md) for filter syntax, banner contents, JSON for
   with Argon2id (production parameters), and saves the initial revision. If no password is supplied
   it generates a strong random one and prints it once to stderr. `--force` overwrites an existing
   config. Policy rejects passwords containing the username and shorter than 12 characters.
-- `serve`: loads config; when `config.toml` is missing, unparsable, or lacks an active administrator,
-  it restores `/etc/opnrs/config.toml.last-good` or the newest valid revision atomically and logs
-  `config.recovered`. A missing fresh configuration creates the default config plus an initial
-  administrator and writes generated credentials to `<root>/root/opnrs-initial-admin.txt` (mode
-  0600) instead of printing them to the log stream. It applies CLI listen/TLS overrides in memory
-  only (not persisted), validates, saves initial admin if created, binds the listener, builds TLS
-  acceptor if cert+key present, creates `AppState`, starts a 5-second metric sampler, applies
-  unveil/pledge (unless `--no-sandbox` or `--simulate`), then serves.
-  Graceful shutdown on SIGINT/SIGTERM. Logging is initialized after CLI parsing: console logs go to
-  stderr and, by default, the file sink appends to `<root>/var/log/opnrs/opnrsd.log` with mode 0600.
-  Use the global logging flags or `OPNRS_LOG*` environment variables to change level, format, color
-  or sinks. A startup banner is logged at info level to every enabled sink, including stderr and the
-  log file.
+- `serve`: loads the config. When `config.toml` is missing, unparsable, or lacks an active
+  administrator, it restores `/etc/opnrs/config.toml.last-good` or the newest valid revision
+  atomically and logs `config.recovered`. If no configuration exists on a fresh install, it creates
+  the default config plus an initial administrator and writes generated credentials to
+  `<root>/root/opnrs-initial-admin.txt` (mode 0600) instead of printing them to the log stream. It
+  applies CLI listen/TLS overrides in memory only (not persisted), validates, saves the initial
+  admin if created, binds the listener, builds the TLS acceptor if cert+key are present, creates
+  `AppState`, starts a 5-second metric sampler, applies unveil/pledge (unless `--no-sandbox` or
+  `--simulate`), then serves. It shuts down gracefully on SIGINT/SIGTERM. `opnrsd` initializes
+  logging after CLI parsing: console logs go to stderr and, by default, the file sink appends to
+  `<root>/var/log/opnrs/opnrsd.log` with mode 0600. Use the global logging flags or `OPNRS_LOG*`
+  environment variables to change level, format, color or sinks. `opnrsd` logs a startup banner at
+  info level to every enabled sink, including stderr and the log file.
 - `validate`: prints every issue with severity/path/code/message; exit 0 valid, 1 invalid.
 - `render`: prints JSON `{artifacts, validators, reloads, warnings}`; with `--output-dir` writes the
   artifacts below that directory with exact modes.
@@ -138,7 +138,7 @@ clamp(worker_threads * 4, 4, 64)
 
 For example, 1 worker derives 4 blocking threads, 2 workers derive 8, and 16 or more workers
 derive 64. This replaces Tokio's default blocking pool limit of 512 threads so small VMs do not
-grow an unbounded blocking pool under load. The resolved settings are logged at info level as
+grow an unbounded blocking pool under load. OPNrs logs the resolved settings at info level as
 `configured Tokio runtime` with `worker_threads` and `blocking_threads` fields.
 
 For a 1 vCPU / small RAM VM, configure the smallest pool that still handles background status
@@ -160,7 +160,8 @@ For an OpenBSD VM used for builds and full test runs, 3 vCPU is the recommended 
 thread limits can still be lowered on that VM, for example in `opnrsd_flags` in
 `/etc/rc.conf.local` or in `[web]`, without changing the VM CPU count.
 
-Verify the effective values from the log line emitted at startup or by any CLI command:
+To verify the effective values, check the log line that the daemon emits at startup or that any
+CLI command emits:
 
 ```sh
 grep 'configured Tokio runtime' /var/log/opnrs/opnrsd.log
@@ -183,8 +184,8 @@ Environment section as additional `OPNRS_*` entries.
    `bgpd`, `ospfd`, `rcctl`.
 2. Build/install Rust (`pkg_add rust` or rustup toolchain) and build:
    `CARGO_BUILD_JOBS=2 cargo build --release -p opnrsd`.
-3. Install: `doas sh packaging/openbsd/install.sh ./target/release/opnrsd` — installs binary,
-   rc.d script, docs, creates `/etc/opnrs`, `/var/db/opnrs`, `/var/log/opnrs` (0700).
+3. Install: `doas sh packaging/openbsd/install.sh ./target/release/opnrsd`. The script installs the
+   binary, rc.d script and docs, and creates `/etc/opnrs`, `/var/db/opnrs`, `/var/log/opnrs` (0700).
 4. Initialise: `doas /usr/local/sbin/opnrsd init --hostname fw01 --domain home.arpa --listen 0.0.0.0:8443`
    (or edit config via `init --admin-password`). Edit `/etc/opnrs/config.toml` to set
    `[web.tls] cert_path/key_path`; generate a self-signed cert with
@@ -195,7 +196,8 @@ Environment section as additional `OPNRS_*` entries.
    `doas /usr/local/sbin/opnrsd apply --dry-run`
    `doas /usr/local/sbin/opnrsd apply`
 6. Start: `doas rcctl start opnrsd` (or reboot; `apply` writes `opnrsd_flags=""`
-   and `pkg_scripts="opnrsd ..."` into `/etc/rc.conf.local`; package-backed services managed by enabled plugins are added to the list).
+   and `pkg_scripts="opnrsd ..."` into `/etc/rc.conf.local`, and adds package-backed services
+   managed by enabled plugins to the list).
 
 ### Generated rc.conf.local flags
 
@@ -236,15 +238,16 @@ ftpproxy_flags="-b 127.0.0.1 -p 8021"
 tftpproxy_flags="-l 127.0.0.1 -p 6969"
 ```
 
-Only services whose plugin/config is enabled are listed. Disabling a plugin removes its entries
-from `rc.conf.local` on the next apply and hides its UI/API until re-enabled. OpenBSD 8.0's
-`snmpd` needs explicit `snmpv3` in each `listen on` line when `snmpv2c` is also enabled; the
-renderer emits both so SNMPv2c and SNMPv3 coexist. `dhcrelay6` requires `%interface` on unicast
-IPv6 destinations; the model rejects destinations without an output interface. At boot OpenBSD rc.d starts them with
-these flags; the generated config paths are passed explicitly. For unbound, the stock rc.d `rc_pre`
-runs `unbound-checkconf -o auto-trust-anchor-file` and `unbound-anchor -a <path>` if the root key
-file is missing; OPNrs also emits `unbound-anchor -a @ROOT@/var/unbound/db/root.key` (allow
-failure) before `unbound-checkconf` during apply.
+The generated `/etc/rc.conf.local` includes only services whose plugin or config is enabled.
+Disabling a plugin removes its entries from `rc.conf.local` on the next apply and hides its UI/API
+until re-enabled. OpenBSD 8.0's `snmpd` needs explicit `snmpv3` in each `listen on` line when
+`snmpv2c` is also enabled; the renderer emits both so SNMPv2c and SNMPv3 coexist. `dhcrelay6`
+requires `%interface` on unicast IPv6 destinations; the model rejects destinations without an
+output interface. At boot OpenBSD rc.d starts them with these flags and passes the generated config
+paths explicitly. For unbound, the stock rc.d `rc_pre` runs
+`unbound-checkconf -o auto-trust-anchor-file` and `unbound-anchor -a <path>` if the root key file is
+missing; OPNrs also emits `unbound-anchor -a @ROOT@/var/unbound/db/root.key` (allow failure) before
+`unbound-checkconf` during apply.
 
 ### rc.d script
 
@@ -262,7 +265,7 @@ rc_cmd $1
 `rc_bg=YES` marks opnrsd as a foreground daemon that rc.subr starts in the background and checks
 with `rc_check`. OpenBSD 8.0 rc.subr requires `rc_bg=YES` whenever `daemon_logger` is set, so
 omitting it makes `rcctl start opnrsd` fail with `daemon_logger needs rc_bg to be set to 'YES'`.
-Supports `rcctl start|stop|restart|check` (graceful SIGTERM shutdown).
+The script supports `rcctl start|stop|restart|check`, with graceful shutdown on SIGTERM.
 
 ## 5. TLS & reverse proxy
 
@@ -284,11 +287,12 @@ Supports `rcctl start|stop|restart|check` (graceful SIGTERM shutdown).
   revision, and rewrites the live file atomically with mode 0600. The UI Backups page and API
   `/api/v1/revisions` list revisions; rollback restores and records a new revision.
 - Full backup export: UI button (admin) or `GET /api/v1/config/export` → unredacted config JSON
-  attachment (contains password hashes/tokens/WireGuard keys — protect it).
-- Import: UI textarea or `POST /api/v1/config/import`; validated before saving; no active admin or
-  invalid sections are rejected. Apply afterwards to activate.
+  attachment (contains password hashes/tokens/WireGuard keys, so protect it).
+- Import: UI textarea or `POST /api/v1/config/import`. OPNrs validates the config before saving and
+  rejects it when it has no active admin or invalid sections. Apply afterwards to activate.
 - File-level apply snapshots live under `/var/db/opnrs/backups/<timestamp-id>/` (equivalent paths
-  below); they are created only when pre-existing files are replaced and kept for manual recovery.
+  below); OPNrs creates them only when it replaces pre-existing files and keeps them for manual
+  recovery.
 
 ## 7. Monitoring & troubleshooting
 
@@ -299,11 +303,11 @@ Supports `rcctl start|stop|restart|check` (graceful SIGTERM shutdown).
   (mode 0600). Run `OPNRS_LOG=debug opnrsd serve ...` for debug output, `--log-format json` for
   JSON lines, `--log-file PATH` to choose a file, or `--no-log-file` / `--no-log-console` to
   disable a sink. The `serve` startup banner appears in the log file and on stderr at info level, so
-  filters below info hide it. The log file is opened before `unveil`/`pledge` on OpenBSD, and
-  `/var/log/opnrs` is in the unveil list. Rotation is external (for example `newsyslog`); the daemon
-  opens the file once in append-only mode and does not rotate it. Audit events stay separate in
-  `/var/log/opnrs/audit.jsonl` (UI System ▸ Audit Log, admin API `/api/v1/audit`). See
-  [LOGGING.md](LOGGING.md) for the full guide.
+  filters below info hide it. On OpenBSD, the daemon opens the log file before it applies
+  `unveil`/`pledge`, and `/var/log/opnrs` is in the unveil list. Rotation is external (for example
+  `newsyslog`); the daemon opens the file once in append-only mode and does not rotate it. Audit
+  events stay separate in `/var/log/opnrs/audit.jsonl` (UI System ▸ Audit Log, admin API
+  `/api/v1/audit`). See [LOGGING.md](LOGGING.md) for the full guide.
 - Apply failures: API/UI return/log the failing validator or reload command (redacted) and state
   that the configuration was rolled back; the `dirty` flag remains set. Check `pfctl -nf /etc/pf.conf`,
   `dhcpd -n -c /etc/opnrs/dhcpd.conf`, `unbound-checkconf /etc/opnrs/unbound.conf`,
@@ -316,8 +320,8 @@ Supports `rcctl start|stop|restart|check` (graceful SIGTERM shutdown).
 
 ## 8. Known operational notes
 
-- `/etc/rc.conf.local` and `/etc/sysctl.conf` are generated in full (dedicated appliance model).
-  Routing domain assignments for rc.d services are emitted as `<service>_rtable=N`; OpenBSD
+- OPNrs generates `/etc/rc.conf.local` and `/etc/sysctl.conf` in full (dedicated appliance model).
+  It emits routing domain assignments for rc.d services as `<service>_rtable=N`; OpenBSD
   `rc.subr` launches the daemon through `route -T N exec` and manages its pid/socket inside that
   routing table. Use `network.rdomains` for definitions and native daemon keywords where present
   (`rdomain` for ospfd/ospf6d/ripd/eigrpd/ldpd, `rtable` for bgpd and relayd routers, `wgrtable`
@@ -337,9 +341,10 @@ Supports `rcctl start|stop|restart|check` (graceful SIGTERM shutdown).
   `/usr/local` and `/var` so UI package install/remove and package-created runtime directories work,
   `/dev/pf` for pfctl, `/var/unbound` for DNS trust-anchor work, `/var/nsd` for authoritative DNS
   runtime/zones and `/var/run` for pidfiles/daemon control sockets; `/etc/hosts` and `/etc/ethers`
-  are writable for rarpd and `/etc/opnrs` covers web filter/antivirus/Squid files. Paths that do
-  not exist yet at startup are skipped because `unveil(2)` returns ENOENT for them. The diagnostic
-  log file is opened before `unveil`/`pledge`, and `/var/log/opnrs` is already in the unveil list.
+  are writable for rarpd and `/etc/opnrs` covers web filter/antivirus/Squid files. OPNrs skips
+  paths that do not exist yet at startup because `unveil(2)` returns ENOENT for them. The daemon
+  opens the diagnostic log file before `unveil`/`pledge`, and `/var/log/opnrs` is already in the
+  unveil list.
   Review `crates/opnrsd/src/sandbox.rs` for your deployment; child daemons started via
   `rcctl restart` inherit the unveil list, so test daemon restarts under the sandbox on a dedicated VM.
 - Uninstall: stop/disable `opnrsd`, remove `/etc/rc.d/opnrsd` and `/usr/local/sbin/opnrsd`; restore

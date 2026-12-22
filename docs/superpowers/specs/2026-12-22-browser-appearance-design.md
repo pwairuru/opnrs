@@ -48,9 +48,8 @@ and apply before first paint. The design must stay usable on phones.
   flash of default appearance. It exposes a small API for `app.js`.
 - Existing theme and appearance controls are browser preferences, never
   configuration mutations.
-- The account popover closes on Escape, outside click and after Logout is
-  not clicked (navigation happens normally). Focus returns to the trigger
-  on Escape.
+- The account popover closes on Escape or an outside click. Logout navigates
+  normally. Focus returns to the trigger on Escape.
 - On small screens the popover stays inside the viewport, scrolls if
   needed and keeps 44px-equivalent touch targets for interactive controls.
   Compact mode does not reduce touch targets below 36px on coarse

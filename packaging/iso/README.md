@@ -4,13 +4,13 @@
 with OPNrs preinstalled. The ISO boots the normal interactive OpenBSD
 installer with OPNrs branding. The operator supplies the hostname, DNS domain,
 root password, network settings, disk layout, sets, timezone and console
-during installation. The image ships a reduced base set and uses a minimal
+during installation. The image includes a reduced base set and uses a minimal
 kernel configuration kept in `kernel/OPNRS`.
 
 ## What the image contains
 
-The ISO is built from an official OpenBSD 8.0 amd64 install ISO. Only the base
-set and a custom site set are included on the media:
+The ISO is built from an official OpenBSD 8.0 amd64 install ISO. The media
+includes only the base set and a custom site set:
 
 | Item | Treatment |
 |---|---|
@@ -35,8 +35,8 @@ userland keep working.
 
 The `OPNRS` kernel is derived from `GENERIC.MP` and removes options and drivers
 not used on a wired firewall or router, while keeping broad hardware support for
-unknown deployments. The exact list is documented at the top of
-`kernel/OPNRS`. In summary it removes the in-kernel debugger and diagnostic
+unknown deployments. The top of `kernel/OPNRS` documents the exact list. It
+removes the in-kernel debugger and diagnostic
 options, boot-time kernel patching, X/DRM graphics, all audio devices, all
 802.11 wireless drivers, laptop and consumer HID extras, webcams, printers,
 tape/floppy, one-wire, NFS, EXT2FS, UDF, MSDOSFS, NTFS, FUSE, SYSV IPC,
@@ -124,8 +124,8 @@ the source tree and run the same command again.
 The build generates a signify keypair in `WORK/opnrs-80-base.pub` and
 `WORK/opnrs-80-base.sec` (mode 0600). It replaces the installer's set
 verification key with the public key and signs the replacement `SHA256` file.
-The public key is copied next to the ISO as `<iso>.signify.pub`. Keep the
-private key in the work directory private; a fresh work directory gets a new
+The public key is copied next to the ISO as `<iso>.signify.pub`. Treat the
+private key in the work directory as sensitive; a fresh work directory gets a new
 keypair.
 
 Useful options and environment variables:
@@ -155,7 +155,7 @@ installed system's default console, so the operator chooses the console for
 the installed system. A `com0` build writes `stty com0` and `set tty com0` to
 the ISO `etc/boot.conf`; the VGA screen prints `switching console to com0`
 and then all installer output moves to the serial port at 115200 8N1. Use
-`--console com0` only when a serial console is attached, or use the default
+`--console com0` only when a serial console is attached; otherwise use the default
 `vga` build.
 
 ## Offline package bundle
@@ -168,10 +168,10 @@ binary dependencies into the site set under
 `<mirror>/8.0/packages/amd64/index.txt`, where `<mirror>` is the base mirror
 URL from `--mirror` or `OPENBSD_MIRROR` (default
 `https://cdn.openbsd.org/pub/OpenBSD`). The bundle consists of the package
-`.tgz` files and `manifest.txt` and is stored inside `site80.tgz`, so the
+`.tgz` files and `manifest.txt`. `build.sh` stores it inside `site80.tgz`, so the
 signed `SHA256` manifest covers it as part of the site set.
 
-The helper script can also be run by hand on an OpenBSD host or any system
+You can also run the helper script by hand on an OpenBSD host or any system
 with `sh`, `awk`, `tar` and `curl` or `ftp`:
 
 ```sh
@@ -186,9 +186,9 @@ The script uses `curl` when available and falls back to `ftp`. It parses the
 `ls -l` style lines in `index.txt`, matches a requested stem against
 `<stem>-<digit>...tgz` filenames, reads `@depend` lines from each package
 `+CONTENTS` and follows
-those dependencies recursively. `@wantlib` lines are ignored because they name
-base system libraries. Downloads are written to `.part` files in the cache,
-checked with `tar -tzf`, then moved into the cache atomically. The output
+those dependencies recursively. It ignores `@wantlib` lines because they name
+base system libraries. It writes downloads to `.part` files in the cache,
+checks them with `tar -tzf`, then moves them into the cache atomically. The output
 directory receives only the resolved package archives and `manifest.txt`.
 
 The manifest has one line per bundled package in the form
@@ -217,7 +217,7 @@ install dependencies automatically.
 An installed appliance finds the bundle in
 `/usr/local/share/opnrs/packages/` and installs catalog packages from there
 without network access. The bundle exists only in the OPNrs site set. A
-vanilla OpenBSD installation without that site set has no bundle directory and
+standard OpenBSD installation without that site set has no bundle directory and
 keeps using the normal online `pkg_add` path to install `squid`, `suricata`
 or `openvpn` from the configured OpenBSD package mirror. On an installed OPNrs
 appliance, `ISO-RELEASE` records the package bundle summary and the site set
@@ -255,8 +255,8 @@ cat /usr/local/share/opnrs/packages/manifest.txt
    `fw_update` and `firmware_patterns` remain in the base set for manual use.
 5. Choose `reboot` to boot the installed `OPNRS` kernel.
 
-The normal installer's `CONGRATULATIONS` message is kept and extended with an
-OPNrs completion note. The OPNrs installer welcome, set-selection note and
+OPNrs keeps the normal installer's `CONGRATULATIONS` message and extends it with
+an OPNrs completion note. The OPNrs installer welcome, set-selection note and
 completion text live in the patched ramdisk `.profile` and `install.sub`
 scripts. `packaging/iso/banner.template` and
 `packaging/iso/installer-welcome.txt` hold the branded text.
@@ -286,8 +286,8 @@ never written to that log. `opnrsd apply` writes `opnrsd_flags=""` and
 on later boots after the firewall configuration is applied.
 
 When the wizard finishes, `/etc/rc.local` prints the OPNrs application banner
-from `/etc/opnrs/banner` on the console. The same banner is printed on every
-later boot, just before the login prompt. `/etc/motd` also carries the OPNrs
+from `/etc/opnrs/banner` on the console. Every later boot prints the same banner
+just before the login prompt. `/etc/motd` also carries the OPNrs
 appliance notes after the kernel version line inserted by OpenBSD `/etc/rc`.
 
 The initial web UI listens on `https://<hostname>.<domain>:8443/` (or
@@ -299,8 +299,8 @@ does not apply OPNrs firewall rules; review the configuration with
 `opnrsd validate`, `opnrsd render --output-dir /tmp/opnrs-render`,
 `opnrsd apply --dry-run` and then apply it with `opnrsd apply`.
 
-When `--console com0` is used the installer ramdisk boots on serial console
-115200 8N1. The normal installer asks whether to change the installed
+When you use `--console com0`, the installer ramdisk boots on the serial console
+at 115200 8N1. The normal installer asks whether to change the installed
 system's default console; answer yes to keep the installed system and the
 first-boot wizard on `com0`. With the default `vga` build, boot messages,
 the first-boot wizard and login stay on VGA.
@@ -338,13 +338,13 @@ README. See `packaging/ports/net/opnrs/README.md` for the port workflow,
 `update-port.sh` for regenerating `crates.inc`, the source distfile and
 `distinfo`, and `pkg/README` for post-install instructions.
 
-The appliance ISO ships the compiled release binary in `site80.tgz`; it does
+The appliance ISO includes the compiled release binary in `site80.tgz`; it does
 not install the compiler toolchain on the firewall. Build the port on a full
 OpenBSD host with the compiler set installed.
 
 ## Verification
 
-On the build host, the ISO can be inspected and checksummed:
+On the build host, inspect and checksum the ISO:
 
 ```sh
 sha256 -c dist/opnrs-8.0-amd64.iso.sha256

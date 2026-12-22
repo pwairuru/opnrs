@@ -18,7 +18,7 @@ Rust integration tests.
 
 **Spec:** `docs/superpowers/specs/2026-12-22-browser-appearance-design.md`
 
-## Global Constraints
+## Global constraints
 
 - No inline scripts, style attributes or event handlers (strict CSP).
 - Browser localStorage only; no config or API mutation.
@@ -27,7 +27,7 @@ Rust integration tests.
 - Default accent and standard density must preserve the existing visual
   tokens.
 
-## Review Focus
+## Review focus
 
 - User picks a very light or very dark custom accent: button text and links
   must stay readable in both light and dark themes.
@@ -50,13 +50,13 @@ Rust integration tests.
 - Modify: `e2e/tests/02-dashboard-visual.spec.ts`, `e2e/tests/03-system.spec.ts`
 - Create: `e2e/tests/23-appearance.spec.ts`
 
-- [x] **Step 1: Update Rust expectations** for `#account-toggle`,
+- [x] Step 1: update Rust expectations for `#account-toggle`,
   `#account-menu`, theme options, accent presets, `#density-compact`
   checkbox/switch, and removal of `#theme-toggle`; keep `theme.js` marker.
-- [x] **Step 2: Update existing e2e theme tests** to open the account menu
+- [x] Step 2: update existing e2e theme tests to open the account menu
   and click the Light/Dark options, and `02` dark/mobile screenshots use the
   new control.
-- [x] **Step 3: Add `23-appearance.spec.ts`** covering popover visibility,
+- [x] Step 3: add `23-appearance.spec.ts` covering popover visibility,
   theme Light/Dark/System with `page.emulateMedia({ colorScheme })`, accent
   preset + custom + reset persistence across reload, dark-theme contrast
   recomputation, density computed style and persistence, Escape/outside
@@ -88,8 +88,8 @@ Rust integration tests.
   Primary colour (presets, custom picker, Reset), Interface size, Logout.
 - [x] Wire open/close, ARIA expanded, Escape with focus restore, outside
   click, and appearance control changes through `opnrsAppearance`.
-- [x] Style popover animated/accessible, selected states and responsive
-  layout; remove old `.theme-toggle` / navbar logout rules.
+- [x] Style the popover with animation, accessible states, selected states
+  and a responsive layout; remove old `.theme-toggle` / navbar logout rules.
 - [x] Add compact density token and component overrides with phone-safe
   rules.
 
